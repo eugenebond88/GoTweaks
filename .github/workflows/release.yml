@@ -6,8 +6,6 @@ name: Build and release
 # Run by hand on another branch: the same build, but only as a download, no release.
 on:
   workflow_dispatch:
-  push:
-    branches: [github-builds] # TEMPORARY: first test, removed before merging
   pull_request:
     paths-ignore: ['**.md']
 
