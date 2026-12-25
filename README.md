@@ -171,48 +171,57 @@ Designed for full gamepad control - no mouse needed.
 
 ## Installation
 
-### Option A: Install Script (Recommended)
+1. Download `GoTweaksSetup_<version>.exe` from [Releases](https://github.com/eugenecooper/GoTweaks/releases) and open it.
+2. If Windows shows "Windows protected your PC", choose **More info** → **Run anyway**. The setup is not signed with a paid certificate, so Windows does not know it.
+3. Approve the administrator prompt and click **Install**.
 
-1. Download the latest release from [Releases](https://github.com/corando98/GoTweaks/releases)
-2. Extract the package
-3. Right-click `Install.ps1` → **Run with PowerShell**
-4. Click **Yes** if prompted for Administrator access
+The setup:
+- closes Game Bar and GoTweaks if they are open
+- trusts the GoTweaks certificate on this PC and installs the widget
+- sets up the helper, which starts with admin rights at every sign-in
+- offers RivaTuner Statistics Server and PawnIO if they are missing
 
-The script automatically handles:
-- Closing blocking processes
-- Uninstalling previous versions
-- Installing certificates and dependencies
-- Installing the widget
+To update, run a newer setup. Your profiles and settings are kept.
 
-**Silent install:** `powershell.exe -ExecutionPolicy Bypass -File .\Install.ps1 -Force`
+If the setup fails, the details are in `%TEMP%\GoTweaks-Setup.log`.
 
-**Troubleshooting:** If the script doesn't run, open PowerShell as Administrator and run:
-```powershell
-Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
-.\Install.ps1
-```
+**Silent install** (from an elevated prompt): `GoTweaksSetup_<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
 
-### Option B: Manual Install
+### Open the Widget
 
-1. Install the `.cer` certificate → Local Machine → Trusted People
-2. Install dependencies from `Dependencies\x64` folder
-3. Double-click the `.msixbundle` to install
-
-### Enable the Widget
-
-1. Open Xbox Game Bar (`Win + G`)
-2. Click the **Widgets** menu
-3. Find and enable **"Gaming"**
+Press `Win + G` and choose **GoTweaks** in the widget menu.
 
 ### Enable Game Detection
 
 Required for per-game profiles and AutoTDP:
 
 1. Open Xbox Game Bar → **Settings** → **More Settings**
-2. Find **Gaming** widget
+2. Find the **GoTweaks** widget
 3. Enable **"Know which game or app is in focus"**
 
+### Uninstall
 
+In Windows **Settings** → **Apps**, uninstall **GoTweaks (full uninstall)**. This makes hidden controllers visible again and removes the helper, the widget, your GoTweaks profiles and the certificate. RTSS, PawnIO, HidHide and other shared programs stay installed.
+
+### Building It Yourself
+
+Needs Visual Studio or Build Tools with the UWP workload, the Windows 10.0.26100 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+
+```powershell
+.\scripts\Build.ps1 -BumpVersion -Installer
+```
+
+The files end up in `dist`.
+
+### Publishing a Release
+
+1. On GitHub, open **Actions** → **Build and release** → **Run workflow**. It raises the version, builds and signs everything, and creates a draft release.
+2. Download the setup from the draft and try it.
+3. Edit the draft if needed and click **Publish release**. The app then offers the update to existing users.
+
+Do not mark it as a pre-release and keep all three files attached: the in-app update checks need the `.msixbundle` and the `.zip`, and skip pre-releases.
+
+The signing key is the repository secret `SIGNING_CERT_PFX` (a base64-encoded .pfx without a password). Its subject must stay `CN=dg`, or Windows treats the app as a different one.
 
 ### Removing Legion Space OEM Widget
 Legion Space widget if undesired can be removed using the following command from a Powershell admin shell, 

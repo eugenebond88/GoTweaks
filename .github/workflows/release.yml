@@ -1,0 +1,103 @@
+name: Build and release
+
+# Pull request: checks that everything still builds. Signed with a throwaway key.
+# Run by hand on the default branch: raises the version, builds and signs with the
+# real key, and creates a DRAFT release. Nothing is public until it is published.
+# Run by hand on another branch: the same build, but only as a download, no release.
+on:
+  workflow_dispatch:
+  push:
+    branches: [github-builds] # TEMPORARY: first test, removed before merging
+  pull_request:
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    # Has Visual Studio with the UWP workload, the 10.0.26100 SDK and Inno Setup 6.
+    runs-on: windows-2022
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Import signing key
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_CERT_PFX: ${{ secrets.SIGNING_CERT_PFX }}
+        run: |
+          # Without this check Build.ps1 would quietly sign with a throwaway key.
+          if (-not $env:SIGNING_CERT_PFX) { throw 'The repository secret SIGNING_CERT_PFX is missing.' }
+          $flags = [Security.Cryptography.X509Certificates.X509KeyStorageFlags]'UserKeySet, PersistKeySet'
+          $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 ([Convert]::FromBase64String($env:SIGNING_CERT_PFX)), '', $flags
+          $store = New-Object Security.Cryptography.X509Certificates.X509Store 'My', 'CurrentUser'
+          $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          "Signing with $($cert.Subject), thumbprint $($cert.Thumbprint), valid until $($cert.NotAfter.ToString('yyyy-MM-dd'))"
+
+      - name: Build
+        id: build
+        run: |
+          .\scripts\Build.ps1 -Installer -BumpVersion:('${{ github.event_name }}' -ne 'pull_request')
+          [xml]$manifest = Get-Content XboxGamingBarPackage\Package.appxmanifest
+          "version=$($manifest.Package.Identity.Version)" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: GoTweaks-${{ steps.build.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # Separate job, so the build itself never has write access to the repository.
+  draft-release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      BRANCH: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: GoTweaks-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Commit the new version
+        run: |
+          manifest=XboxGamingBarPackage/Package.appxmanifest
+          sed -i -E "/<Identity /s/Version=\"[^\"]+\"/Version=\"$VERSION\"/" "$manifest"
+          grep -q "<Identity .*Version=\"$VERSION\"" "$manifest"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Version $VERSION" -- "$manifest"
+          # Fails if someone pushed during the build: the release would not match the code.
+          git push origin "HEAD:refs/heads/$BRANCH"
+
+      - name: Create draft release
+        run: |
+          cat > notes.md <<'EOF'
+          **Install or update:** download `GoTweaksSetup_*.exe` below and open it. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
+
+          The other files are for the update check inside the app.
+          EOF
+          # The tag is only created when the draft is published.
+          gh release create "v${VERSION%.0}" dist/* --draft --target "$(git rev-parse HEAD)" \
+            --title "GoTweaks ${VERSION%.0}" --notes-file notes.md
