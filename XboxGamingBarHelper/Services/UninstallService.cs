@@ -143,7 +143,11 @@ namespace XboxGamingBarHelper.Services
                     }
                     catch (Exception ex)
                     {
-                        Logger.Warn($"HidHide: failed to deregister {path}: {ex.Message}");
+                        // The API refuses every change while any listed file is missing.
+                        if (ControllerEmulation.ControllerSuppressionManager.UnregisterApplicationWithCli(path))
+                            Logger.Info($"HidHide: deregistered app {path} via CLI");
+                        else
+                            Logger.Warn($"HidHide: failed to deregister {path}: {ex.Message}");
                     }
                 }
             }

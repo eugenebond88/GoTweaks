@@ -1159,24 +1159,28 @@ namespace XboxGamingBarHelper.ControllerEmulation
                     registered.Add(appPath);
                     addedCount++;
                 }
-                catch (Exception ex) when (
-                    ex is System.IO.FileNotFoundException
-                    || ex is System.IO.DirectoryNotFoundException
-                    || (ex is ArgumentException && ex.Message.IndexOf("doesn't exist", StringComparison.OrdinalIgnoreCase) >= 0)
-                    || (ex is ArgumentException && ex.Message.IndexOf("does not exist", StringComparison.OrdinalIgnoreCase) >= 0)
-                    || !File.Exists(appPath))
+                catch (Exception ex) when (!File.Exists(appPath))
                 {
                     // Expected on systems without optional third-party apps (Lenovo Gaming App,
                     // GameInputService, etc.) — keep at Debug so non-Lenovo users don't see a
-                    // wall of warnings every helper boot. We catch FileNotFound and the
-                    // HidHide-API-throws-ArgumentException-with-"doesn't exist"-message variant,
-                    // and as a final guard fall through to Debug for any exception when the
-                    // path itself doesn't exist on disk.
+                    // wall of warnings every helper boot.
                     failedCount++;
                     Logger.Debug($"HidHide AddApplicationPath skipped (path missing) for '{appPath}': {ex.GetType().Name}: {ex.Message}");
                 }
                 catch (Exception ex)
                 {
+                    // The API rewrites the whole list and throws "path doesn't exist" for ANY
+                    // entry whose file is gone. Every Xbox app / Game Bar update leaves such
+                    // entries behind (the version is part of their path), which kept the
+                    // helper itself off the list. HidHide's own tool can still add to it.
+                    if (RunCli($"--app-reg \"{appPath}\""))
+                    {
+                        Logger.Info($"HidHide API refused '{appPath}' ({ex.GetType().Name}), added via CLI");
+                        registered.Add(appPath);
+                        addedCount++;
+                        continue;
+                    }
+
                     // Real failures (permission issues, HidHide service errors, etc.) stay at
                     // Warn so we can diagnose them in production logs.
                     failedCount++;
@@ -1878,6 +1882,21 @@ namespace XboxGamingBarHelper.ControllerEmulation
                 return false;
             }
 
+            return RunCli(cliPath, arguments);
+        }
+
+        /// <summary>
+        /// Removes an app from the HidHide allowlist with HidHide's own tool, for when
+        /// the API refuses (see the registration loop in EnsureApplicationRegistered).
+        /// </summary>
+        internal static bool UnregisterApplicationWithCli(string appPath)
+        {
+            string cliPath = GetDetectedCliPath();
+            return cliPath != null && RunCli(cliPath, $"--app-unreg \"{appPath}\"");
+        }
+
+        private static bool RunCli(string cliPath, string arguments)
+        {
             try
             {
                 using Process process = new Process();
