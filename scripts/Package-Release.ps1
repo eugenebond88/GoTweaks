@@ -90,4 +90,4 @@ Remove-Item $staging -Recurse -Force
 
 $size = [math]::Round((Get-Item $releaseZip).Length / 1MB, 1)
 Write-Host "Done: $releaseZip ($size MB)" -ForegroundColor Green
-Write-Host "Attach it to the GitHub release, next to the setup and the .msixbundle." -ForegroundColor Green
+Write-Host "Attach this single zip to the GitHub release." -ForegroundColor Green

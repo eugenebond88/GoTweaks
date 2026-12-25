@@ -186,6 +186,6 @@ if ($Installer) {
     # The app has two update checks: one downloads the bundle, the other the zip.
     # A release needs both next to the setup.
     Copy-Item $bundlePath $dist -Force
-    & (Join-Path $PSScriptRoot 'Package-Release.ps1') -PackageFolder $output.FullName -OutputDir $dist
+    Compress-Archive -LiteralPath $bundlePath -DestinationPath (Join-Path $dist "GoTweaks_Update_$version.zip") -Force
     Write-Host "Release files: $dist" -ForegroundColor Green
 }
