@@ -14,7 +14,7 @@ namespace XboxGamingBarHelper.Services
     /// so the child inherits admin, and AppX install requires it).
     ///
     /// Repo is hard-coded to the fork that ships the releases users install
-    /// from — <c>corando98/GoTweaks</c>. If we ever flip upstreams, change
+    /// from — <c>eugenecooper/GoTweaks</c>. If we ever flip upstreams, change
     /// <see cref="RepoPath"/> only.
     ///
     /// Everything here is defensive — network issues, API rate limits, or
@@ -24,7 +24,7 @@ namespace XboxGamingBarHelper.Services
     /// </summary>
     internal static class GoTweaksUpdateService
     {
-        private const string RepoPath = "corando98/GoTweaks";
+        private const string RepoPath = "eugenecooper/GoTweaks";
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
         private static readonly HttpClient _http = CreateHttpClient();
 
