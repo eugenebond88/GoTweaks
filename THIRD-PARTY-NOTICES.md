@@ -31,7 +31,7 @@ build scripts used to produce it — is publicly available at:
   https://github.com/eugenecooper/VIIPER
 
 The shipped `libviiper.dll` was built from commit
-[`7805d80`](https://github.com/eugenecooper/VIIPER/tree/7805d80b32cf6a27319276599e7fd76dd96d2a6c)
+[`024aef3`](https://github.com/eugenecooper/VIIPER/tree/024aef3a5659fb54d9675929d05f155f47049c4c)
 on the `viiper-controller` branch. The repository is a copy of
 https://github.com/corando98/VIIPER, where the fork was developed.
 
