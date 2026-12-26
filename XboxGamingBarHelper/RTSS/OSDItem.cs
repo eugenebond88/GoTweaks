@@ -171,6 +171,7 @@ namespace XboxGamingBarHelper.RTSS
                 OSDValueType.Percentage => GetPercentageColor(value.Value),
                 OSDValueType.PercentageInv => GetPercentageInvColor(value.Value),
                 OSDValueType.Wattage => GetWattageColor(value.Value),
+                OSDValueType.WattageExternalGpu => GetWattageColor(value.Value / 10),
                 OSDValueType.Speed => textColor, // Speed doesn't change color
                 _ => textColor
             };

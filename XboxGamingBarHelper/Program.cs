@@ -1546,6 +1546,12 @@ namespace XboxGamingBarHelper
                 return false;
             });
 
+            performanceManager.SetGameProcessId(() =>
+            {
+                var game = systemManager?.RunningGame;
+                return game != null && game.Value.IsValid() ? game.Value.ProcessId : Windows.User32.GetForegroundProcessId();
+            });
+
             Logger.Info("Initialize properties.");
             onScreenDisplay = new OnScreenDisplayProperty(0, null, rtssManager);
             onScreenDisplayProviders = new List<OnScreenDisplayManager>() { rtssManager, amdManager };

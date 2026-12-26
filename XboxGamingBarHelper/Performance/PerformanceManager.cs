@@ -113,6 +113,10 @@ namespace XboxGamingBarHelper.Performance
         private readonly object hardwareLock = new object();
         private string externalGpuInSensors; // the eGPU that was running when the GPU list was read
         private bool gpuSensorsReleased;
+        private int gpuReloadsLeft = MaxGpuReloads;
+        private const int MaxGpuReloads = 5;
+        private volatile GpuReadings externalGpu; // null while the external card isn't the one in use
+        private Func<int> gameProcessId;
         private IVisitor updateVisitor;
         private IntPtr ryzenAdjHandle;
         public IntPtr RyzenAdjHandle
@@ -139,6 +143,37 @@ namespace XboxGamingBarHelper.Performance
         // device-specific swap in the constructor. Used by the ADLX GPU fallback — see the
         // swap comment for why the GPUWattage property alone isn't a safe target.
         private HardwareSensor gpuHardwareWattageSensor;
+        // Likewise the one that always reads the processor's own package power.
+        private HardwareSensor cpuHardwareWattageSensor;
+
+        /// <summary>
+        /// Readings of the graphics card in use: the external one while the game (or, without a
+        /// game, the program in front) works on it, otherwise the built-in graphics. The GPU*
+        /// properties above always stand for the built-in graphics.
+        /// </summary>
+        public GpuReadings ActiveGpu => externalGpu ?? new GpuReadings
+        {
+            Usage = GPUUsage.Value,
+            Clock = GPUClock.Value,
+            Wattage = GPUWattage.Value,
+            Temperature = GPUTemperature.Value,
+            MemoryUsed = GPUMemoryUsed.Value,
+            MemoryFree = GPUMemoryFree.Value,
+            MemoryClock = GPUMemoryClock.Value,
+        };
+
+        /// <summary>
+        /// Processor power to show next to ActiveGpu. While the external card works, the built-in
+        /// graphics idle, so the package power is the processor's. On the Legion Go 2 CPUWattage
+        /// comes from the built-in graphics (see the constructor) and would then read 0 W.
+        /// </summary>
+        public float ActiveCpuWattage => (externalGpu != null ? cpuHardwareWattageSensor : CPUWattage).Value;
+
+        /// <summary>Tells how to find the program whose graphics card matters, see ActiveGpu.</summary>
+        public void SetGameProcessId(Func<int> getProcessId)
+        {
+            gameProcessId = getProcessId;
+        }
 
         public MemoryUsageSensor MemoryUsage { get; }
         public MemoryUsedSensor MemoryUsed { get; }
@@ -657,6 +692,7 @@ namespace XboxGamingBarHelper.Performance
             // sensor is absent (a known LeGo2/Z2 gap), and must keep targeting that same
             // sensor object regardless of which public property currently exposes it.
             gpuHardwareWattageSensor = GPUWattage;
+            cpuHardwareWattageSensor = CPUWattage;
 
             // LeGo2 (Ryzen Z2 Extreme): LibreHardwareMonitor's CPU "Package" sensor
             // reports what AMD Adrenalin's overlay labels GPU Power, and the GPU
@@ -988,7 +1024,7 @@ namespace XboxGamingBarHelper.Performance
             Monitor.Enter(hardwareLock);
             try
             {
-                ReloadGpuSensorsIfChanged();
+                ReloadGpuSensorsIfChanged(slowTick: true);
 
                 // Force update all hardware
                 foreach (IHardware hardware in computer.Hardware)
@@ -1076,6 +1112,7 @@ namespace XboxGamingBarHelper.Performance
             lock (hardwareLock)
             {
                 gpuSensorsReleased = true;
+                externalGpu = null;
                 if (computer != null) computer.IsGpuEnabled = false;
             }
         }
@@ -1087,24 +1124,67 @@ namespace XboxGamingBarHelper.Performance
                 gpuSensorsReleased = false;
                 if (computer == null) return;
                 externalGpuInSensors = Devices.Egpu.EgpuDevice.FindRunningId();
+                gpuReloadsLeft = MaxGpuReloads;
                 computer.IsGpuEnabled = true;
             }
         }
 
         /// <summary>
         /// Reads the list of graphics cards again when an external one came or went by itself
-        /// (cable pulled, ejected from the taskbar). Call with hardwareLock held.
+        /// (cable pulled, ejected from the taskbar), or when it runs but wasn't ready to be read
+        /// yet. Call with hardwareLock held.
         /// </summary>
-        private void ReloadGpuSensorsIfChanged()
+        private void ReloadGpuSensorsIfChanged(bool slowTick)
         {
             if (gpuSensorsReleased) return;
             string running = Devices.Egpu.EgpuDevice.FindRunningId();
-            if (running == externalGpuInSensors) return;
+            if (running != externalGpuInSensors)
+            {
+                Logger.Info($"External GPU changed from {externalGpuInSensors ?? "none"} to {running ?? "none"}, reloading the GPU sensors");
+                gpuReloadsLeft = MaxGpuReloads;
+            }
+            else
+            {
+                if (!slowTick || running == null || gpuReloadsLeft == 0 || FindExternalGpuHardware() != null) return;
+                gpuReloadsLeft--;
+                Logger.Info($"External GPU {running} has no sensors yet, reloading the GPU sensors ({gpuReloadsLeft} tries left)");
+            }
 
-            Logger.Info($"External GPU changed from {externalGpuInSensors ?? "none"} to {running ?? "none"}, reloading the GPU sensors");
             externalGpuInSensors = running;
+            externalGpu = null;
             computer.IsGpuEnabled = false;
             computer.IsGpuEnabled = true;
+        }
+
+        /// <summary>The external card in the sensor list, or null. Call with hardwareLock held.</summary>
+        private IHardware FindExternalGpuHardware()
+        {
+            if (externalGpuInSensors == null) return null;
+            foreach (IHardware hardware in computer.Hardware)
+            {
+                if (hardware is LibreHardwareMonitor.Hardware.Gpu.GenericGpu gpu
+                    && string.Equals(gpu.DeviceId, externalGpuInSensors, StringComparison.OrdinalIgnoreCase))
+                {
+                    return hardware;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Reads the external card if it is the one in use. A card that nobody asks about is left
+        /// alone. Call with hardwareLock held.
+        /// </summary>
+        private void UpdateExternalGpu(IHardware card)
+        {
+            int processId = gameProcessId?.Invoke() ?? 0;
+            // Unknown counts as external: a connected card is there to be used.
+            bool inUse = Devices.Egpu.EgpuUsage.IsProgramOnCard(processId, externalGpuInSensors) ?? true;
+            if (inUse != (externalGpu != null))
+            {
+                Logger.Info($"GPU readings now come from {(inUse ? card.Name : "the built-in graphics")} (process {processId})");
+            }
+            externalGpu = inUse ? GpuReadings.ReadExternal(card) : null;
         }
 
         // Tick counter for fast/slow tier split. The main helper loop ticks Update()
@@ -1172,10 +1252,18 @@ namespace XboxGamingBarHelper.Performance
                 return;
             try
             {
-                ReloadGpuSensorsIfChanged();
+                ReloadGpuSensorsIfChanged(slowTick);
+
+                IHardware externalCard = FindExternalGpuHardware();
+                if (externalCard == null) externalGpu = null;
+                else if (slowTick) UpdateExternalGpu(externalCard);
 
                 foreach (IHardware hardware in computer.Hardware)
                 {
+                    // Has readings of its own, which must not mix with the built-in graphics.
+                    if (hardware == externalCard)
+                        continue;
+
                     if (!ShouldRefreshHardwareThisTick(hardware.HardwareType, slowTick))
                         continue;
 
@@ -1936,12 +2024,13 @@ namespace XboxGamingBarHelper.Performance
             {
                 // Build JSON with all sensor values for flexible display
                 float batteryDrain = BatteryDischargeRate.Value > 0 ? BatteryDischargeRate.Value : -BatteryChargeRate.Value;
+                var gpu = ActiveGpu;
                 float cpuUsage = CPUUsage.Value;
-                float gpuUsage = GPUUsage.Value;
+                float gpuUsage = gpu.Usage;
                 float cpuTemp = CPUTemperature.Value;
-                float gpuTemp = GPUTemperature.Value;
-                float cpuWattage = CPUWattage.Value;
-                float gpuWattage = GPUWattage.Value;
+                float gpuTemp = gpu.Temperature;
+                float cpuWattage = ActiveCpuWattage;
+                float gpuWattage = gpu.Wattage;
                 float memoryUsage = MemoryUsage.Value;
                 float batteryLevel = BatteryLevel.Value;
                 float timeRemaining = BatteryTimeRemaining;
