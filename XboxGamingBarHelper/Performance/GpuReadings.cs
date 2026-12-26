@@ -12,6 +12,7 @@ namespace XboxGamingBarHelper.Performance
         public float Usage = -1;       // %
         public float Clock = -1;       // MHz
         public float Wattage = -1;     // W
+        public float PowerShare = -1;  // % of the card's rated power
         public float Temperature = -1; // C
         public float MemoryUsed = -1;  // MB
         public float MemoryFree = -1;  // MB
@@ -27,6 +28,7 @@ namespace XboxGamingBarHelper.Performance
                 Usage = Pick(card, SensorType.Load, "GPU Core", "D3D 3D"),
                 Clock = Pick(card, SensorType.Clock, "GPU Core"),
                 Wattage = Pick(card, SensorType.Power, "GPU Package", "GPU Power", "GPU Core"),
+                PowerShare = Pick(card, SensorType.Load, "GPU Board Power", "GPU Power"),
                 Temperature = Pick(card, SensorType.Temperature, "GPU Core"),
                 MemoryUsed = Pick(card, SensorType.SmallData, "GPU Memory Used", "D3D Dedicated Memory Used"),
                 MemoryFree = Pick(card, SensorType.SmallData, "GPU Memory Free", "D3D Dedicated Memory Free"),

@@ -28,7 +28,9 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
 
             // Show GPU usage, wattage and temperature when enabled
             osdItems.Add(new OSDItemValue(gpu.Usage, "%", OSDValueType.Percentage));
-            osdItems.Add(new OSDItemValue(gpu.Wattage, "W", gpu.IsExternal ? OSDValueType.WattageExternalGpu : OSDValueType.Wattage));
+            // A card can be 95% busy at a third of its power, so show the share of its rated power too.
+            string wattUnit = gpu.PowerShare >= 0 ? $"W ({gpu.PowerShare:F0}%)" : "W";
+            osdItems.Add(new OSDItemValue(gpu.Wattage, wattUnit, gpu.IsExternal ? OSDValueType.WattageExternalGpu : OSDValueType.Wattage));
             osdItems.Add(new OSDItemValue(gpu.Temperature, "C", OSDValueType.Temperature));
 
             // Show clock speed if enabled separately
