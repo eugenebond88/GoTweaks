@@ -100,6 +100,12 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public event EventHandler<StickLightDriftEventArgs> StickLightDriftDetected;
 
         /// <summary>
+        /// Raised (on a pool thread) after a command found its handle dead and reopened it:
+        /// the controller re-enumerated and may have lost settings that are not stored in it.
+        /// </summary>
+        public event Action HandleReopened;
+
+        /// <summary>
         /// Most recent device status snapshot, or null if none received yet.
         /// </summary>
         public LegionGoStatus LatestDeviceStatus
@@ -637,6 +643,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
             // No logging here — this class is logging-free by convention; callers (LegionManager)
             // log success/failure based on the returned tuple from SendCommand.
             var (ok, _) = Connect();
+            if (ok) ThreadPool.QueueUserWorkItem(_ => HandleReopened?.Invoke());
             return ok;
         }
 

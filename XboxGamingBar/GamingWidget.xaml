@@ -7723,6 +7723,23 @@
                                                       IsOn="True"/>
                                     </Grid>
 
+                                    <!-- Windows Dynamic Lighting repaints the sticks in the accent color at sign-in -->
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="Block Windows lighting" Foreground="#AAAAAA" FontSize="14"/>
+                                            <TextBlock Text="Turn on if the sticks keep going back to light blue. Turns off Windows Dynamic Lighting for this controller."
+                                                       FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <ToggleSwitch x:Name="LegionBlockWindowsLightingToggle"
+                                                      Grid.Column="1"
+                                                      Style="{StaticResource ModernToggleStyle}"
+                                                      Toggled="LegionBlockWindowsLightingToggle_Toggled"/>
+                                    </Grid>
+
                                     <!-- GoTweaks reactive lighting (input-driven; layers on top of the static mode above) -->
                                     <Border Height="1" Background="#22FFFFFF" Margin="0,16,0,4"/>
                                     <StackPanel Margin="0,12,0,0">

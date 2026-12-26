@@ -527,6 +527,7 @@
     <Compile Include="Services\GoTweaksUpdateService.cs" />
     <Compile Include="Services\SetupHealthService.cs" />
     <Compile Include="Services\UninstallService.cs" />
+    <Compile Include="Services\WindowsDynamicLighting.cs" />
     <Compile Include="Services\ScheduledTaskService.cs" />
     <Compile Include="Services\SystemRestoreService.cs" />
     <Compile Include="IPC\NamedPipeServer.cs" />
@@ -605,6 +606,7 @@
     <Compile Include="Settings\GoTweaksLightingConfigProperty.cs" />
     <Compile Include="Settings\GoTweaksHapticsConfigProperty.cs" />
     <Compile Include="Settings\LegionControllerSleepMinutesProperty.cs" />
+    <Compile Include="Settings\LegionBlockWindowsLightingProperty.cs" />
     <Compile Include="Settings\ViiperMirrorLightbarToStickProperty.cs" />
     <Compile Include="Settings\ViiperStickGyroEnabledProperty.cs" />
     <Compile Include="Settings\ViiperStickTriggerConfigProperty.cs" />
@@ -674,6 +676,7 @@
     <Compile Include="Devices\Libraries\Legion\LegionManager.TouchpadVibration.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionManager.JoystickAsMouse.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionManager.ControllerBattery.cs" />
+    <Compile Include="Devices\Libraries\Legion\LegionManager.LightingGuard.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionGo2EcAccess.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionProperties.cs" />
     <Compile Include="Devices\EC\EcController.cs" />

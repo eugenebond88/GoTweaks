@@ -244,6 +244,9 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public bool LastApplySucceeded { get; private set; } = true;
         public string LastApplyFailureReason { get; private set; }
 
+        /// <summary>True once the value differed from the built-in default.</summary>
+        public bool HasUserValue => _hasUserModified;
+
         public LegionLightModeProperty(int initialValue, LegionManager inManager) : base(initialValue, null, Function.LegionLightMode, inManager)
         {
             _initialValue = initialValue;
@@ -287,6 +290,9 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public bool LastApplySucceeded { get; private set; } = true;
         public string LastApplyFailureReason { get; private set; }
 
+        /// <summary>True once the value differed from the built-in default.</summary>
+        public bool HasUserValue => _hasUserModified;
+
         public LegionLightColorProperty(string initialValue, LegionManager inManager) : base(initialValue, null, Function.LegionLightColor, inManager)
         {
             _initialValue = initialValue;
@@ -329,6 +335,9 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public bool LastApplySucceeded { get; private set; } = true;
         public string LastApplyFailureReason { get; private set; }
 
+        /// <summary>True once the value differed from the built-in default.</summary>
+        public bool HasUserValue => _hasUserModified;
+
         public LegionLightBrightnessProperty(int initialValue, LegionManager inManager) : base(initialValue, null, Function.LegionLightBrightness, inManager)
         {
             _initialValue = initialValue;
@@ -370,6 +379,9 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
 
         public bool LastApplySucceeded { get; private set; } = true;
         public string LastApplyFailureReason { get; private set; }
+
+        /// <summary>True once the value differed from the built-in default.</summary>
+        public bool HasUserValue => _hasUserModified;
 
         public LegionLightSpeedProperty(int initialValue, LegionManager inManager) : base(initialValue, null, Function.LegionLightSpeed, inManager)
         {
@@ -1590,6 +1602,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
             base.NotifyPropertyChanged(propertyName);
             if (!SuppressHardwareApply && Value >= 1 && Value <= 3)
             {
+                Manager?.NoteUserRgbSlot(Value);
                 bool ok = Labs.LegionButtonMonitor.Current?.ApplyRgbActiveProfile(Value) ?? false;
                 Logger.Info($"LegionRgbActiveProfile apply {Value} => {ok}");
             }

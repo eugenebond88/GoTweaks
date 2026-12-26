@@ -801,6 +801,7 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
                         try
                         {
                             string hex = string.Format("#{0:X2}{1:X2}{2:X2}", ledR, ledG, ledB);
+                            legionManager.LightbarMirrorActive = true;
                             legionManager.SetLightColor(hex, out _);
                         }
                         catch (Exception ex) { Logger.Debug($"Legion SetLightColor failed: {ex.Message}"); }
@@ -1155,7 +1156,16 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
             // scratch under the new policy (avoids stale dedup state if the user toggles
             // mid-game).
             lastLedPacked = -1;
+            if (!enabled) ReleaseLightbarMirror();
             Logger.Info($"VIIPER forwarder mirror-lightbar-to-stick -> {enabled}");
+        }
+
+        /// <summary>Gives the sticks back to the user's own lighting after a game used them.</summary>
+        private void ReleaseLightbarMirror()
+        {
+            if (legionManager == null || !legionManager.LightbarMirrorActive) return;
+            legionManager.LightbarMirrorActive = false;
+            legionManager.ScheduleLightingReapply("lightbar mirroring ended", 0);
         }
 
         /// <summary>
@@ -1605,6 +1615,8 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
             // Tear down the stick-gyro adapter so the LegionButtonMonitor reference is
             // released. EnsureGyroAdapter rebuilds on next Start.
             stickGyro.Shutdown();
+
+            ReleaseLightbarMirror();
 
             // Clear any lingering rumble on the physical controller.
             try

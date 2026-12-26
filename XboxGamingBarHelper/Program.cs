@@ -1001,6 +1001,7 @@ namespace XboxGamingBarHelper
                                 await System.Threading.Tasks.Task.Delay(1000);
                             }
                             legionManager?.ResyncControllerStatusToWidget();
+                            legionManager?.ScheduleLightingReapply("widget connected", 4);
                         }
                         catch (Exception ex) { Logger.Warn($"Failed to resync controller status on connect: {ex.Message}"); }
                     });
@@ -1655,6 +1656,7 @@ namespace XboxGamingBarHelper
                 settingsManager.GoTweaksLightingConfig,
                 settingsManager.GoTweaksHapticsConfig,
                 settingsManager.LegionControllerSleepMinutes,
+                settingsManager.LegionBlockWindowsLighting,
                 settingsManager.ViiperMirrorLightbarToStick,
                 settingsManager.ViiperStickGyroEnabled,
                 settingsManager.ViiperJoyconGyroPerHalf,
@@ -1863,6 +1865,31 @@ namespace XboxGamingBarHelper
                     () => legionManager?.AnyControllerDetached ?? false;
             }
 
+            // The stick lighting is only written when a setting changes, so send it again
+            // whenever something else may have repainted the sticks (see LegionManager.LightingGuard).
+            if (legionManager != null)
+            {
+                legionManager.KeepWindowsOffLights = () => settingsManager?.LegionBlockWindowsLighting?.Value ?? false;
+                legionManager.LightEffectActive = () => legionLightingManager?.IsPaintingLights ?? false;
+                if (settingsManager?.LegionBlockWindowsLighting != null)
+                {
+                    settingsManager.LegionBlockWindowsLighting.PropertyChanged += (s, e) =>
+                    {
+                        if (!settingsManager.LegionBlockWindowsLighting.Value) Services.WindowsDynamicLighting.Restore();
+                        legionManager.ScheduleLightingReapply("Windows lighting switch changed", 0, 3);
+                    };
+                }
+                Microsoft.Win32.SystemEvents.SessionSwitch += (s, e) =>
+                {
+                    if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock ||
+                        e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLogon ||
+                        e.Reason == Microsoft.Win32.SessionSwitchReason.ConsoleConnect)
+                    {
+                        legionManager.ScheduleLightingReapply(e.Reason.ToString(), 3, 10);
+                    }
+                };
+            }
+
             // The Go 2 receiver re-presents under a different USB PID when a half
             // sleeps/wakes or docks (61EB xinput <-> 61ED dual-dinput) - fresh devnodes
             // orphan the enable-time HidHide cloak, so the stock pad reappears next to
@@ -1873,6 +1900,7 @@ namespace XboxGamingBarHelper
             {
                 legionManager.ControllerReconnected += () =>
                 {
+                    legionManager.ScheduleLightingReapply("controller reconnected", 3, 10);
                     _ = Task.Run(async () =>
                     {
                         await Task.Delay(3000);
@@ -2115,6 +2143,10 @@ namespace XboxGamingBarHelper
                 {
                     isApplyingProfile = false;
                 }
+
+                // The restore above writes the lighting once, right at sign-in: the controller
+                // may not be connected yet, and Windows Dynamic Lighting may paint over it.
+                legionManager?.ScheduleLightingReapply("startup", 5, 20, 60);
             }
 
             Logger.Info($"[TIMING] Helper fully initialized and ready");

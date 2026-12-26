@@ -608,5 +608,8 @@
         // = identity, a no-op over the hardcoded per-target frame.
         Viiper_GyroTuning,          // string - gyroscope tuning matrix + inverts
         Viiper_AccelTuning,         // string - accelerometer tuning matrix + inverts
+
+        // Keep Windows Dynamic Lighting off the Legion controllers' stick lights.
+        LegionBlockWindowsLighting, // bool - persisted helper-side, default false
     }
 }

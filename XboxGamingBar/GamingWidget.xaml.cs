@@ -1056,6 +1056,7 @@ namespace XboxGamingBar
 
         private readonly ForceDefaultGameProfileProperty forceDefaultGameProfile;
         private readonly WidgetProperty<int> legionControllerSleepMinutes;
+        private readonly WidgetProperty<bool> legionBlockWindowsLighting;
 
         // TDP Boost properties
         private readonly TDPBoostEnabledProperty tdpBoostEnabled;
@@ -1824,6 +1825,7 @@ namespace XboxGamingBar
             // the combo itself is seeded from the GoTweaks status apply path, so this only
             // needs to exist to route the message (was logging "Property ... not found").
             legionControllerSleepMinutes = new WidgetProperty<int>(15, null, Shared.Enums.Function.LegionControllerSleepMinutes);
+            legionBlockWindowsLighting = new WidgetProperty<bool>(false, null, Shared.Enums.Function.LegionBlockWindowsLighting);
 
             // TDP Boost properties (defaults: enabled=false, SPPT=1W, FPPT=3W)
             tdpBoostEnabled = new TDPBoostEnabledProperty(false);
@@ -2145,6 +2147,7 @@ namespace XboxGamingBar
                 defaultGameProfileEnabled,
                 forceDefaultGameProfile,
                 legionControllerSleepMinutes,
+                legionBlockWindowsLighting,
                 // Profile Detection Settings
                 profileMatchByExe,
                 profileGamesOnly
@@ -2498,6 +2501,10 @@ namespace XboxGamingBar
             {
                 legionOsReportingDisabled.PropertyChanged += (s2, e2) => UpdateLegionFirmwareControls();
             }
+            if (legionBlockWindowsLighting != null)
+            {
+                legionBlockWindowsLighting.PropertyChanged += (s2, e2) => UpdateLegionFirmwareControls();
+            }
             if (controllerDockedRight != null)
             {
                 controllerDockedRight.PropertyChanged += LegionControllerBattery_PropertyChanged;
@@ -2609,6 +2616,12 @@ namespace XboxGamingBar
                     {
                         LegionOsReportingToggle.IsOn = osDisabled;
                     }
+
+                    bool blockWindows = legionBlockWindowsLighting?.Value ?? false;
+                    if (LegionBlockWindowsLightingToggle != null && LegionBlockWindowsLightingToggle.IsOn != blockWindows)
+                    {
+                        LegionBlockWindowsLightingToggle.IsOn = blockWindows;
+                    }
                 }
                 finally
                 {
@@ -2638,6 +2651,18 @@ namespace XboxGamingBar
             if (_legionFirmwareControlSyncing) return;
             if (LegionOsReportingToggle == null) return;
             SendFirmwareControlSet(Shared.Enums.Function.LegionOsReportingDisabled, LegionOsReportingToggle.IsOn);
+        }
+
+        private void LegionBlockWindowsLightingToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_legionFirmwareControlSyncing) return;
+            if (LegionBlockWindowsLightingToggle == null) return;
+            if (!App.IsConnected)
+            {
+                UpdateLegionFirmwareControls(); // nobody to apply it: show the real state again
+                return;
+            }
+            legionBlockWindowsLighting?.SetValue(LegionBlockWindowsLightingToggle.IsOn);
         }
 
         private static void SendFirmwareControlSet(Shared.Enums.Function fn, object value)

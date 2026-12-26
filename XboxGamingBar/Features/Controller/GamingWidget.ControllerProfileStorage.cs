@@ -1953,7 +1953,7 @@ namespace XboxGamingBar
                 // Send light color as hex string (RRGGBB format)
                 // Use SetFromProfile to mark as user-saved, preventing sync from overwriting with helper's default
                 string colorHex = $"{profile.LightColorR:X2}{profile.LightColorG:X2}{profile.LightColorB:X2}";
-                legionLightColor?.SetFromProfile(colorHex);
+                legionLightColor?.SetFromProfile(colorHex, force);
 
                 // Send light speed
                 if (force) legionLightSpeed?.ForceSetValue(profile.LightSpeed);

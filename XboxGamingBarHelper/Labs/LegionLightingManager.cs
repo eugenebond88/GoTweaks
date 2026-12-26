@@ -81,6 +81,31 @@ namespace XboxGamingBarHelper.Labs
         // users saw after Kill/Update (#81 white stick flash).
         private bool _hasTakenOver;
 
+        /// <summary>
+        /// True while an effect is painting the sticks. It keeps re-sending its color and hands
+        /// back to the static lighting when it ends, so nothing else should write meanwhile.
+        /// </summary>
+        public bool IsPaintingLights
+        {
+            get
+            {
+                if (!_running) return false;
+                lock (_stateLock)
+                {
+                    switch (_mode)
+                    {
+                        case LegionReactiveMode.BatteryIndicator:
+                        case LegionReactiveMode.CpuTempIndicator:
+                            return true;
+                        case LegionReactiveMode.TriggerGradient:
+                            return _triggerEngaged;
+                        default:
+                            return !_releasedSinceFlash;
+                    }
+                }
+            }
+        }
+
         public LegionLightingManager(LegionManager legion)
         {
             _legion = legion ?? throw new ArgumentNullException(nameof(legion));
