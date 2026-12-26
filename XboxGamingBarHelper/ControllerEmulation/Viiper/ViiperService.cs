@@ -42,6 +42,7 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
             lock (_lock)
             {
                 if (_initialized) return true;
+                UsbipCli.KeepLibraryFromStartingUsbip();
                 int result;
                 try
                 {
