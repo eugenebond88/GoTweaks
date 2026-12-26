@@ -2,6 +2,7 @@
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{A3EDC1D2-3DFC-4956-A90C-FF274E90CCE5}</ProjectGuid>
@@ -569,6 +570,11 @@
     <Compile Include="RTSS\OSDItems\OSDItemNetwork.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemTDPLimits.cs" />
     <Compile Include="RTSS\OSDItemValue.cs" />
+    <Compile Include="RTSS\Styles\OverlayCanvas.cs" />
+    <Compile Include="RTSS\Styles\OverlayLayouts.cs" />
+    <Compile Include="RTSS\Styles\OverlayReading.cs" />
+    <Compile Include="RTSS\Styles\OverlayScreen.cs" />
+    <Compile Include="RTSS\Styles\OverlaySlot.cs" />
     <Compile Include="OnScreenDisplay\OnScreenDisplayProperty.cs" />
     <Compile Include="RTSS\RTSSInstalledProperty.cs" />
     <Compile Include="RTSS\OSDConfigProperty.cs" />

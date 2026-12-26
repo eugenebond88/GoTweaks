@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using System.Drawing;
 
 namespace XboxGamingBarHelper.RTSS.OSDItems
@@ -40,6 +41,21 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             string gpuColor = gpu >  cpu ? yellow : tc;
 
             return $"{GetNameString()} <C={cpuColor}>CPU {cpu}%<C={tc}> | <C={gpuColor}>GPU {gpu}%<C={tc}>";
+        }
+
+        public override OverlayReading GetReading()
+        {
+            var pm = Program.PresentMonMetrics;
+            if (pm == null || !pm.IsLive(3000)) return null;
+
+            int cpu = pm.CpuBusyPct;
+            int gpu = pm.GpuBusyPct;
+            if (cpu <= 0 && gpu <= 0) return null;
+
+            // The busier side is the bottleneck.
+            return new OverlayReading("Busy", OverlayColors.Muted)
+                .Add($"CPU {cpu}%", cpu >= gpu ? OverlayColors.Warning : OverlayColors.Muted, "CPU 00%")
+                .Add($"GPU {gpu}%", gpu > cpu ? OverlayColors.Warning : OverlayColors.Muted, "GPU 00%");
         }
     }
 }

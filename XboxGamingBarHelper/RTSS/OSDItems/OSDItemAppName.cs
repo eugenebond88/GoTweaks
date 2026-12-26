@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using System.Drawing;
 
 namespace XboxGamingBarHelper.RTSS.OSDItems
@@ -16,6 +17,12 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             // Show application/API name (e.g., D3D11, D3D12, Vulkan) in red, then back to text color
             // Apply opacity for OLED protection
             return $"<C={ApplyOpacity("FF0000")}><APP><C={GetTextColorWithOpacity()}>";
+        }
+
+        public override OverlayReading GetReading()
+        {
+            return new OverlayReading("API", OverlayColors.Muted) { IsShort = true, HideLabelInBar = true }
+                .Add("<APP>", OverlayColors.Value, "D3D12");
         }
     }
 }

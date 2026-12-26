@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using XboxGamingBarHelper.RTSS.Styles;
 
 namespace XboxGamingBarHelper.RTSS
 {
@@ -141,6 +142,12 @@ namespace XboxGamingBarHelper.RTSS
 
             return osdString;
         }
+
+        /// <summary>
+        /// The same information for the Panel, Bar and Text styles, or null if there is nothing
+        /// to show. GetOSDString is for the Classic style.
+        /// </summary>
+        public virtual OverlayReading GetReading() => null;
 
         protected virtual string GetNameString()
         {

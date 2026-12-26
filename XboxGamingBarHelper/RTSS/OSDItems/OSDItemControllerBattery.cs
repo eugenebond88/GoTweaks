@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -64,6 +65,22 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             }
 
             return osdItems;
+        }
+
+        public override OverlayReading GetReading()
+        {
+            var reading = new OverlayReading("Pads", OverlayColors.Muted);
+            AddPad("L", getLeftBattery, getLeftCharging);
+            AddPad("R", getRightBattery, getRightCharging);
+            return reading.Details.Count > 0 ? reading : null;
+
+            void AddPad(string side, Func<int> getBattery, Func<bool> getCharging)
+            {
+                int percent = getBattery?.Invoke() ?? -1;
+                if (percent <= 0) return;
+                string plus = percent < 100 && (getCharging?.Invoke() ?? false) ? "+" : "";
+                reading.Add($"{side}{plus} {percent}%", percent <= 15 ? OverlayColors.Danger : OverlayColors.Value, $"{side} 00%");
+            }
         }
     }
 }

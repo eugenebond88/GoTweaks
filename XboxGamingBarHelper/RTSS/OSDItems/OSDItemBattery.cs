@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using Shared.Constants;
 using System;
 using System.Collections.Generic;
@@ -86,6 +87,34 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             }
 
             return osdItems;
+        }
+
+        public override OverlayReading GetReading()
+        {
+            float percent = batteryPercentSensor.Value;
+            string color = percent <= 15 ? OverlayColors.Danger : OverlayColors.Battery;
+            var reading = new OverlayReading("Battery", color)
+            {
+                HideLabelInBar = true,
+                Main = new OverlayCell(OverlayReading.Number(percent, "%"), color, "00%")
+            };
+
+            if (batteryDischargeRateSensor.Value > 0)
+            {
+                reading.Add(OverlayReading.Number(batteryDischargeRateSensor.Value, " W").Insert(0, "-"), widest: "-00 W");
+                if (batteryRemainTimeSensor.Value > 0) reading.Add(OverlayReading.Duration(batteryRemainTimeSensor.Value), widest: "0 h 00 m");
+            }
+            else if (batteryChargeRateSensor.Value > 0)
+            {
+                reading.Add(OverlayReading.Number(batteryChargeRateSensor.Value, " W").Insert(0, "+"), widest: "+00 W");
+                float timeToFull = getTimeToFull?.Invoke() ?? 0;
+                if (timeToFull > 0) reading.Add("full in " + OverlayReading.Duration(timeToFull));
+            }
+            else
+            {
+                reading.Add("plugged in");
+            }
+            return reading;
         }
     }
 }

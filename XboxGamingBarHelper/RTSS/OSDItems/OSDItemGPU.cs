@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using XboxGamingBarHelper.RTSS.Styles;
+using System.Collections.Generic;
 using System.Drawing;
 using XboxGamingBarHelper.Performance;
 
@@ -40,6 +41,20 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             }
 
             return osdItems;
+        }
+
+        public override OverlayReading GetReading()
+        {
+            var gpu = performanceManager.ActiveGpu;
+            string power = OverlayReading.Number(gpu.Wattage, " W");
+            if (gpu.PowerShare >= 0) power += " (" + OverlayReading.Number(gpu.PowerShare, "%") + ")";
+            string widest = (gpu.IsExternal ? "000 W" : "00 W") + (gpu.PowerShare >= 0 ? " (00%)" : "");
+
+            var reading = new OverlayReading(gpu.IsExternal ? "eGPU" : "GPU", OverlayColors.Gpu)
+                .AsMeter(gpu.Usage)
+                .Add(power, widest: widest)
+                .AddTemperature(gpu.Temperature);
+            return showClock ? reading.WithClock(gpu.Clock) : reading;
         }
     }
 }

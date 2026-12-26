@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using XboxGamingBarHelper.RTSS.Styles;
+using System.Collections.Generic;
 using System.Drawing;
 using XboxGamingBarHelper.Performance;
 
@@ -27,6 +28,13 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             osdItems.Add(new OSDItemValue(memoryUsedSensor.Value + memoryAvailableSensor.Value, "GB", OSDValueType.None, 1));
 
             return osdItems;
+        }
+
+        public override OverlayReading GetReading()
+        {
+            return new OverlayReading("RAM", OverlayColors.Memory)
+                .AsMeter(memoryUsageSensor.Value)
+                .AddMemory(memoryUsedSensor.Value, memoryUsedSensor.Value + memoryAvailableSensor.Value);
         }
     }
 }

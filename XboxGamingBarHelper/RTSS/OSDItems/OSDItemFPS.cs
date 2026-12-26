@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Globalization;
+using XboxGamingBarHelper.RTSS.Styles;
 
 namespace XboxGamingBarHelper.RTSS.OSDItems
 {
@@ -39,6 +40,24 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
                 }
             }
             return $"<C={tc}><FR> FPS <C={yellow}><FT> ms<C={tc}>";
+        }
+
+        /// <summary>FPS for the Panel, Bar and Text styles, see GetOSDString for the choices made.</summary>
+        public void Fill(OverlayContent content)
+        {
+            content.Fps = "<FR>";
+            content.FrameTime = "<FT> ms";
+
+            var pm = Program.PresentMonMetrics;
+            if (pm == null || !pm.IsLive(3000) || pm.RenderedFps <= 0) return;
+
+            content.Fps = pm.RenderedFps.ToString(CultureInfo.InvariantCulture);
+            content.FpsWidest = pm.RenderedFps >= 100 ? "000" : "00";
+            if (pm.IsFrameGeneration)
+            {
+                content.GeneratedFps = pm.DisplayedFps.ToString(CultureInfo.InvariantCulture);
+                content.FrameTime = (1000.0 / pm.RenderedFps).ToString("F1", CultureInfo.InvariantCulture) + " ms";
+            }
         }
     }
 }

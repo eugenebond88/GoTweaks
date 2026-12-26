@@ -3504,13 +3504,40 @@
                                             </ComboBox>
                                         </Grid>
 
+                                        <!-- Style -->
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="Style"
+                                                           Foreground="#FFFFFF"
+                                                           FontSize="14"/>
+                                                <TextBlock Text="Panel, Bar and Text need RTSS 7.3.7 or newer"
+                                                           Foreground="#707070"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <ComboBox x:Name="OSDStyleComboBox"
+                                                      Style="{StaticResource ModernComboBoxStyle}"
+                                                      Width="120"
+                                                      Grid.Column="1"
+                                                      SelectionChanged="OSDStyleComboBox_SelectionChanged">
+                                                <ComboBoxItem Content="Classic" Tag="Classic" IsSelected="True"/>
+                                                <ComboBoxItem Content="Panel" Tag="Panel"/>
+                                                <ComboBoxItem Content="Bar" Tag="Bar"/>
+                                                <ComboBoxItem Content="Text only" Tag="Text"/>
+                                            </ComboBox>
+                                        </Grid>
+
                                         <!-- Layout Settings Section -->
                                     <TextBlock Text="Layout"
                                                Style="{StaticResource CardTitleStyle}"
                                                Margin="0,0,0,8"/>
 
                                     <!-- Columns -->
-                                    <Grid Margin="0,0,0,8">
+                                    <Grid x:Name="OSDColumnsRow" Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>

@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using System.Drawing;
 using XboxGamingBarHelper.AutoTDP;
 
@@ -119,6 +120,26 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             }
 
             return osdString;
+        }
+
+        public override OverlayReading GetReading()
+        {
+            if (autoTDPManager == null || !autoTDPManager.Enabled.Value) return null;
+
+            string status = autoTDPManager.IsProbing ? "Probing" : autoTDPManager.StatusText;
+            if (string.IsNullOrEmpty(status)) return null;
+
+            bool isChanging = status == "Probing" || status.StartsWith("Increasing") || status.StartsWith("Decreasing");
+            string color = OverlayColors.Muted;
+            if (status.StartsWith("Locked") || status == "On target") color = OverlayColors.Good;
+            else if (status == "Below target" || status.StartsWith("Increasing")) color = OverlayColors.Warning;
+
+            string power = isChanging
+                ? $"{autoTDPManager.CurrentTDPValue} to {autoTDPManager.NewTDPValue} W"
+                : $"{autoTDPManager.CurrentTDPValue} W";
+            return new OverlayReading("AutoTDP", OverlayColors.Muted)
+                .Add(power, OverlayColors.Value, "00 W")
+                .Add(status, color);
         }
     }
 }

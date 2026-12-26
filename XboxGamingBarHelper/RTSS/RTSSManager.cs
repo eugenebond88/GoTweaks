@@ -11,6 +11,7 @@ using XboxGamingBarHelper.Devices.Libraries.Legion;
 using XboxGamingBarHelper.OnScreenDisplay;
 using XboxGamingBarHelper.Performance;
 using XboxGamingBarHelper.RTSS.OSDItems;
+using XboxGamingBarHelper.RTSS.Styles;
 using XboxGamingBarHelper.Settings;
 using XboxGamingBarHelper.Windows;
 
@@ -33,6 +34,7 @@ namespace XboxGamingBarHelper.RTSS
         private readonly OSDItemGPU osdItemGPU;
         private readonly OSDItemVRAM osdItemVRAM;
         private readonly OSDItemControllerBattery osdItemControllerBattery;
+        private readonly OSDItemFPS osdItemFPS = new OSDItemFPS();
 
         private readonly RTSSInstalledProperty rtssInstalled;
         public RTSSInstalledProperty RTSSInstalled
@@ -94,6 +96,13 @@ namespace XboxGamingBarHelper.RTSS
             { 2, "" },
             { 3, "" }
         };
+
+        private OverlayStyle osdStyle = OverlayStyle.Classic;
+        private bool isRtssNewEnough = true;    // for the styles other than Classic
+        private float overlayFrameWidth = 1920; // picture size of the game, or the last one known
+        private float overlayFrameHeight = 1200;
+        private bool overlayErrorLogged = false;
+        private bool isStyledShown = true;      // or left over from a crash
 
         // Layout settings
         private int osdTextSize = 100;        // Percentage: 50=Small, 100=Medium, 150=Large, 200=X-Large
@@ -160,7 +169,7 @@ namespace XboxGamingBarHelper.RTSS
             {
                 osdItemTime,
                 new OSDItemAppName(),
-                new OSDItemFPS(),
+                osdItemFPS,
                 new OSDItemBattery(performanceManager.BatteryLevel, performanceManager.BatteryDischargeRate, performanceManager.BatteryChargeRate, performanceManager.BatteryRemainingTime, () => performanceManager.BatteryTimeToFull),
                 osdItemControllerBattery,
                 osdItemCPU,
@@ -173,6 +182,8 @@ namespace XboxGamingBarHelper.RTSS
                 osdItemTDPLimits,
             };
 
+            ParseOSDConfig(OSDConfigProperty.LoadSaved(), isSaved: true);
+
             rtssState = RivatunerStatisticsServerState.NotInstalled;
         }
 
@@ -180,15 +191,15 @@ namespace XboxGamingBarHelper.RTSS
         /// Parses the OSD configuration string from the widget.
         /// Format: "Position:0;Columns:3;TextSize:100;TextColor:FFFFFF;BackgroundColor:80000000;L1:FPS,Battery;L2:...;L1_Custom:tags"
         /// </summary>
-        public void ParseOSDConfig(string configString)
+        public void ParseOSDConfig(string configString, bool isSaved = false)
         {
             if (string.IsNullOrEmpty(configString))
             {
-                Logger.Warn("Empty OSD config string received");
+                if (!isSaved) Logger.Warn("Empty OSD config string received");
                 return;
             }
 
-            Logger.Info($"Parsing OSD config: {configString}");
+            Logger.Info($"Parsing {(isSaved ? "saved " : "")}OSD config: {configString}");
 
             try
             {
@@ -204,7 +215,11 @@ namespace XboxGamingBarHelper.RTSS
                     var value = colonIndex < part.Length - 1 ? part.Substring(colonIndex + 1) : "";
 
                     // Layout settings
-                    if (key == "TextSize")
+                    if (key == "Style")
+                    {
+                        osdStyle = Enum.TryParse(value, out OverlayStyle style) && Enum.IsDefined(typeof(OverlayStyle), style) ? style : OverlayStyle.Classic;
+                    }
+                    else if (key == "TextSize")
                     {
                         if (int.TryParse(value, out int size))
                         {
@@ -521,6 +536,8 @@ namespace XboxGamingBarHelper.RTSS
             {
                 Logger.Info("RTSS became available — (re)initializing FPS limiter and re-applying FPS limit.");
                 RTSSFPSLimiter.Initialize();
+                isRtssNewEnough = OverlayScreen.IsRtssNewEnough();
+                if (!isRtssNewEnough) Logger.Info("RTSS is older than 7.3.7: only the Classic overlay style works.");
                 if (fpsLimit.Value > 0)
                 {
                     RTSSFPSLimiter.SetFPSLimit(fpsLimit.Value);
@@ -530,20 +547,8 @@ namespace XboxGamingBarHelper.RTSS
 
             if (onScreenDisplayLevel == 0)
             {
-                if (rtssOSD != null)
-                {
-                    try
-                    {
-                        rtssOSD.Update(string.Empty);
-                        rtssOSD.Dispose();
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Debug($"Error clearing OSD: {ex.Message}");
-                    }
-                    rtssOSD = null;
-                }
-
+                ReleaseClassic();
+                ReleaseStyled();
                 return;
             }
 
@@ -575,7 +580,12 @@ namespace XboxGamingBarHelper.RTSS
 
             rtssState = RivatunerStatisticsServerState.Running;
 
-            if (rtssOSD == null)
+            bool isStyled = osdStyle != OverlayStyle.Classic && isRtssNewEnough;
+            if (isStyled)
+            {
+                ReleaseClassic();
+            }
+            else if (rtssOSD == null)
             {
                 // Guard: RTSSHelper.IsRunning() can return true before RTSS has
                 // mapped its shared-memory segment (startup race), or the
@@ -587,6 +597,7 @@ namespace XboxGamingBarHelper.RTSS
                 // bail out of this tick instead and retry next time.
                 try
                 {
+                    ReleaseStyled();
                     rtssOSD = new OSD(OSDAppName);
                 }
                 catch (Exception ex)
@@ -601,6 +612,12 @@ namespace XboxGamingBarHelper.RTSS
             osdItemCPU.SetShowClock(IsItemEnabled("CPUClock"));
             osdItemGPU.SetShowClock(IsItemEnabled("GPUClock"));
             osdItemTime.Use24Hour = clock24Hour;
+
+            if (isStyled)
+            {
+                UpdateStyled();
+                return;
+            }
 
             // Set text color and opacity on all items
             // Apply opacity for OLED protection
@@ -759,6 +776,101 @@ namespace XboxGamingBarHelper.RTSS
             catch (Exception ex)
             {
                 Logger.Debug($"Error updating OSD: {ex.Message}");
+            }
+        }
+
+        private void ReleaseClassic()
+        {
+            if (rtssOSD == null) return;
+            try
+            {
+                rtssOSD.Update(string.Empty);
+                rtssOSD.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug($"Error clearing OSD: {ex.Message}");
+            }
+            rtssOSD = null;
+        }
+
+        private void ReleaseStyled()
+        {
+            if (!isStyledShown) return;
+            try
+            {
+                OverlaySlot.Release(OSDAppName);
+                isStyledShown = false;
+            }
+            catch (System.IO.FileNotFoundException)
+            {
+                isStyledShown = false; // RTSS isn't running, so there is nothing to clear
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug($"Error clearing the overlay: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Draws the overlay in the Panel, Bar or Text style. The Classic style is in Update.
+        /// </summary>
+        private void UpdateStyled()
+        {
+            try
+            {
+                var content = new OverlayContent
+                {
+                    ShowGraph = IsItemEnabled("FrametimeGraph"),
+                    GraphAtBottom = frametimeGraphPinned
+                };
+
+                if (content.ShowGraph)
+                {
+                    // AutoTDP reads these too.
+                    UpdateFrametimeStats();
+                    content.GraphMaxMs = new[] { 12f, 25f, 50f, 100f }.FirstOrDefault(max => max >= currentAvgFt * 2);
+                    if (content.GraphMaxMs == 0) content.GraphMaxMs = 200;
+                }
+
+                var order = osdLevelOrder.TryGetValue(onScreenDisplayLevel, out var levelOrder) ? levelOrder : osdLevelOrder[1];
+                foreach (var itemId in order)
+                {
+                    if (!IsItemEnabled(itemId)) continue;
+                    if (itemId == osdItemFPS.Id)
+                    {
+                        osdItemFPS.Fill(content);
+                        continue;
+                    }
+                    var reading = osdItems.FirstOrDefault(i => i.Id == itemId)?.GetReading();
+                    if (reading != null) content.Readings.Add(reading);
+                }
+
+                if (osdCustomTags.TryGetValue(onScreenDisplayLevel, out var customTags) && !string.IsNullOrWhiteSpace(customTags))
+                {
+                    content.CustomTags = customTags;
+                }
+
+                if (OverlayScreen.TryGetGameResolution(out int width, out int height))
+                {
+                    overlayFrameWidth = width;
+                    overlayFrameHeight = height;
+                }
+
+                // The same share of the picture at every resolution: 0.84 pixels per unit at 1200p, 1 at 1440p.
+                // The size setting goes from 50 (Small) to 300; half the size would be unreadable.
+                float size = osdTextSize < 100 ? 1 - (100 - osdTextSize) * 0.004f : 1 + (osdTextSize - 100) * 0.005f;
+                float scale = Math.Max(0.6f, overlayFrameHeight * 0.0007f) * size;
+
+                // The shift is in RTSS units, which are two pixels at its default zoom.
+                OverlayLayouts.Draw(osdStyle, content, (int)overlayFrameWidth, scale, osdPositionOffsetX * 2, osdPositionOffsetY * 2, osdOpacity).Show(OSDAppName);
+                isStyledShown = true;
+                overlayErrorLogged = false;
+            }
+            catch (Exception ex)
+            {
+                if (!overlayErrorLogged) Logger.Warn($"Error drawing the {osdStyle} overlay: {ex.Message}");
+                overlayErrorLogged = true;
             }
         }
 
@@ -928,6 +1040,8 @@ namespace XboxGamingBarHelper.RTSS
 
                 // Shutdown FPS limiter
                 RTSSFPSLimiter.Shutdown();
+
+                ReleaseStyled();
 
                 if (rtssOSD != null)
                 {

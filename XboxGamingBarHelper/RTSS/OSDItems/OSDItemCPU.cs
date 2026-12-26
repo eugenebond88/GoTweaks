@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using XboxGamingBarHelper.RTSS.Styles;
+using System.Collections.Generic;
 using System.Drawing;
 using XboxGamingBarHelper.Performance;
 
@@ -36,6 +37,15 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             }
 
             return osdItems;
+        }
+
+        public override OverlayReading GetReading()
+        {
+            var reading = new OverlayReading("CPU", OverlayColors.Cpu)
+                .AsMeter(performanceManager.CPUUsage.Value)
+                .Add(OverlayReading.Number(performanceManager.ActiveCpuWattage, " W"), widest: "00 W")
+                .AddTemperature(performanceManager.CPUTemperature.Value);
+            return showClock ? reading.WithClock(performanceManager.CPUClock.Value) : reading;
         }
     }
 }

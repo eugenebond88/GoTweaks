@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using System.Collections.Generic;
 using System.Drawing;
 using XboxGamingBarHelper.Devices.Libraries.Legion;
@@ -39,6 +40,14 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             }
 
             return osdItems;
+        }
+
+        public override OverlayReading GetReading()
+        {
+            int rpm = legionManager?.GetCpuFanSpeed() ?? 0;
+            if (rpm <= 0) return null;
+            return new OverlayReading("Fan", OverlayColors.Muted) { IsShort = true }
+                .Add(OverlayReading.Number(rpm, " rpm"), OverlayColors.Value, "0000 rpm");
         }
     }
 }
