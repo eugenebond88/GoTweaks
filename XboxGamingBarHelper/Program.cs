@@ -216,6 +216,7 @@ namespace XboxGamingBarHelper
         /// </summary>
         private static DateTime lastFocusWidgetTime = DateTime.MinValue;
         private const int FocusWidgetDebounceMs = 200;
+        private static int focusWidgetRequest;
 
         /// <summary>
         /// Package uninstall detection - path to the package's data folder
@@ -2123,12 +2124,6 @@ namespace XboxGamingBarHelper
                 legionManager.StartBatteryMonitoringIfConnected();
             }
 
-            // Load and apply Legion button remap settings from LocalSettings
-            LoadLegionButtonRemapSettings();
-
-            // Load and apply Legion scroll wheel remap settings from LocalSettings
-            LoadLegionScrollRemapSettings();
-
             // Restore all global profile settings (TDP, AutoTDP, CPUBoost, EPP, Legion mode, etc.)
             // on startup so saved values are applied to hardware after device restart.
             if (profileManager?.CurrentProfile != null)
@@ -2148,6 +2143,9 @@ namespace XboxGamingBarHelper
                 // may not be connected yet, and Windows Dynamic Lighting may paint over it.
                 legionManager?.ScheduleLightingReapply("startup", 5, 20, 60);
             }
+
+            // Legion L/R and scroll wheel mappings, after the profile so they can't delay it
+            _ = Task.Run(LoadLegionRemapSettingsAsync);
 
             Logger.Info($"[TIMING] Helper fully initialized and ready");
 

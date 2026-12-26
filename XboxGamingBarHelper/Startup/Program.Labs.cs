@@ -967,6 +967,70 @@ namespace XboxGamingBarHelper
             }
         }
 
+        // Held while a button or scroll config is applied together with reading or storing it, so
+        // the load at sign-in can't put an old value over one the widget just sent.
+        private static readonly object legionRemapConfigLock = new object();
+
+        /// <summary>
+        /// Applies the stored Legion L/R and scroll wheel mappings at sign-in, without the widget.
+        /// Runs in the background: a button mapped to Xbox Guide creates a virtual pad, which
+        /// takes a few seconds and must not hold up the profile restore or the main loop.
+        /// </summary>
+        private static async Task LoadLegionRemapSettingsAsync()
+        {
+            try
+            {
+                // The virtual pad must not take the first XInput slot from the real controller,
+                // or games would listen to the virtual one as player 1.
+                for (int i = 0; i < 60 && !_isShuttingDown && !IsAnyXInputPadConnected(); i++)
+                    await Task.Delay(250);
+                if (_isShuttingDown) return;
+
+                lock (legionRemapConfigLock)
+                {
+                    LoadLegionButtonRemapSettings();
+                    LoadLegionScrollRemapSettings();
+                }
+                Logger.Info("Labs: Stored Legion button and scroll mappings applied");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Labs: Failed to apply the stored Legion mappings: {ex.Message}");
+            }
+        }
+
+        private static bool IsAnyXInputPadConnected()
+        {
+            for (uint slot = 0; slot < 4; slot++)
+            {
+                var state = new ControllerEmulation.Viiper.ViiperXInputState();
+                if (ControllerEmulation.Viiper.ViiperXInput.GetState(slot, ref state) == ControllerEmulation.Viiper.ViiperXInput.ErrorSuccess)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Stores a mapping the widget sent under the keys the Load methods below read. The widget
+        /// writes them to the settings file as well, but a write that overlaps ours gets lost.
+        /// </summary>
+        /// <param name="keyPrefix">"LegionL_", "LegionR_Long", "Scroll_", ...</param>
+        private static void StoreLegionRemap(string keyPrefix, bool enabled, int actionType, string shortcutOrCommand)
+        {
+            try
+            {
+                // Stored action: 0 = disabled, otherwise the action type plus one.
+                var values = new Dictionary<string, object> { { keyPrefix + "Action", enabled ? actionType + 1 : 0 } };
+                if (enabled && actionType == 1) values[keyPrefix + "Shortcut"] = shortcutOrCommand ?? "";
+                else if (enabled && actionType == 2) values[keyPrefix + "Command"] = shortcutOrCommand ?? "";
+                Settings.LocalSettingsHelper.SetValues(values);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Labs: Failed to store {keyPrefix} mapping: {ex.Message}");
+            }
+        }
+
         /// <summary>
         /// Load and apply Legion button remap settings from LocalSettings on startup.
         /// Uses LocalSettingsHelper which works both inside and outside package context.
@@ -1103,16 +1167,15 @@ namespace XboxGamingBarHelper
                     int actionType = scrollAction - 1;
                     string shortcutOrCommand = actionType == 1 ? scrollShortcut : (actionType == 2 ? scrollCommand : "");
 
-                    // Apply to both Up and Down (unified scroll action)
-                    bool successUp = ConfigureLegionScrollRemap("Up", true, actionType, shortcutOrCommand);
-                    bool successDown = ConfigureLegionScrollRemap("Down", true, actionType, shortcutOrCommand);
-                    Logger.Info($"Labs: Loaded Scroll Up/Down remap from settings - Action={scrollAction}, SuccessUp={successUp}, SuccessDown={successDown}");
+                    // "Scroll" is what the widget sends. A mapping loaded as "Up"/"Down" would stay
+                    // active after the user turns it off in the widget.
+                    bool success = ConfigureLegionScrollRemap("Scroll", true, actionType, shortcutOrCommand);
+                    Logger.Info($"Labs: Loaded Scroll remap from settings - Action={scrollAction}, Success={success}");
                 }
                 else
                 {
-                    ConfigureLegionScrollRemap("Up", false, 0, "");
-                    ConfigureLegionScrollRemap("Down", false, 0, "");
-                    Logger.Info("Labs: Scroll Up/Down remap disabled (Action=0)");
+                    ConfigureLegionScrollRemap("Scroll", false, 0, "");
+                    Logger.Info("Labs: Scroll remap disabled (Action=0)");
                 }
 
                 // Apply Scroll Click settings (always configure, even when disabled, to clear stale state)
@@ -1385,6 +1448,7 @@ namespace XboxGamingBarHelper
                     return;
                 }
                 lastFocusWidgetTime = now;
+                int request = System.Threading.Interlocked.Increment(ref focusWidgetRequest);
 
                 // (Beta sidebar overlay removed — Game Bar is the only overlay UI.)
 
@@ -1394,6 +1458,17 @@ namespace XboxGamingBarHelper
 
                 // Delay to ensure Game Bar is fully open and widget is ready
                 await Task.Delay(200);
+
+                // After sign-in the widget isn't running until Game Bar opens for the first time.
+                // Give it time to start and connect; a newer press takes over.
+                if (!IsPipeConnected)
+                {
+                    Logger.Info("Labs: Widget not connected yet, waiting for it to start");
+                    for (int i = 0; i < 100 && !IsPipeConnected && request == focusWidgetRequest; i++)
+                        await Task.Delay(100);
+                    if (request != focusWidgetRequest) return;
+                    if (IsPipeConnected) await Task.Delay(500);
+                }
 
                 // Send focus command to widget via Named Pipes (works when running elevated)
                 if (IsPipeConnected)

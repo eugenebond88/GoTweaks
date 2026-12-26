@@ -921,25 +921,21 @@ namespace XboxGamingBarHelper
                     bool isLongPress = request.Extra.TryGetValue("Long", out object longObj) && Convert.ToBoolean(longObj);
 
                     bool success;
-                    if (isLongPress)
+                    lock (legionRemapConfigLock)
                     {
-                        legionButtonMonitor?.ConfigureButtonLongPress(button, enabled, actionType, shortcut);
-                        success = legionButtonMonitor != null;
-                        // Persist helper-side (the short path already does): the widget's
-                        // ApplicationData copy is not visible from the helper's fallback
-                        // store, so without this the hold binding silently vanished on
-                        // every helper restart (field report 2026-07-23).
-                        try
+                        if (isLongPress)
                         {
-                            Settings.LocalSettingsHelper.SetValue($"Legion{button}_LongAction", enabled ? actionType + 1 : 0);
-                            if (actionType == 1) Settings.LocalSettingsHelper.SetValue($"Legion{button}_LongShortcut", shortcut ?? "");
-                            else if (actionType == 2) Settings.LocalSettingsHelper.SetValue($"Legion{button}_LongCommand", shortcut ?? "");
+                            legionButtonMonitor?.ConfigureButtonLongPress(button, enabled, actionType, shortcut);
+                            success = legionButtonMonitor != null;
+                            // The widget's ApplicationData copy is not visible to the helper, so
+                            // without this the hold binding vanished on every helper restart.
+                            StoreLegionRemap($"Legion{button}_Long", enabled, actionType, shortcut);
                         }
-                        catch (Exception pex) { Logger.Warn($"Persist long remap failed: {pex.Message}"); }
-                    }
-                    else
-                    {
-                        success = ConfigureLegionButtonRemap(button, enabled, actionType, shortcut);
+                        else
+                        {
+                            success = ConfigureLegionButtonRemap(button, enabled, actionType, shortcut);
+                            if (success) StoreLegionRemap($"Legion{button}_", enabled, actionType, shortcut);
+                        }
                     }
                     response = new global::Windows.Foundation.Collections.ValueSet();
                     response.Add("Success", success);
@@ -962,7 +958,13 @@ namespace XboxGamingBarHelper
                     if (request.Extra.TryGetValue("Shortcut", out object shortcutObj))
                         shortcut = shortcutObj?.ToString() ?? "";
 
-                    bool success = ConfigureLegionScrollRemap(direction, enabled, actionType, shortcut);
+                    bool success;
+                    lock (legionRemapConfigLock)
+                    {
+                        success = ConfigureLegionScrollRemap(direction, enabled, actionType, shortcut);
+                        if (success && direction == "Scroll") StoreLegionRemap("Scroll_", enabled, actionType, shortcut);
+                        else if (success && direction == "Click") StoreLegionRemap("ScrollClick_", enabled, actionType, shortcut);
+                    }
                     response = new global::Windows.Foundation.Collections.ValueSet();
                     response.Add("Success", success);
                     Logger.Info($"Pipe: Scroll {direction} Remap - Enabled: {enabled}, Success: {success}");

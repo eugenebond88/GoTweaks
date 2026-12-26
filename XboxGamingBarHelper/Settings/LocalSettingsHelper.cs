@@ -18,6 +18,11 @@ namespace XboxGamingBarHelper.Settings
         private static Dictionary<string, object> _fallbackSettings;
         private static string _fallbackSettingsPath;
         private static bool _useLocalSettings = true;
+        private static readonly object _sync = new object();
+
+        // Keys this process set or removed. For these our value wins over the file; every other
+        // key is taken from the file, because the widget writes there too.
+        private static readonly HashSet<string> _ownKeys = new HashSet<string>();
 
         static LocalSettingsHelper()
         {
@@ -148,9 +153,9 @@ namespace XboxGamingBarHelper.Settings
             }
         }
 
-        // Cross-process mutex name for settings.json writes. The widget process also writes
-        // to the same file; without synchronization, a reader can see a truncated file and
-        // a writer can lose keys. Both processes use this mutex.
+        // Mutex name for settings.json writes. It only keeps helper processes apart: the widget
+        // runs in an app container, where the same name is a different mutex. Its writes can
+        // still overlap ours, so SaveFallback merges and the reads don't lock the file.
         private const string SettingsFileMutexName = @"Global\GoTweaksSettingsFileMutex";
 
         /// <summary>
@@ -165,7 +170,10 @@ namespace XboxGamingBarHelper.Settings
             {
                 try
                 {
-                    var json = File.ReadAllText(path);
+                    string json;
+                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var reader = new StreamReader(stream))
+                        json = reader.ReadToEnd();
                     if (string.IsNullOrWhiteSpace(json)) return null;
                     try
                     {
@@ -181,6 +189,7 @@ namespace XboxGamingBarHelper.Settings
                 }
                 catch (Exception ex)
                 {
+                    if (attempt == 0) { System.Threading.Thread.Sleep(75); continue; }
                     Logger.Warn($"Failed to read settings file at {path}: {ex.Message}");
                     return null;
                 }
@@ -188,6 +197,11 @@ namespace XboxGamingBarHelper.Settings
             return null;
         }
 
+        /// <summary>
+        /// Writes the settings file. Takes over what the widget has written since we last read
+        /// it; writing only our copy from startup used to wipe those keys, so for example the
+        /// Legion L/R mappings were gone at the next sign-in. Call with _sync held.
+        /// </summary>
         private static void SaveFallback()
         {
             if (_fallbackSettingsPath == null || _fallbackSettings == null)
@@ -200,10 +214,18 @@ namespace XboxGamingBarHelper.Settings
                 mutex = new System.Threading.Mutex(false, SettingsFileMutexName);
                 try { locked = mutex.WaitOne(2000); } catch (System.Threading.AbandonedMutexException) { locked = true; }
 
+                var onDisk = TryLoadSettingsDict(_fallbackSettingsPath);
+                if (onDisk != null)
+                {
+                    foreach (var kvp in onDisk)
+                        if (!_ownKeys.Contains(kvp.Key)) _fallbackSettings[kvp.Key] = kvp.Value;
+                }
+
                 var json = JsonSerializer.Serialize(_fallbackSettings);
                 // Atomic write: stage to a temp sibling, then rename over the target. This
                 // prevents another process from reading a half-written file and wiping keys.
-                var tempPath = _fallbackSettingsPath + ".tmp";
+                // The widget stages to ".tmp", so use another name.
+                var tempPath = _fallbackSettingsPath + ".helper.tmp";
                 File.WriteAllText(tempPath, json);
                 try
                 {
@@ -256,7 +278,10 @@ namespace XboxGamingBarHelper.Settings
             }
             else if (_fallbackSettings != null)
             {
-                if (_fallbackSettings.TryGetValue(key, out var obj))
+                object obj;
+                bool found;
+                lock (_sync) { found = _fallbackSettings.TryGetValue(key, out obj); }
+                if (found)
                 {
                     try
                     {
@@ -282,12 +307,18 @@ namespace XboxGamingBarHelper.Settings
 
         public static void SetValue(string key, object value)
         {
+            SetValues(new Dictionary<string, object> { { key, value } });
+        }
+
+        /// <summary>Sets several values with a single write of the settings file.</summary>
+        public static void SetValues(IDictionary<string, object> values)
+        {
             if (_useLocalSettings)
             {
                 try
                 {
                     var settings = ApplicationData.Current.LocalSettings;
-                    settings.Values[key] = value;
+                    foreach (var kvp in values) settings.Values[kvp.Key] = kvp.Value;
                 }
                 catch
                 {
@@ -300,8 +331,15 @@ namespace XboxGamingBarHelper.Settings
             // and settings must be readable from either.
             if (_fallbackSettings != null)
             {
-                _fallbackSettings[key] = value;
-                SaveFallback();
+                lock (_sync)
+                {
+                    foreach (var kvp in values)
+                    {
+                        _fallbackSettings[kvp.Key] = kvp.Value;
+                        _ownKeys.Add(kvp.Key);
+                    }
+                    SaveFallback();
+                }
             }
         }
 
@@ -323,9 +361,13 @@ namespace XboxGamingBarHelper.Settings
                 catch { }
             }
 
-            if (_fallbackSettings != null && _fallbackSettings.Remove(key))
+            if (_fallbackSettings != null)
             {
-                SaveFallback();
+                lock (_sync)
+                {
+                    _ownKeys.Add(key);
+                    if (_fallbackSettings.Remove(key)) SaveFallback();
+                }
             }
         }
     }
