@@ -611,5 +611,8 @@
 
         // Keep Windows Dynamic Lighting off the Legion controllers' stick lights.
         LegionBlockWindowsLighting, // bool - persisted helper-side, default false
+
+        // External graphics card: "state|card name|notice", empty when none is plugged in.
+        EgpuState,                  // string - read-only, the widget sends "EgpuAction" instead
     }
 }

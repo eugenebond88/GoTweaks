@@ -77,6 +77,16 @@ namespace XboxGamingBarHelper
                     return;
                 }
 
+                // Handle eject/connect from the eGPU tile
+                if (pipeMsg.Extra.TryGetValue("EgpuAction", out object egpuAction))
+                {
+                    Logger.Info($"Pipe: eGPU {egpuAction} requested");
+                    bool gameBarOpen = pipeMsg.Extra.TryGetValue("GameBarOpen", out object open) && Convert.ToBoolean(open);
+                    egpuManager?.Request(egpuAction as string, gameBarOpen);
+                    SendPipeAck(pipeMsg.RequestId, egpuManager != null);
+                    return;
+                }
+
                 // Handle close game request
                 if (pipeMsg.Extra.ContainsKey("CloseGame"))
                 {

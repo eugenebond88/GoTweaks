@@ -528,6 +528,8 @@
     <Compile Include="Services\SetupHealthService.cs" />
     <Compile Include="Services\UninstallService.cs" />
     <Compile Include="Services\WindowsDynamicLighting.cs" />
+    <Compile Include="Devices\Egpu\EgpuDevice.cs" />
+    <Compile Include="Devices\Egpu\EgpuManager.cs" />
     <Compile Include="Services\ScheduledTaskService.cs" />
     <Compile Include="Services\SystemRestoreService.cs" />
     <Compile Include="IPC\NamedPipeServer.cs" />

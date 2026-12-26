@@ -372,6 +372,7 @@ namespace XboxGamingBar
             AddTileDefinition("LegionVibration", "Vibration", "\uE877", order: order++);
             AddTileDefinition("LegionVibrationMode", "Vib Mode", "\uE877", order: order++);
             AddTileDefinition("Battery", "Battery", "\uE83F", order: order++);
+            AddTileDefinition(EgpuTileId, "eGPU", "\uE964", order: order++);
 
             // Load custom shortcut tiles from storage
             LoadCustomShortcutTiles();

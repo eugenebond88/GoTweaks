@@ -1659,6 +1659,7 @@ namespace XboxGamingBar
             controllerDockedRight = new ControllerDockedRightProperty();
             legionControllerInputMode = new LegionControllerInputModeProperty();
             legionMcuFirmwareVersion = new LegionMcuFirmwareVersionProperty();
+            egpuState = new WidgetProperty<string>("", null, Shared.Enums.Function.EgpuState);
             legionRgbActiveProfile = new LegionRgbActiveProfileProperty();
             legionGamepadModeSelect = new LegionGamepadModeSelectProperty();
             legionOsReportingDisabled = new LegionOsReportingDisabledProperty();
@@ -2089,6 +2090,7 @@ namespace XboxGamingBar
                 controllerDockedRight,
                 legionControllerInputMode,
                 legionMcuFirmwareVersion,
+                egpuState,
                 legionRgbActiveProfile,
                 legionGamepadModeSelect,
                 legionOsReportingDisabled,
@@ -2475,6 +2477,7 @@ namespace XboxGamingBar
             {
                 legionControllerInputMode.PropertyChanged += (s2, e2) => UpdateLegionInputModePill();
             }
+            egpuState.PropertyChanged += EgpuState_PropertyChanged;
             if (legionMcuFirmwareVersion != null)
             {
                 legionMcuFirmwareVersion.PropertyChanged += async (s2, e2) =>

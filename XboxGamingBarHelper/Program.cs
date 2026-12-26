@@ -114,6 +114,7 @@ namespace XboxGamingBarHelper
         private static GPDManager gpdManager;
         private static ControllerEmulationManager controllerEmulationManager;
         private static XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperEmulationManager viiperEmulationManager;
+        private static Devices.Egpu.EgpuManager egpuManager;
         private static AutoTDPManager autoTDPManager;
         private static DefaultGameProfileManager defaultGameProfileManager;
         private static List<IManager> Managers;
@@ -1395,6 +1396,8 @@ namespace XboxGamingBarHelper
             // legionManager is passed so VIIPER can forward LED color reports to the Legion stick lights.
             viiperEmulationManager = new XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperEmulationManager(settingsManager, controllerEmulationManager, legionManager);
 
+            egpuManager = new Devices.Egpu.EgpuManager(performanceManager, settingsManager);
+
             // PawnIO/RyzenSMU initialization for anti-cheat compatible TDP control
             // Priority: Legion WMI > PawnIO/RyzenSMU > RyzenAdj (deprecated, WinRing0 not bundled)
             // Uses official signed module from release 0.2.1
@@ -1511,6 +1514,7 @@ namespace XboxGamingBarHelper
                 legionManager,
                 gpdManager,
                 controllerEmulationManager,
+                egpuManager,
                 autoTDPManager
             };
             // Note: defaultGameProfileManager is added in background task when ready
@@ -1801,6 +1805,7 @@ namespace XboxGamingBarHelper
                 legionManager.ControllerDeviceStatus,
                 legionManager.LegionControllerInputMode,
                 legionManager.LegionMcuFirmwareVersion,
+                egpuManager.State,
                 // Firmware-backed controls: MUST be in this registry or widget Sets are
                 // dropped with "Property X not found for pipe message" (field 2026-07-23).
                 legionManager.LegionRgbActiveProfile,

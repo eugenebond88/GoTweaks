@@ -56,6 +56,7 @@ namespace XboxGamingBar
             quickSettingsBuiltForWin11 = IsWin11Theme;
 
             QuickSettingsTilesContainer.Children.Clear();
+            egpuTileShown = IsEgpuPluggedIn;
 
             // Get tiles to display - in edit mode show all (including hidden), otherwise only visible
             var tilesToShow = qsTileDefinitions
@@ -110,6 +111,9 @@ namespace XboxGamingBar
                     colIndex = 0;
                 }
             }
+
+            // New tiles start out as "Off". During the first build the states follow later.
+            if (quickSettingsInitialized) UpdateQuickSettingsTileStates();
         }
 
         /// <summary>
@@ -1186,6 +1190,8 @@ namespace XboxGamingBar
                         batteryTile.TileButton.Background = bgBrush;
                     }
                 }
+
+                UpdateEgpuTile(accentForeground, offForeground);
 
                 // Re-evaluate scrolling for every tile whose state text may have
                 // changed above. Text that fits centers; text that overflows the

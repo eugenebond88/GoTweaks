@@ -109,6 +109,10 @@ namespace XboxGamingBarHelper.Performance
         private static extern bool CloseHandle(IntPtr hObject);
 
         private Computer computer;
+        // Held while the sensor hardware is read or its list changes.
+        private readonly object hardwareLock = new object();
+        private string externalGpuInSensors; // the eGPU that was running when the GPU list was read
+        private bool gpuSensorsReleased;
         private IVisitor updateVisitor;
         private IntPtr ryzenAdjHandle;
         public IntPtr RyzenAdjHandle
@@ -773,7 +777,12 @@ namespace XboxGamingBarHelper.Performance
                 // Call computer.Open() - this is the slow part
                 try
                 {
-                    computer.Open();
+                    lock (hardwareLock)
+                    {
+                        externalGpuInSensors = Devices.Egpu.EgpuDevice.FindRunningId();
+                        computer.IsGpuEnabled = !gpuSensorsReleased;
+                        computer.Open();
+                    }
                     Logger.Info("PerformanceManager: computer.Open() completed successfully.");
                 }
                 catch (AggregateException ae)
@@ -797,7 +806,7 @@ namespace XboxGamingBarHelper.Performance
                 // Accept the visitor for whatever hardware was found
                 try
                 {
-                    computer.Accept(updateVisitor);
+                    lock (hardwareLock) computer.Accept(updateVisitor);
                     Logger.Info("PerformanceManager: computer.Accept() completed.");
                 }
                 catch (Exception ex)
@@ -806,29 +815,32 @@ namespace XboxGamingBarHelper.Performance
                 }
 
                 // Log discovered hardware
-                foreach (IHardware hardware in computer.Hardware)
+                lock (hardwareLock)
                 {
-                    var properties = string.Empty;
-                    if (hardware.Properties.Count > 0)
+                    foreach (IHardware hardware in computer.Hardware)
                     {
-                        foreach (var property in hardware.Properties)
+                        var properties = string.Empty;
+                        if (hardware.Properties.Count > 0)
                         {
-                            properties = properties.Length == 0 ? $"{property.Key}:{property.Value}" : $"{properties}, {property.Key}:{property.Value}";
+                            foreach (var property in hardware.Properties)
+                            {
+                                properties = properties.Length == 0 ? $"{property.Key}:{property.Value}" : $"{properties}, {property.Key}:{property.Value}";
+                            }
                         }
-                    }
-                    Logger.Info($"Found hardware {hardware.HardwareType}: Name={hardware.Name}, Type={hardware.HardwareType}, Id={hardware.Identifier}, Properties={properties}");
+                        Logger.Info($"Found hardware {hardware.HardwareType}: Name={hardware.Name}, Type={hardware.HardwareType}, Id={hardware.Identifier}, Properties={properties}");
 
-                    // Log sensors for key hardware types
-                    if (hardware.HardwareType == HardwareType.Cpu ||
-                        hardware.HardwareType == HardwareType.Battery ||
-                        hardware.HardwareType == HardwareType.GpuNvidia ||
-                        hardware.HardwareType == HardwareType.GpuIntel ||
-                        hardware.HardwareType == HardwareType.GpuAmd)
-                    {
-                        hardware.Update();
-                        foreach (ISensor sensor in hardware.Sensors)
+                        // Log sensors for key hardware types
+                        if (hardware.HardwareType == HardwareType.Cpu ||
+                            hardware.HardwareType == HardwareType.Battery ||
+                            hardware.HardwareType == HardwareType.GpuNvidia ||
+                            hardware.HardwareType == HardwareType.GpuIntel ||
+                            hardware.HardwareType == HardwareType.GpuAmd)
                         {
-                            Logger.Info($"  {hardware.HardwareType} Sensor: Name='{sensor.Name}', Type={sensor.SensorType}, Value={sensor.Value}");
+                            hardware.Update();
+                            foreach (ISensor sensor in hardware.Sensors)
+                            {
+                                Logger.Info($"  {hardware.HardwareType} Sensor: Name='{sensor.Name}', Type={sensor.SensorType}, Value={sensor.Value}");
+                            }
                         }
                     }
                 }
@@ -973,8 +985,11 @@ namespace XboxGamingBarHelper.Performance
 
             Logger.Info("ForceRefreshHardware: Forcing refresh of all hardware sensors after resume");
 
+            Monitor.Enter(hardwareLock);
             try
             {
+                ReloadGpuSensorsIfChanged();
+
                 // Force update all hardware
                 foreach (IHardware hardware in computer.Hardware)
                 {
@@ -1045,6 +1060,51 @@ namespace XboxGamingBarHelper.Performance
             {
                 Logger.Error($"ForceRefreshHardware: Error refreshing hardware: {ex.Message}");
             }
+            finally
+            {
+                Monitor.Exit(hardwareLock);
+            }
+        }
+
+        /// <summary>
+        /// Lets go of all graphics cards, so that an external one can be ejected. Reading a card
+        /// through the NVIDIA library while its driver unloads crashes the whole process.
+        /// Call RestoreGpuSensors afterwards, also if the eject failed.
+        /// </summary>
+        public void ReleaseGpuSensors()
+        {
+            lock (hardwareLock)
+            {
+                gpuSensorsReleased = true;
+                if (computer != null) computer.IsGpuEnabled = false;
+            }
+        }
+
+        public void RestoreGpuSensors()
+        {
+            lock (hardwareLock)
+            {
+                gpuSensorsReleased = false;
+                if (computer == null) return;
+                externalGpuInSensors = Devices.Egpu.EgpuDevice.FindRunningId();
+                computer.IsGpuEnabled = true;
+            }
+        }
+
+        /// <summary>
+        /// Reads the list of graphics cards again when an external one came or went by itself
+        /// (cable pulled, ejected from the taskbar). Call with hardwareLock held.
+        /// </summary>
+        private void ReloadGpuSensorsIfChanged()
+        {
+            if (gpuSensorsReleased) return;
+            string running = Devices.Egpu.EgpuDevice.FindRunningId();
+            if (running == externalGpuInSensors) return;
+
+            Logger.Info($"External GPU changed from {externalGpuInSensors ?? "none"} to {running ?? "none"}, reloading the GPU sensors");
+            externalGpuInSensors = running;
+            computer.IsGpuEnabled = false;
+            computer.IsGpuEnabled = true;
         }
 
         // Tick counter for fast/slow tier split. The main helper loop ticks Update()
@@ -1107,23 +1167,35 @@ namespace XboxGamingBarHelper.Performance
                 pendingValues[hardwareSensor] = hardwareSensor.Value;
             }
 
-            foreach (IHardware hardware in computer.Hardware)
+            // Busy only while the cards are being detected, ejected or reconnected.
+            if (!Monitor.TryEnter(hardwareLock))
+                return;
+            try
             {
-                if (!ShouldRefreshHardwareThisTick(hardware.HardwareType, slowTick))
-                    continue;
+                ReloadGpuSensorsIfChanged();
 
-                // Reset just the sensors we're about to refresh to -1, so a sensor
-                // that has *now* gone missing reports as no-data instead of stale.
-                // (Matches the original semantics for hardware we're walking.)
-                ResetSensorsForHardwareType(pendingValues, hardware.HardwareType);
+                foreach (IHardware hardware in computer.Hardware)
+                {
+                    if (!ShouldRefreshHardwareThisTick(hardware.HardwareType, slowTick))
+                        continue;
 
-                hardware.Update();
-                foreach (IHardware subHardware in hardware.SubHardware)
-                    subHardware.Update();
+                    // Reset just the sensors we're about to refresh to -1, so a sensor
+                    // that has *now* gone missing reports as no-data instead of stale.
+                    // (Matches the original semantics for hardware we're walking.)
+                    ResetSensorsForHardwareType(pendingValues, hardware.HardwareType);
 
-                ProcessHardwareSensors(hardware, pendingValues);
-                foreach (IHardware subHardware in hardware.SubHardware)
-                    ProcessHardwareSensors(subHardware, pendingValues);
+                    hardware.Update();
+                    foreach (IHardware subHardware in hardware.SubHardware)
+                        subHardware.Update();
+
+                    ProcessHardwareSensors(hardware, pendingValues);
+                    foreach (IHardware subHardware in hardware.SubHardware)
+                        ProcessHardwareSensors(subHardware, pendingValues);
+                }
+            }
+            finally
+            {
+                Monitor.Exit(hardwareLock);
             }
 
             // ADLX fallback is itself a GPU query (IADLXGPUMetrics), so it pairs with
@@ -1959,7 +2031,7 @@ namespace XboxGamingBarHelper.Performance
                 {
                     try
                     {
-                        computer.Close();
+                        lock (hardwareLock) computer.Close();
                         Logger.Info("PerformanceManager: LibreHardwareMonitor closed");
                     }
                     catch (Exception ex)

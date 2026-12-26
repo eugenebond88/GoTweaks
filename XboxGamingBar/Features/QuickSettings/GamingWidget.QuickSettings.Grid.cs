@@ -418,6 +418,12 @@ namespace XboxGamingBar
 
             // TDP Mode tile is now available for all devices (Legion uses hardware presets, generic uses TDP values)
 
+            // The eGPU tile is only there while the card is plugged in
+            if (tile.Id == EgpuTileId && !IsEgpuPluggedIn)
+            {
+                return true;
+            }
+
             // Skip Lossless Scaling tile if not installed
             if (tile.Id == "LosslessScaling" && (losslessScalingInstalled?.Value != true))
             {

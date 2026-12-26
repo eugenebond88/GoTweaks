@@ -188,6 +188,9 @@ namespace XboxGamingBar
                             case "ActionHibernate":
                                 ExecuteHibernate();
                                 break;
+                            case EgpuTileId:
+                                HandleEgpuTile();
+                                break;
                             case "LegionPowerLight":
                                 ToggleLegionPowerLight();
                                 break;
