@@ -10,9 +10,8 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
     ///   CPU 38% | GPU 82%    → GPU-bound
     ///   CPU 95% | GPU 41%    → CPU-bound (game's render thread is the limit)
     ///
-    /// Source: PresentMon MsCPUBusy / MsGPUBusy / MsBetweenPresents on
-    /// Application frames only (AFMF rows carry zeros — see
-    /// PresentMonMetrics).
+    /// Source: PresentMon MsCPUBusy / MsGPUBusy over the time they were
+    /// measured in (see PresentMonMetrics).
     ///
     /// Hidden when PresentMon isn't producing data (no game running, no
     /// PresentMon CLI, or the game is using a presentation path PresentMon
@@ -29,8 +28,8 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             var pm = Program.PresentMonMetrics;
             if (pm == null || !pm.IsLive(3000)) return string.Empty;
 
-            int cpu = (int)System.Math.Round(pm.CpuBusyPct);
-            int gpu = (int)System.Math.Round(pm.GpuBusyPct);
+            int cpu = pm.CpuBusyPct;
+            int gpu = pm.GpuBusyPct;
             if (cpu <= 0 && gpu <= 0) return string.Empty;
 
             var tc = GetTextColorWithOpacity();

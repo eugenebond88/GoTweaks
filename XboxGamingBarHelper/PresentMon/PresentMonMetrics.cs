@@ -1,242 +1,272 @@
 using System;
-using System.Threading;
+using System.Collections.Generic;
+using System.Diagnostics;
+using NLog;
 
 namespace XboxGamingBarHelper.PresentMon
 {
     /// <summary>
-    /// Thread-safe rolling-window aggregates of PresentMon CSV output.
+    /// Turns PresentMon's rows into two frame rates: the frames the game renders
+    /// itself and the frames that are shown, which are more with frame generation.
     ///
-    /// Producer: <see cref="PresentMonRunner"/> background reader, one CSV line per frame.
-    /// Consumer: OSD template build at 1 Hz (and AutoTDP tick).
+    /// Producer: <see cref="PresentMonRunner"/>, one call per CSV row and one flush per
+    /// second. Consumer: the overlay.
     ///
-    /// Strategy:
-    /// - Per-frame increments to volatile counters keyed by FrameType.
-    /// - 1 Hz tick (timer) drains the counters into the public fps numbers and resets.
-    /// - The "is live" flag is set on every Push call and cleared by Reset on the runner
-    ///   thread. Consumers check freshness via LastUpdateTicksUtc.
+    /// The rates come from the rows' own timestamps, not from how many rows arrive per
+    /// second: PresentMon buffers its output, so rows reach us in bursts of several
+    /// seconds (issue #104, Legion Go 2). For the same reason a second without rows
+    /// keeps the last values.
     ///
-    /// Fields are atomic-read-safe (long/double swap on x64) and only written on the
-    /// background reader thread; consumers see consistent values without locking.
+    /// How the game's own frames are recognised:
+    ///   - labels: PresentMon names the generated frames (AFMF, XeSS, recent FSR);
+    ///   - markers: PresentMon calls every DLSS frame "Application", so the game's own
+    ///     rate comes from <see cref="FrameMarkerListener"/>, over the same time span;
+    ///   - Lossless Scaling shows its frames from its own process.
+    /// Older FSR frame generation gives no sign, then both rates are the same.
     /// </summary>
     internal sealed class PresentMonMetrics
     {
-        private long _appFrameCount;      // FrameType=Application
-        private long _afmfFrameCount;     // FrameType=AMD_AFMF
-        private long _displayedFrameCount; // application + repeated + generated (anything that hit the wire)
+        private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-        // Render-cost sums: only Application rows carry non-zero CPU/GPU busy,
-        // and only Application gaps are meaningful "frame time" (AFMF inserts
-        // its own present halfway through, so its MsBetweenPresents is half of
-        // the real render-to-render time). Keep these separate.
-        private double _sumCpuBusyMs;
-        private double _sumGpuBusyMs;
-        private double _sumMsBetweenPresentsApp;
-        private long _appSampleCount;
-        // All-frame present-interval sum + sample count (Application + Repeated + generated),
-        // used to derive the DISPLAYED rate the same burst-immune way as the rendered rate.
-        private double _sumMsBetweenPresentsAll;
-        private long _displayedSampleCount;
+        private const double SmoothingAlpha = 0.5;
+        private const double SmoothingLimit = 0.1;  // bigger changes are real, follow them at once
+        private const int HoldMs = 3000;            // keep the last rates this long into a delivery gap
+        private const double MinGeneratedRatio = 1.4; // 2x is the least real frame generation does
+        private const int WindowsToSwitch = 2;      // one odd second must not flip the display
+        private static readonly long Second = Stopwatch.Frequency;
+        // Generated frames come in clumps, a shorter window would cut through them.
+        private static readonly long MinWindow = Second * 9 / 10;
 
+        /// <summary>The rows of one swap chain since the last flush.</summary>
+        private sealed class Stream
+        {
+            public int ProcessId;
+            public long Start;      // time of the last row before this window
+            public long Last;
+            public long AppStart;   // the same for the game's own frames
+            public long AppLast;
+            public int Rows;
+            public int AppRows;
+            public int GeneratedRows;
+            public double CpuBusyMs;
+            public double GpuBusyMs;
+
+            public double Rate => RateOf(Rows, Start, Last);
+            public double AppRate => RateOf(AppRows, AppStart, AppLast);
+
+            private static double RateOf(int rows, long start, long last) =>
+                rows > 0 && last > start ? rows * (double)Second / (last - start) : 0;
+
+            public void Restart(long time)
+            {
+                Start = Last = time;
+                AppStart = AppLast = 0;
+                NextWindow();
+            }
+
+            public void NextWindow()
+            {
+                Start = Last;
+                AppStart = AppLast;
+                Rows = AppRows = GeneratedRows = 0;
+                CpuBusyMs = GpuBusyMs = 0;
+            }
+        }
+
+        private readonly object _gate = new object();
+        private readonly Dictionary<string, Stream> _streams = new Dictionary<string, Stream>();
+        private readonly FrameMarkerListener _markers;
         private long _lastUpdateTicksUtc;
+        private double _rendered;
+        private double _displayed;
+        private int _switchCount;
 
-        // FPS is derived from AVERAGE frame time, not a per-window frame COUNT: PresentMon
-        // block-buffers its stdout, so frames reach us in multi-second bursts. Counting
-        // frames-per-flush-window then swings wildly (near 0 on an empty window, 100+ when a
-        // backlog burst drains) even at a steady real frame rate (issue #104, Legion Go 2).
-        // Each frame's MsBetweenPresents is its true interval regardless of when we receive
-        // it, so averaging that gives a stable rate. A light EWMA smooths across windows, and
-        // an empty window while still live HOLDS the last value instead of dropping to 0.
-        private double _ewmaFtAppMs;   // EWMA of Application frame time (ms); 0 = uninitialized
-        private double _ewmaFtAllMs;   // EWMA of all-frame present interval (ms)
-        private const double FtEwmaAlpha = 0.5;
-        private const int HoldMs = 3000; // keep the last rate this long into a delivery gap
-
-        // Last computed rates / averages exposed to consumers.
-        private volatile int _appFps;
-        private volatile int _afmfFps;
+        private volatile int _renderedFps;
         private volatile int _displayedFps;
-        private double _cpuBusyAvgMs;
-        private double _gpuBusyAvgMs;
-        private double _frametimeAvgMs;
-        private double _cpuBusyPct;
-        private double _gpuBusyPct;
+        private volatile bool _frameGeneration;
+        private volatile int _cpuBusyPct;
+        private volatile int _gpuBusyPct;
 
-        public int RenderedFps => _appFps;
-        public int AfmfFps => _afmfFps;
+        public PresentMonMetrics(FrameMarkerListener markers)
+        {
+            _markers = markers;
+        }
+
+        /// <summary>Frames per second the game renders itself.</summary>
+        public int RenderedFps => _renderedFps;
+        /// <summary>Frames per second shown, generated ones included.</summary>
         public int DisplayedFps => _displayedFps;
-        public double CpuBusyAvgMs => Interlocked.CompareExchange(ref _cpuBusyAvgMs, 0, 0);
-        public double GpuBusyAvgMs => Interlocked.CompareExchange(ref _gpuBusyAvgMs, 0, 0);
-        public double FrametimeAvgMs => Interlocked.CompareExchange(ref _frametimeAvgMs, 0, 0);
-        /// <summary>% of frame time the CPU spent on render work (MsCPUBusy / MsBetweenPresents over Application frames).</summary>
-        public double CpuBusyPct => Interlocked.CompareExchange(ref _cpuBusyPct, 0, 0);
-        /// <summary>% of frame time the GPU spent on render work (MsGPUBusy / MsBetweenPresents over Application frames).</summary>
-        public double GpuBusyPct => Interlocked.CompareExchange(ref _gpuBusyPct, 0, 0);
-        public long LastUpdateTicksUtc => Interlocked.Read(ref _lastUpdateTicksUtc);
+        /// <summary>True while frames are being generated between the game's own.</summary>
+        public bool IsFrameGeneration => _frameGeneration;
+        /// <summary>% of the time the CPU spent on render work.</summary>
+        public int CpuBusyPct => _cpuBusyPct;
+        /// <summary>% of the time the GPU spent on render work.</summary>
+        public int GpuBusyPct => _gpuBusyPct;
 
         /// <summary>True when a frame line has been parsed in the last <paramref name="staleMs"/>.</summary>
         public bool IsLive(int staleMs = 2000)
         {
-            long last = LastUpdateTicksUtc;
-            if (last == 0) return false;
-            return (DateTime.UtcNow.Ticks - last) < (staleMs * TimeSpan.TicksPerMillisecond);
+            long last = System.Threading.Interlocked.Read(ref _lastUpdateTicksUtc);
+            return last != 0 && (DateTime.UtcNow.Ticks - last) < staleMs * TimeSpan.TicksPerMillisecond;
         }
 
-        /// <summary>Called by PresentMonRunner for each CSV frame line.</summary>
-        public void Push(FrameType frameType, double msBetweenPresents, double cpuBusyMs, double gpuBusyMs)
+        /// <summary>Called by PresentMonRunner for each CSV frame line. Time is in QPC ticks.</summary>
+        public void Push(int processId, string swapChain, FrameType frameType, long time, double cpuBusyMs, double gpuBusyMs)
         {
-            Interlocked.Increment(ref _displayedFrameCount);
-            switch (frameType)
+            lock (_gate)
             {
-                case FrameType.Application:
-                    Interlocked.Increment(ref _appFrameCount);
-                    // Only Application rows carry meaningful CPU/GPU busy times and the real
-                    // render-to-render gap. Skip non-positive intervals (a swapchain's first
-                    // present reports 0) — they'd drag the average down and inflate FPS.
-                    if (msBetweenPresents > 0)
-                    {
-                        AddDouble(ref _sumCpuBusyMs, cpuBusyMs);
-                        AddDouble(ref _sumGpuBusyMs, gpuBusyMs);
-                        AddDouble(ref _sumMsBetweenPresentsApp, msBetweenPresents);
-                        Interlocked.Increment(ref _appSampleCount);
-                    }
-                    break;
-                case FrameType.AMD_AFMF:
-                case FrameType.Intel_XEFG:
-                    // Any frame-generated row (AMD AFMF / Intel XeSS-FG / re-tagged Lossless
-                    // Scaling) marks FG as active for the window — gates the OSD [FG] badge.
-                    Interlocked.Increment(ref _afmfFrameCount);
-                    break;
+                System.Threading.Interlocked.Exchange(ref _lastUpdateTicksUtc, DateTime.UtcNow.Ticks);
+
+                string key = processId + ":" + swapChain;
+                if (!_streams.TryGetValue(key, out var stream))
+                {
+                    stream = new Stream { ProcessId = processId };
+                    stream.Restart(time);
+                    _streams[key] = stream;
+                }
+                else if (time - stream.Last > Second)
+                {
+                    // Paused, loading or in the background: the gap is no frame time.
+                    stream.Restart(time);
+                }
+                else
+                {
+                    stream.Last = Math.Max(stream.Last, time);
+                    stream.Rows++;
+                    stream.CpuBusyMs += cpuBusyMs;
+                    stream.GpuBusyMs += gpuBusyMs;
+                }
+
+                if (frameType == FrameType.Application)
+                {
+                    if (stream.AppStart == 0) stream.AppStart = time;
+                    else stream.AppRows++;
+                    stream.AppLast = time;
+                }
+                else if (frameType != FrameType.Repeated)
+                {
+                    stream.GeneratedRows++;
+                }
             }
-            // Every frame (any type) contributes its present interval to the displayed-rate
-            // average — that's the rate at which unique buffers hit the swap chain.
-            if (msBetweenPresents > 0)
-            {
-                AddDouble(ref _sumMsBetweenPresentsAll, msBetweenPresents);
-                Interlocked.Increment(ref _displayedSampleCount);
-            }
-            Interlocked.Exchange(ref _lastUpdateTicksUtc, DateTime.UtcNow.Ticks);
         }
 
         /// <summary>
-        /// Drain the per-second counters into the public fields and reset. Called by the
-        /// runner at ~1 Hz from its own timer so the public values are stable for that
-        /// window (OSD reads see a steady number for the second).
+        /// Works out the rates from the rows since the last call. Called at ~1 Hz.
         /// </summary>
-        public void FlushPerSecond()
+        public void FlushPerSecond(int losslessScalingPid)
         {
-            // Drain the raw per-window counters. FPS no longer derives from these
-            // count-per-window values (see the field comment), but the FG count still
-            // gates the [FG] badge: presence of generated frames is a per-window fact,
-            // not a rate, so the count is reliable for that even with bursty delivery.
-            Interlocked.Exchange(ref _appFrameCount, 0);
-            long afmfCount = Interlocked.Exchange(ref _afmfFrameCount, 0);
-            Interlocked.Exchange(ref _displayedFrameCount, 0);
-
-            long appSamples = Interlocked.Exchange(ref _appSampleCount, 0);
-            long dispSamples = Interlocked.Exchange(ref _displayedSampleCount, 0);
-            double sumCpu = Interlocked.Exchange(ref _sumCpuBusyMs, 0);
-            double sumGpu = Interlocked.Exchange(ref _sumGpuBusyMs, 0);
-            double sumPresentApp = Interlocked.Exchange(ref _sumMsBetweenPresentsApp, 0);
-            double sumPresentAll = Interlocked.Exchange(ref _sumMsBetweenPresentsAll, 0);
-
-            bool live = IsLive(HoldMs);
-
-            // Rendered (Application) FPS from the average render-to-render frame time.
-            if (appSamples > 0)
+            lock (_gate)
             {
-                double ftAppAvg = sumPresentApp / appSamples;
-                _ewmaFtAppMs = _ewmaFtAppMs <= 0 ? ftAppAvg : FtEwmaAlpha * ftAppAvg + (1 - FtEwmaAlpha) * _ewmaFtAppMs;
-                _appFps = _ewmaFtAppMs > 0 ? (int)Math.Round(1000.0 / _ewmaFtAppMs) : 0;
+                Stream game = null, scaler = null;
+                foreach (var s in _streams.Values)
+                {
+                    if (s.Rows == 0) continue;
+                    if (s.ProcessId == losslessScalingPid)
+                    {
+                        if (scaler == null || s.Rows > scaler.Rows) scaler = s;
+                    }
+                    else if (game == null || s.Rows > game.Rows) game = s;
+                }
 
-                double cpuAvg = sumCpu / appSamples;
-                double gpuAvg = sumGpu / appSamples;
-                Interlocked.Exchange(ref _cpuBusyAvgMs, cpuAvg);
-                Interlocked.Exchange(ref _gpuBusyAvgMs, gpuAvg);
-                Interlocked.Exchange(ref _frametimeAvgMs, _ewmaFtAppMs);
-                // Busy % = render-cost / available frame time. Clamp at 100 because
-                // PresentMon's CPU/GPU busy can overshoot the present interval when a present
-                // is delayed (queue drain).
-                double cpuPct = _ewmaFtAppMs > 0 ? Math.Min(100.0, cpuAvg / _ewmaFtAppMs * 100.0) : 0;
-                double gpuPct = _ewmaFtAppMs > 0 ? Math.Min(100.0, gpuAvg / _ewmaFtAppMs * 100.0) : 0;
-                Interlocked.Exchange(ref _cpuBusyPct, cpuPct);
-                Interlocked.Exchange(ref _gpuBusyPct, gpuPct);
-            }
-            else if (!live)
-            {
-                // Genuinely no frames for HoldMs (game paused / closed / alt-tabbed) — clear.
-                _appFps = 0;
-                _ewmaFtAppMs = 0;
-                Interlocked.Exchange(ref _cpuBusyAvgMs, 0);
-                Interlocked.Exchange(ref _gpuBusyAvgMs, 0);
-                Interlocked.Exchange(ref _frametimeAvgMs, 0);
-                Interlocked.Exchange(ref _cpuBusyPct, 0);
-                Interlocked.Exchange(ref _gpuBusyPct, 0);
-            }
-            // else: live but this window was empty (a stdout delivery gap) — HOLD last values.
+                if (game == null || game.Last - game.Start < MinWindow)
+                {
+                    if (!IsLive(HoldMs)) Clear();
+                    return;
+                }
 
-            // Displayed FPS from the average all-frame present interval; AFMF/FG presence is
-            // the displayed rate above the rendered rate.
-            if (dispSamples > 0)
-            {
-                double ftAllAvg = sumPresentAll / dispSamples;
-                _ewmaFtAllMs = _ewmaFtAllMs <= 0 ? ftAllAvg : FtEwmaAlpha * ftAllAvg + (1 - FtEwmaAlpha) * _ewmaFtAllMs;
-                _displayedFps = _ewmaFtAllMs > 0 ? (int)Math.Round(1000.0 / _ewmaFtAllMs) : 0;
-                // Only report an FG rate when generated frames were actually seen this
-                // window — displayed-vs-rendered rounding jitter (±1) must not light the
-                // OSD's [FG] badge on a non-frame-generated game.
-                _afmfFps = afmfCount > 0 ? Math.Max(0, _displayedFps - _appFps) : 0;
+                long markerTime = _markers?.LastTime ?? 0;
+                bool hasMarkers = markerTime > 0 && game.Last - markerTime < 3 * Second;
+                // The markers of this span may still be on their way: take the rows next time.
+                if (hasMarkers && markerTime < game.Last - Second / 5) return;
+
+                double displayed = game.Rate;
+                double rendered = displayed;
+                string source = "none";
+                bool labelled = false;
+                if (game.GeneratedRows > 0 && game.AppRate > 0)
+                {
+                    rendered = Math.Min(displayed, game.AppRate);
+                    source = "labels";
+                    labelled = true;
+                }
+                else if (hasMarkers)
+                {
+                    double rate = _markers.GetRate(game.Start, game.Last);
+                    if (rate > 0 && rate < displayed)
+                    {
+                        rendered = rate;
+                        source = "markers";
+                    }
+                }
+                if (scaler != null && scaler.Rate >= rendered * MinGeneratedRatio)
+                {
+                    displayed = scaler.Rate;
+                    source = "Lossless Scaling";
+                    labelled = false;
+                }
+
+                bool generating = displayed >= rendered * MinGeneratedRatio;
+                _switchCount = generating == _frameGeneration ? 0 : _switchCount + 1;
+                bool switched = generating != _frameGeneration && (_switchCount >= WindowsToSwitch || labelled || _displayed <= 0);
+                if (switched)
+                {
+                    _frameGeneration = generating;
+                    _switchCount = 0;
+                    Logger.Info($"PresentMonMetrics: frame generation {(generating ? "on" : "off")} " +
+                                $"(rendered {rendered:F1}, shown {displayed:F1} per second, from {source})");
+                }
+
+                _rendered = Smooth(_rendered, rendered);
+                _displayed = Smooth(_displayed, displayed);
+                _displayedFps = (int)Math.Round(_displayed);
+                _renderedFps = (int)Math.Round(_frameGeneration ? _rendered : _displayed);
+
+                double spanMs = (game.Last - game.Start) * 1000.0 / Second;
+                _cpuBusyPct = (int)Math.Round(Math.Min(100.0, game.CpuBusyMs / spanMs * 100.0));
+                _gpuBusyPct = (int)Math.Round(Math.Min(100.0, game.GpuBusyMs / spanMs * 100.0));
+
+                long newest = game.Last;
+                var old = new List<string>();
+                foreach (var pair in _streams)
+                {
+                    if (newest - pair.Value.Last > 10 * Second) old.Add(pair.Key);
+                    else pair.Value.NextWindow();
+                }
+                foreach (var key in old) _streams.Remove(key);
             }
-            else if (!live)
-            {
-                _displayedFps = 0;
-                _afmfFps = 0;
-                _ewmaFtAllMs = 0;
-            }
-            // else: HOLD last displayed/afmf values through the delivery gap.
         }
+
+        private static double Smooth(double previous, double value) =>
+            Math.Abs(value - previous) > previous * SmoothingLimit ? value : SmoothingAlpha * value + (1 - SmoothingAlpha) * previous;
 
         /// <summary>Called when the runner stops so consumers see "no data" immediately.</summary>
         public void Reset()
         {
-            Interlocked.Exchange(ref _appFrameCount, 0);
-            Interlocked.Exchange(ref _afmfFrameCount, 0);
-            Interlocked.Exchange(ref _displayedFrameCount, 0);
-            Interlocked.Exchange(ref _appSampleCount, 0);
-            Interlocked.Exchange(ref _displayedSampleCount, 0);
-            Interlocked.Exchange(ref _sumCpuBusyMs, 0);
-            Interlocked.Exchange(ref _sumGpuBusyMs, 0);
-            Interlocked.Exchange(ref _sumMsBetweenPresentsApp, 0);
-            Interlocked.Exchange(ref _sumMsBetweenPresentsAll, 0);
-            Interlocked.Exchange(ref _lastUpdateTicksUtc, 0);
-            _ewmaFtAppMs = 0;
-            _ewmaFtAllMs = 0;
-            _appFps = 0;
-            _afmfFps = 0;
-            _displayedFps = 0;
-            Interlocked.Exchange(ref _cpuBusyAvgMs, 0);
-            Interlocked.Exchange(ref _gpuBusyAvgMs, 0);
-            Interlocked.Exchange(ref _frametimeAvgMs, 0);
-            Interlocked.Exchange(ref _cpuBusyPct, 0);
-            Interlocked.Exchange(ref _gpuBusyPct, 0);
+            lock (_gate)
+            {
+                _streams.Clear();
+                System.Threading.Interlocked.Exchange(ref _lastUpdateTicksUtc, 0);
+                Clear();
+            }
         }
 
-        private static void AddDouble(ref double target, double delta)
+        private void Clear()
         {
-            double initial, computed;
-            do
-            {
-                initial = Interlocked.CompareExchange(ref target, 0, 0);
-                computed = initial + delta;
-            } while (Interlocked.CompareExchange(ref target, computed, initial) != initial);
+            _rendered = _displayed = 0;
+            _switchCount = 0;
+            _renderedFps = _displayedFps = 0;
+            _frameGeneration = false;
+            _cpuBusyPct = _gpuBusyPct = 0;
         }
     }
 
     internal enum FrameType : byte
     {
-        Unknown = 0,
+        Unknown = 0,        // a generated frame of a kind this PresentMon has no name for (FSR)
         Application = 1,
         Repeated = 2,
         Intel_XEFG = 50,
         AMD_AFMF = 100,
+        AMD_FSR_FG = 101,
     }
 }
