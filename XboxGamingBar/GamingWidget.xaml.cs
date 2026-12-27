@@ -2369,6 +2369,12 @@ namespace XboxGamingBar
                 hdrEnabled.PropertyChanged += QuickSettingsProperty_Changed;
             if (hdrSupported != null)
                 hdrSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            // These decide whether their tiles are shown
+            amdFluidMotionFrameSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdRadeonSuperResolutionSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdRadeonAntiLagSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdRadeonChillSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdImageSharpeningSupported.PropertyChanged += QuickSettingsProperty_Changed;
             if (displayOrientation != null)
                 displayOrientation.PropertyChanged += QuickSettingsProperty_Changed;
             if (losslessScalingEnabled != null)
@@ -4747,6 +4753,7 @@ namespace XboxGamingBar
                     await Task.Delay(200);
                     isInitialSync = false;
                     Logger.Info("Initial sync complete - profile saves are now enabled");
+                    QuickSettingsProperty_Changed(null, null); // hides the unsupported tiles
 
                     // Setup tab visibility must be evaluated explicitly here: if every
                     // tool is missing, the *Installed properties sync false→false and
@@ -5149,6 +5156,7 @@ namespace XboxGamingBar
                 isInitialSync = false;
                 App.HasEverConnectedToHelper = true;
                 Logger.Info("Initial sync via pipe complete - profile saves are now enabled");
+                QuickSettingsProperty_Changed(null, null); // hides the unsupported tiles
 
                 // Populate the GoTweaks lighting + haptics controls from the helper's persisted
                 // config (fire-and-forget; guards its own sends during the programmatic fill).

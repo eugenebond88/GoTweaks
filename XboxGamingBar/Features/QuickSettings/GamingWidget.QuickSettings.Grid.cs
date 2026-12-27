@@ -440,5 +440,43 @@ namespace XboxGamingBar
             return false;
         }
 
+        /// <summary>
+        /// Check if a tile can't do anything right now. Unlike the tiles of ShouldSkipTile it can
+        /// come back at any time, so it stays in the customize grid, to be moved or hidden there.
+        /// </summary>
+        private bool IsTileUnavailable(TileDefinition tile)
+        {
+            switch (tile.Id)
+            {
+                // These only apply to the built-in panel
+                case "Resolution":
+                case "RefreshRate":
+                case "Rotation":
+                    return !_internalPanelActive;
+            }
+
+            // The helper hasn't told yet what is supported
+            if (isInitialSync) return false;
+
+            switch (tile.Id)
+            {
+                case "HDR": return hdrSupported?.Value != true;
+                case "RIS": return amdImageSharpeningSupported?.Value != true;
+                case "AFMF": return amdFluidMotionFrameSupported?.Value != true;
+                case "RSR": return amdRadeonSuperResolutionSupported?.Value != true;
+                case "AntiLag": return amdRadeonAntiLagSupported?.Value != true;
+                case "RadeonChill": return amdRadeonChillSupported?.Value != true;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// The tiles left out for now, to notice when that changes. None while customizing.
+        /// </summary>
+        private string GetUnavailableTiles()
+        {
+            return qsEditMode ? "" : string.Join(",", qsTileDefinitions.Where(IsTileUnavailable).Select(t => t.Id));
+        }
+
     }
 }

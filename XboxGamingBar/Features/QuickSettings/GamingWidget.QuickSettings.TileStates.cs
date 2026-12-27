@@ -57,10 +57,11 @@ namespace XboxGamingBar
 
             QuickSettingsTilesContainer.Children.Clear();
             egpuTileShown = IsEgpuPluggedIn;
+            qsUnavailableTiles = GetUnavailableTiles();
 
-            // Get tiles to display - in edit mode show all (including hidden), otherwise only visible
+            // Get tiles to display - in edit mode show all (including hidden and unavailable), otherwise only visible
             var tilesToShow = qsTileDefinitions
-                .Where(t => !ShouldSkipTile(t) && (qsEditMode || t.IsVisible))
+                .Where(t => !ShouldSkipTile(t) && (qsEditMode || (t.IsVisible && !IsTileUnavailable(t))))
                 .OrderBy(t => t.Order)
                 .ToList();
 
@@ -286,9 +287,9 @@ namespace XboxGamingBar
         /// </summary>
         /// <summary>
         /// Dims and disables an entire tile (not just its state text) when it's blocked by the
-        /// built-in-panel-only gate (only an external monitor is active). Used by Resolution
-        /// and Rotation - a dimmed-but-clickable tile with just an "N/A" label reads as a bug
-        /// to the user, so this makes the whole tile visibly non-interactive instead.
+        /// built-in-panel-only gate (only an external monitor is active). Used by Resolution,
+        /// Refresh Rate and Rotation. Only seen while customizing the tiles: otherwise such
+        /// tiles are left out, see IsTileUnavailable.
         /// </summary>
         private void ApplyPanelGateVisual(TileDefinition tile, bool internalActive)
         {
@@ -417,6 +418,13 @@ namespace XboxGamingBar
             if (!quickSettingsInitialized)
             {
                 InitializeQuickSettings();
+            }
+
+            // A tile became usable or unusable. The rebuild ends with another state update.
+            if (quickSettingsInitialized && qsUnavailableTiles != GetUnavailableTiles())
+            {
+                RebuildQuickSettingsTiles();
+                return;
             }
 
             try
@@ -731,8 +739,8 @@ namespace XboxGamingBar
                     bool supported = amdImageSharpeningSupported?.Value ?? false;
                     bool enabled = amdImageSharpeningEnabled?.Value ?? false;
                     risTile.StateText.Text = !supported ? "N/A" : (enabled ? "On" : "Off");
-                    risTile.StateText.Foreground = enabled ? tileSeverityRedBrush : offForeground;
-                    if (risTile.AccentBar != null) risTile.AccentBar.Background = enabled ? tileSeverityRedBrush : tileBarOffBrush;
+                    risTile.StateText.Foreground = enabled ? accentForeground : offForeground;
+                    SetTileAccentBar(risTile, enabled);
                     risTile.TileButton.Background = enabled ? tileOnBrush : tileOffBrush;
                 }
 
@@ -742,8 +750,8 @@ namespace XboxGamingBar
                     bool supported = amdFluidMotionFrameSupported?.Value ?? false;
                     bool enabled = amdFluidMotionFrameEnabled?.Value ?? false;
                     afmfTile.StateText.Text = !supported ? "N/A" : (enabled ? "On" : "Off");
-                    afmfTile.StateText.Foreground = enabled ? tileSeverityRedBrush : offForeground;
-                    if (afmfTile.AccentBar != null) afmfTile.AccentBar.Background = enabled ? tileSeverityRedBrush : tileBarOffBrush;
+                    afmfTile.StateText.Foreground = enabled ? accentForeground : offForeground;
+                    SetTileAccentBar(afmfTile, enabled);
                     afmfTile.TileButton.Background = enabled ? tileOnBrush : tileOffBrush;
                 }
 
@@ -753,8 +761,8 @@ namespace XboxGamingBar
                     bool supported = amdRadeonSuperResolutionSupported?.Value ?? false;
                     bool enabled = amdRadeonSuperResolutionEnabled?.Value ?? false;
                     rsrTile.StateText.Text = !supported ? "N/A" : (enabled ? "On" : "Off");
-                    rsrTile.StateText.Foreground = enabled ? tileSeverityRedBrush : offForeground;
-                    if (rsrTile.AccentBar != null) rsrTile.AccentBar.Background = enabled ? tileSeverityRedBrush : tileBarOffBrush;
+                    rsrTile.StateText.Foreground = enabled ? accentForeground : offForeground;
+                    SetTileAccentBar(rsrTile, enabled);
                     rsrTile.TileButton.Background = enabled ? tileOnBrush : tileOffBrush;
                 }
 
@@ -764,8 +772,8 @@ namespace XboxGamingBar
                     bool supported = amdRadeonAntiLagSupported?.Value ?? false;
                     bool enabled = amdRadeonAntiLagEnabled?.Value ?? false;
                     antiLagTile.StateText.Text = !supported ? "N/A" : (enabled ? "On" : "Off");
-                    antiLagTile.StateText.Foreground = enabled ? tileSeverityRedBrush : offForeground;
-                    if (antiLagTile.AccentBar != null) antiLagTile.AccentBar.Background = enabled ? tileSeverityRedBrush : tileBarOffBrush;
+                    antiLagTile.StateText.Foreground = enabled ? accentForeground : offForeground;
+                    SetTileAccentBar(antiLagTile, enabled);
                     antiLagTile.TileButton.Background = enabled ? tileOnBrush : tileOffBrush;
                 }
 
@@ -775,8 +783,8 @@ namespace XboxGamingBar
                     bool supported = amdRadeonChillSupported?.Value ?? false;
                     bool enabled = amdRadeonChillEnabled?.Value ?? false;
                     chillTile.StateText.Text = !supported ? "N/A" : (enabled ? "On" : "Off");
-                    chillTile.StateText.Foreground = enabled ? tileSeverityRedBrush : offForeground;
-                    if (chillTile.AccentBar != null) chillTile.AccentBar.Background = enabled ? tileSeverityRedBrush : tileBarOffBrush;
+                    chillTile.StateText.Foreground = enabled ? accentForeground : offForeground;
+                    SetTileAccentBar(chillTile, enabled);
                     chillTile.TileButton.Background = enabled ? tileOnBrush : tileOffBrush;
                 }
 

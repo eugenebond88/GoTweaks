@@ -72,6 +72,7 @@ namespace XboxGamingBar
         private SolidColorBrush tileSeverityYellowBrush;
 
         private bool quickSettingsInitialized = false;
+        private string qsUnavailableTiles = ""; // as of the last RebuildQuickSettingsTiles
 
         // Which style the tile/metrics UI was last BUILT for. The Win11 theme is a
         // structural variant (accent bar vs background tint), so when the active

@@ -19,8 +19,8 @@ namespace XboxGamingBar
         /// <summary>
         /// Applies the internal-panel-active gate to every control that only makes sense against
         /// the built-in panel: the Display card's Resolution/Refresh Rate combo boxes and the
-        /// Resolution/Rotation Quick tiles. Settings stay visible (per design - this is a
-        /// functional/visual block, not a hide) but are disabled and dimmed. Called from
+        /// Resolution/Refresh Rate/Rotation Quick tiles. The combo boxes stay visible but are
+        /// disabled and dimmed; the tiles are hidden (IsTileUnavailable). Called from
         /// InternalPanelActiveProperty whenever the helper pushes a new value (dock/undock) and
         /// once after the initial BatchGet completes.
         /// </summary>
@@ -40,7 +40,7 @@ namespace XboxGamingBar
                 RefreshRatesComboBox.Opacity = internalActive ? 1.0 : 0.4;
             }
 
-            // Refresh the Quick tiles so Resolution/Rotation show the same blocked state.
+            // Hide or bring back the Quick tiles for the built-in panel.
             UpdateQuickSettingsTileStates();
         }
     }
