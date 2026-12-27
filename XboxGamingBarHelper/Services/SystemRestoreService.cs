@@ -465,6 +465,118 @@ namespace XboxGamingBarHelper.Services
                 results.AppendLine($"✗ Failed to remove scheduled task: {ex.Message}");
             }
 
+            // 2-8. Put the saved original values back
+            RestoreSavedValues(results);
+
+            // 9. Re-enable the touchscreen if GoTweaks disabled it (SetupAPI device state
+            // persists across reboots and survives an uninstall until manually reverted).
+            if (systemManager != null)
+            {
+                try
+                {
+                    if (systemManager.TouchscreenEnabled != null && systemManager.TouchscreenEnabled.Value == false)
+                    {
+                        Logger.Info("Uninstall: Re-enabling touchscreen...");
+                        systemManager.SetTouchscreenEnabled(true);
+                        results.AppendLine("✓ Touchscreen re-enabled");
+                    }
+                    else
+                    {
+                        results.AppendLine("- Touchscreen: Already enabled (was not modified)");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"Uninstall: Failed to re-enable touchscreen: {ex.Message}");
+                    results.AppendLine($"✗ Failed to re-enable touchscreen: {ex.Message}");
+                }
+            }
+
+            // 10. Release the EC fan override (register 0xC6C8) if a custom fan curve is
+            // active, handing fan control back to Lenovo firmware. Otherwise a stuck RPM
+            // survives helper shutdown - the crash-safety hooks only cover process exit,
+            // not this in-app "prepare for uninstall" flow.
+            if (legionManager != null)
+            {
+                try
+                {
+                    Logger.Info("Uninstall: Releasing EC fan override...");
+                    legionManager.StopEcFanCurveLoop();
+                    results.AppendLine("✓ EC fan override released (firmware fan control restored)");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"Uninstall: Failed to release EC fan override: {ex.Message}");
+                    results.AppendLine($"✗ Failed to release EC fan override: {ex.Message}");
+                }
+            }
+
+            // 11. Stop any live VIIPER emulation session (usbip detach, HidHide suppression,
+            // virtual pad teardown) before the controller-related cleanup below.
+            if (viiperManager != null)
+            {
+                try
+                {
+                    Logger.Info("Uninstall: Stopping VIIPER emulation...");
+                    viiperManager.Stop();
+                    results.AppendLine("✓ VIIPER emulation stopped");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"Uninstall: Failed to stop VIIPER emulation: {ex.Message}");
+                    results.AppendLine($"✗ Failed to stop VIIPER emulation: {ex.Message}");
+                }
+            }
+
+            // 12. Clear our HidHide cloaking rules (blocked device IDs + registered app
+            // paths) so no controller stays hidden from other apps after uninstall.
+            try
+            {
+                Logger.Info("Uninstall: Restoring HidHide state...");
+                UninstallService.RestoreHidHide();
+                results.AppendLine("✓ HidHide cloaking rules cleared");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Uninstall: Failed to restore HidHide state: {ex.Message}");
+                results.AppendLine($"✗ Failed to restore HidHide state: {ex.Message}");
+            }
+
+            // 13. Sweep any orphaned VIIPER/ViGEm phantom virtual pads left behind by a
+            // prior crash or ungraceful shutdown.
+            try
+            {
+                Logger.Info("Uninstall: Sweeping phantom virtual pads...");
+                ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupPresentViiperPhantomsBlocking();
+                ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupPresentVigemPhantomsBlocking();
+                ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupAllKnownGhosts();
+                results.AppendLine("✓ Phantom virtual pads swept");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Uninstall: Failed to sweep phantom virtual pads: {ex.Message}");
+                results.AppendLine($"✗ Failed to sweep phantom virtual pads: {ex.Message}");
+            }
+
+            results.AppendLine();
+            results.AppendLine("Uninstall preparation complete.");
+            results.AppendLine("You can now uninstall the app from Windows Settings.");
+
+            string resultText = results.ToString();
+            Logger.Info(resultText);
+
+            return resultText;
+        }
+
+        /// <summary>
+        /// Restores the original values that were saved before GoTweaks first changed them:
+        /// CPU Boost, EPP, DAService, OS Power Mode, power button, display and sleep timeout.
+        /// Needs no managers, so the one-shot "--uninstall" mode can use it as well.
+        /// </summary>
+        internal static void RestoreSavedValues(System.Text.StringBuilder results)
+        {
+            Initialize();
+
             // 2. Restore CPU Boost
             if (_restoreData.CpuBoostSaved && _restoreData.OriginalCpuBoostAC.HasValue)
             {
@@ -662,105 +774,6 @@ namespace XboxGamingBarHelper.Services
             {
                 results.AppendLine("- Sleep Timeout: No original value saved (was not modified)");
             }
-
-            // 9. Re-enable the touchscreen if GoTweaks disabled it (SetupAPI device state
-            // persists across reboots and survives an uninstall until manually reverted).
-            if (systemManager != null)
-            {
-                try
-                {
-                    if (systemManager.TouchscreenEnabled != null && systemManager.TouchscreenEnabled.Value == false)
-                    {
-                        Logger.Info("Uninstall: Re-enabling touchscreen...");
-                        systemManager.SetTouchscreenEnabled(true);
-                        results.AppendLine("✓ Touchscreen re-enabled");
-                    }
-                    else
-                    {
-                        results.AppendLine("- Touchscreen: Already enabled (was not modified)");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error($"Uninstall: Failed to re-enable touchscreen: {ex.Message}");
-                    results.AppendLine($"✗ Failed to re-enable touchscreen: {ex.Message}");
-                }
-            }
-
-            // 10. Release the EC fan override (register 0xC6C8) if a custom fan curve is
-            // active, handing fan control back to Lenovo firmware. Otherwise a stuck RPM
-            // survives helper shutdown - the crash-safety hooks only cover process exit,
-            // not this in-app "prepare for uninstall" flow.
-            if (legionManager != null)
-            {
-                try
-                {
-                    Logger.Info("Uninstall: Releasing EC fan override...");
-                    legionManager.StopEcFanCurveLoop();
-                    results.AppendLine("✓ EC fan override released (firmware fan control restored)");
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error($"Uninstall: Failed to release EC fan override: {ex.Message}");
-                    results.AppendLine($"✗ Failed to release EC fan override: {ex.Message}");
-                }
-            }
-
-            // 11. Stop any live VIIPER emulation session (usbip detach, HidHide suppression,
-            // virtual pad teardown) before the controller-related cleanup below.
-            if (viiperManager != null)
-            {
-                try
-                {
-                    Logger.Info("Uninstall: Stopping VIIPER emulation...");
-                    viiperManager.Stop();
-                    results.AppendLine("✓ VIIPER emulation stopped");
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error($"Uninstall: Failed to stop VIIPER emulation: {ex.Message}");
-                    results.AppendLine($"✗ Failed to stop VIIPER emulation: {ex.Message}");
-                }
-            }
-
-            // 12. Clear our HidHide cloaking rules (blocked device IDs + registered app
-            // paths) so no controller stays hidden from other apps after uninstall.
-            try
-            {
-                Logger.Info("Uninstall: Restoring HidHide state...");
-                UninstallService.RestoreHidHide();
-                results.AppendLine("✓ HidHide cloaking rules cleared");
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Uninstall: Failed to restore HidHide state: {ex.Message}");
-                results.AppendLine($"✗ Failed to restore HidHide state: {ex.Message}");
-            }
-
-            // 13. Sweep any orphaned VIIPER/ViGEm phantom virtual pads left behind by a
-            // prior crash or ungraceful shutdown.
-            try
-            {
-                Logger.Info("Uninstall: Sweeping phantom virtual pads...");
-                ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupPresentViiperPhantomsBlocking();
-                ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupPresentVigemPhantomsBlocking();
-                ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupAllKnownGhosts();
-                results.AppendLine("✓ Phantom virtual pads swept");
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Uninstall: Failed to sweep phantom virtual pads: {ex.Message}");
-                results.AppendLine($"✗ Failed to sweep phantom virtual pads: {ex.Message}");
-            }
-
-            results.AppendLine();
-            results.AppendLine("Uninstall preparation complete.");
-            results.AppendLine("You can now uninstall the app from Windows Settings.");
-
-            string resultText = results.ToString();
-            Logger.Info(resultText);
-
-            return resultText;
         }
 
         /// <summary>

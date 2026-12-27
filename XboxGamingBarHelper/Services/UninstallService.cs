@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text;
 using Microsoft.Win32;
 using Nefarius.Drivers.HidHide;
 using NLog;
@@ -13,7 +14,8 @@ namespace XboxGamingBarHelper.Services
     /// system so an uninstall actually leaves the machine the way we found it
     /// (inspired by Handheld Companion 0.31's OEM/driver-stack restoration).
     ///
-    /// Always: stop peer helpers, clear our HidHide rules (the #1 "GoTweaks
+    /// Always: stop peer helpers, put the saved system settings back (CPU boost,
+    /// EPP, power mode, timeouts), clear our HidHide rules (the #1 "GoTweaks
     /// broke my controller after uninstall" leftover), sweep phantom virtual
     /// pads, remove the scheduled task + deployed helper copy.
     ///
@@ -32,6 +34,7 @@ namespace XboxGamingBarHelper.Services
             Logger.Info($"=== GoTweaks uninstall restoration (removeDrivers={removeDrivers}) ===");
 
             Step("stop peer helper processes", StopPeerHelpers);
+            Step("restore saved system settings", RestoreSavedSettings);
             Step("restore HidHide state", RestoreHidHide);
             Step("restore Windows Dynamic Lighting", WindowsDynamicLighting.Restore);
             Step("sweep phantom virtual pads", () =>
@@ -63,6 +66,14 @@ namespace XboxGamingBarHelper.Services
             {
                 Logger.Warn($"Uninstall step '{name}' failed (continuing): {ex.Message}");
             }
+        }
+
+        // Has to run after the peers are gone: a live helper would apply its profile again.
+        private static void RestoreSavedSettings()
+        {
+            var results = new StringBuilder();
+            SystemRestoreService.RestoreSavedValues(results);
+            Logger.Info($"Saved system settings:{Environment.NewLine}{results}");
         }
 
         private static void StopPeerHelpers()
