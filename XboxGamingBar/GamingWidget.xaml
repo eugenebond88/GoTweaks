@@ -653,11 +653,9 @@
                             </Grid>
                         </Button>
 
-                        <!-- GoTweaks self-update banner: helper pushes GoTweaksUpdate
-                             after its startup probe. Tap to trigger the install (the
-                             helper downloads the signed .msixbundle and runs
-                             Add-AppxPackage). Hidden when no update or when the user
-                             opted into "Hide update banner". -->
+                        <!-- GoTweaks update banner. A tap installs the update: the helper
+                             downloads the setup and runs it. Hidden when there is no update
+                             or when the user turned on "Hide update banner". -->
                         <Button x:Name="QuickGoTweaksUpdateTile"
                                 Visibility="Collapsed"
                                 HorizontalAlignment="Stretch"
@@ -685,6 +683,7 @@
                                     <TextBlock x:Name="QuickGoTweaksSubtitleText"
                                                Text="Tap to install"
                                                FontSize="11"
+                                               TextWrapping="Wrap"
                                                Foreground="#A0A0A0"/>
                                 </StackPanel>
                                 <FontIcon Grid.Column="2" Glyph="&#xE896;" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center"/>
@@ -3504,13 +3503,40 @@
                                             </ComboBox>
                                         </Grid>
 
+                                        <!-- Style -->
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="Style"
+                                                           Foreground="#FFFFFF"
+                                                           FontSize="14"/>
+                                                <TextBlock Text="Panel, Bar and Text need RTSS 7.3.7 or newer"
+                                                           Foreground="#707070"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <ComboBox x:Name="OSDStyleComboBox"
+                                                      Style="{StaticResource ModernComboBoxStyle}"
+                                                      Width="120"
+                                                      Grid.Column="1"
+                                                      SelectionChanged="OSDStyleComboBox_SelectionChanged">
+                                                <ComboBoxItem Content="Classic" Tag="Classic" IsSelected="True"/>
+                                                <ComboBoxItem Content="Panel" Tag="Panel"/>
+                                                <ComboBoxItem Content="Bar" Tag="Bar"/>
+                                                <ComboBoxItem Content="Text only" Tag="Text"/>
+                                            </ComboBox>
+                                        </Grid>
+
                                         <!-- Layout Settings Section -->
                                     <TextBlock Text="Layout"
                                                Style="{StaticResource CardTitleStyle}"
                                                Margin="0,0,0,8"/>
 
                                     <!-- Columns -->
-                                    <Grid Margin="0,0,0,8">
+                                    <Grid x:Name="OSDColumnsRow" Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -5638,7 +5664,6 @@
                                     <ToggleSwitch x:Name="GoTweaksUpdateOnStartCheckbox"
                                                   Grid.Column="1"
                                                   Style="{StaticResource ModernToggleStyle}"
-                                                  IsOn="True"
                                                   Toggled="GoTweaksUpdateOnStartCheckbox_Changed"/>
                                 </Grid>
                                 <Grid Margin="0,12,0,0">
@@ -6126,26 +6151,32 @@
                                             Style="{StaticResource StandaloneButtonStyle}"
                                             Click="ExportLogsButton_Click"/>
 
-                                    <!-- Check for Update Buttons (side by side) -->
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="8"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Button x:Name="CheckForUpdateButton"
-                                                Grid.Column="0"
-                                                Content="Check for Update"
-                                                HorizontalAlignment="Stretch"
-                                                Style="{StaticResource StandaloneButtonStyle}"
-                                                Click="CheckForUpdateButton_Click"/>
-                                        <Button x:Name="CheckForUpdateDebugButton"
-                                                Grid.Column="2"
-                                                Content="Update (Debug)"
-                                                HorizontalAlignment="Stretch"
-                                                Style="{StaticResource StandaloneButtonStyle}"
-                                                Click="CheckForUpdateDebugButton_Click"/>
-                                    </Grid>
+                                    <!-- Check for Update Button -->
+                                    <Button x:Name="CheckForUpdateButton"
+                                            Content="Check for Update"
+                                            HorizontalAlignment="Stretch"
+                                            Margin="0,8,0,0"
+                                            Style="{StaticResource StandaloneButtonStyle}"
+                                            Click="CheckForUpdateButton_Click"/>
+
+                                    <!-- Update Status Text -->
+                                    <TextBlock x:Name="UpdateStatusText"
+                                               Text=""
+                                               FontSize="12"
+                                               Foreground="#A0A0A0"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0"
+                                               Visibility="Collapsed"/>
+
+                                    <!-- Update Button (shown when update available) -->
+                                    <Button x:Name="UpdateButton"
+                                            Content="Update"
+                                            HorizontalAlignment="Stretch"
+                                            Margin="0,8,0,0"
+                                            Style="{StaticResource StandaloneButtonStyle}"
+                                            Background="#107C10"
+                                            Click="UpdateButton_Click"
+                                            Visibility="Collapsed"/>
 
                                     <!-- (GoTweaks self-update preference toggles moved to the
                                          Customization card on the System tab, 2026-07-30.) -->
@@ -6377,25 +6408,6 @@
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
-
-                                    <!-- Update Status Text -->
-                                    <TextBlock x:Name="UpdateStatusText"
-                                               Text=""
-                                               FontSize="12"
-                                               Foreground="#A0A0A0"
-                                               TextWrapping="Wrap"
-                                               Margin="0,8,0,0"
-                                               Visibility="Collapsed"/>
-
-                                    <!-- Update Button (shown when update available) -->
-                                    <Button x:Name="UpdateButton"
-                                            Content="Update"
-                                            HorizontalAlignment="Stretch"
-                                            Margin="0,8,0,0"
-                                            Style="{StaticResource StandaloneButtonStyle}"
-                                            Background="#107C10"
-                                            Click="UpdateButton_Click"
-                                            Visibility="Collapsed"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -6466,30 +6478,6 @@
                                                    FontSize="14"
                                                    Foreground="#B0B0B0"
                                                    HorizontalAlignment="Right"/>
-                                    </Grid>
-
-                                    <!-- Check for updates on startup toggle -->
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock Text="Check for updates on startup"
-                                                       FontSize="14"
-                                                       Foreground="#FFFFFF"/>
-                                            <TextBlock Text="Automatically check GitHub for new versions"
-                                                       FontSize="11"
-                                                       Foreground="#888888"/>
-                                        </StackPanel>
-                                        <!-- No IsOn="True" here: the XAML default fired Toggled during
-                                             InitializeComponent and stomped a stored False on every
-                                             launch (#94 "unchecking doesn't stick"). The stored value
-                                             (default true) is applied by CheckForUpdatesOnStartupAsync. -->
-                                        <ToggleSwitch x:Name="AutoUpdateCheckToggle"
-                                                      Grid.Column="1"
-                                                      Style="{StaticResource ModernToggleStyle}"
-                                                      Toggled="AutoUpdateCheckToggle_Toggled"/>
                                     </Grid>
 
                                     <!-- Donate Button -->
@@ -7474,7 +7462,7 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Text="Reactive Haptics" Foreground="#DDDDDD" FontSize="14"/>
-                                            <TextBlock Text="Tactile click on inputs, system-wide via the controller motors"
+                                            <TextBlock Text="Every button press clicks, in any app. Also on connected Xbox, DualSense and DualShock 4 controllers"
                                                        Foreground="#888888" FontSize="11" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ToggleSwitch x:Name="GoTweaksHapticsMasterToggle"
@@ -7721,6 +7709,23 @@
                                                       Grid.Column="1"
                                                       Style="{StaticResource ModernToggleStyle}"
                                                       IsOn="True"/>
+                                    </Grid>
+
+                                    <!-- Windows Dynamic Lighting repaints the sticks in the accent color at sign-in -->
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="Block Windows lighting" Foreground="#AAAAAA" FontSize="14"/>
+                                            <TextBlock Text="Turn on if the sticks keep going back to light blue. Turns off Windows Dynamic Lighting for this controller."
+                                                       FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <ToggleSwitch x:Name="LegionBlockWindowsLightingToggle"
+                                                      Grid.Column="1"
+                                                      Style="{StaticResource ModernToggleStyle}"
+                                                      Toggled="LegionBlockWindowsLightingToggle_Toggled"/>
                                     </Grid>
 
                                     <!-- GoTweaks reactive lighting (input-driven; layers on top of the static mode above) -->
@@ -10399,52 +10404,9 @@
                                HorizontalAlignment="Center"/>
                 </Border>
 
-                <!-- Update Available Banner - appears below connection banner when update is found -->
-                <Border x:Name="UpdateAvailableBanner"
-                        Background="#2D7D2D"
-                        Padding="8,6"
-                        VerticalAlignment="Top"
-                        Visibility="Collapsed"
-                        CornerRadius="0"
-                        Margin="0,24,0,0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="UpdateAvailableText"
-                                   Text="Update Available: v0.0.0"
-                                   Foreground="White"
-                                   FontSize="12"
-                                   VerticalAlignment="Center"
-                                   Grid.Column="0"
-                                   Margin="8,0,0,0"/>
-                        <Button x:Name="UpdateBannerButton"
-                                Content="Update"
-                                Grid.Column="1"
-                                Padding="12,2"
-                                FontSize="11"
-                                Background="#3D9D3D"
-                                Foreground="White"
-                                Margin="8,0,0,0"
-                                Click="UpdateBannerButton_Click"/>
-                        <Button x:Name="DismissUpdateBannerButton"
-                                Content="&#xE711;"
-                                FontFamily="Segoe MDL2 Assets"
-                                Grid.Column="2"
-                                Padding="6,2"
-                                FontSize="10"
-                                Background="Transparent"
-                                Foreground="#AAFFAA"
-                                Margin="4,0,4,0"
-                                Click="DismissUpdateBannerButton_Click"/>
-                    </Grid>
-                </Border>
-
                 <!-- Setup Warnings Banner - environment problems that make GoTweaks look
-                     broken (Legion Space conflict, missing PawnIO). Stacks below the
-                     update banner slot; both are transient so sharing the strip is fine. -->
+                     broken (Legion Space conflict, missing PawnIO). Sits below the
+                     connection banner. -->
                 <Border x:Name="SetupWarningsBanner"
                         Background="#8A6D00"
                         Padding="8,6"

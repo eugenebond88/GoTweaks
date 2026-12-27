@@ -804,6 +804,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
 
                     // Step 3: Try to connect to controller service (for button remapping, RGB, etc.)
                     controllerService = new LegionControllerService();
+                    controllerService.HandleReopened += OnControllerHandleReopened;
                     Logger.Info($"[TIMING] LegionControllerService created: {stepTimer.ElapsedMilliseconds}ms");
                     stepTimer.Restart();
 
@@ -1040,6 +1041,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public bool SetLightMode(int mode, out string failureReason)
         {
             failureReason = null;
+            _userRgbSlot = 0; // the write below activates our own slot 3
             // Check if we have a valid controller for RGB
             bool hasGoSController = isGoSControllerConnected && goSController != null;
             bool hasStandardController = isControllerConnected && controllerService != null;
@@ -1282,6 +1284,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public bool SetLightColor(string hexColor, out string failureReason)
         {
             failureReason = null;
+            _userRgbSlot = 0; // the write below activates our own slot 3
             // An external color set is a real source of truth for the light state.
             _lightStateKnown = true;
 
@@ -1387,6 +1390,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public bool SetLightBrightness(int brightness, out string failureReason)
         {
             failureReason = null;
+            _userRgbSlot = 0; // the write below activates our own slot 3
             // An external brightness set is a real source of truth for the light state.
             _lightStateKnown = true;
 
@@ -1471,6 +1475,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         public bool SetLightSpeed(int speed, out string failureReason)
         {
             failureReason = null;
+            _userRgbSlot = 0; // the write below activates our own slot 3
             // An external speed set is a real source of truth for the light state.
             _lightStateKnown = true;
 

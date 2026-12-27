@@ -34,6 +34,7 @@ $PackageName = 'PlayandBuildCustom.10365195AA1EC'
 $HelperExeName = 'XboxGamingBarHelper.exe'
 $TaskPath = '\GoTweaks\'
 $TaskName = 'GoTweaksHelper'
+$UpdateTaskName = 'GoTweaksUpdate' # runs the setup for an update from inside the app
 $LogFile = Join-Path $env:TEMP 'GoTweaks-Setup.log'
 
 function Write-Log([string]$Message) {
@@ -199,6 +200,7 @@ function Uninstall-GoTweaks([string]$CertificatePath) {
         $warnings += 'The GoTweaks helper was missing, so hidden controllers could not be restored. If a controller is missing, clear the device list in the HidHide Configuration Client.'
     }
     Unregister-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskPath $TaskPath -TaskName $UpdateTaskName -Confirm:$false -ErrorAction SilentlyContinue
 
     if ($package) {
         Remove-AppxPackage -Package $package.PackageFullName

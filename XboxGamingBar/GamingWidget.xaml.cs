@@ -694,8 +694,6 @@ namespace XboxGamingBar
         private bool labsSectionInitialized = false;
 
         // Update check
-        private string _pendingUpdateZipUrl = null;
-        private string _pendingUpdateVersion = null;
 
         // Helper launch guard - prevents duplicate launches and UAC prompts
         private static bool isLaunchingHelper = false;
@@ -1056,6 +1054,7 @@ namespace XboxGamingBar
 
         private readonly ForceDefaultGameProfileProperty forceDefaultGameProfile;
         private readonly WidgetProperty<int> legionControllerSleepMinutes;
+        private readonly WidgetProperty<bool> legionBlockWindowsLighting;
 
         // TDP Boost properties
         private readonly TDPBoostEnabledProperty tdpBoostEnabled;
@@ -1395,12 +1394,10 @@ namespace XboxGamingBar
             Logger.Info("Registered Loaded and Unloaded event handlers.");
 
             // Register for LT/RT tab navigation (PreviewKeyDown to intercept before scrolling).
-            // PreviewKeyUp is used to clear the press-edge state so the next press advances
-            // exactly one tab — without it, holding a trigger would cycle tabs continuously.
             this.PreviewKeyDown += GamingWidget_PreviewKeyDown;
             this.PreviewKeyUp += GamingWidget_PreviewKeyUp;
             // Analog LT/RT poll: soft-press tab cycling (the key events above only fire
-            // near a full pull). One tab per pull; shares the key handler's latches.
+            // near a full pull). One tab per pull.
             StartAnalogTriggerPoll();
             // Vertical end-stops for gamepad navigation: keep focus from escaping the
             // active tab's content at the bottom, and route top-exits to the active tab.
@@ -1428,11 +1425,6 @@ namespace XboxGamingBar
             LoadTabSettings();
             // Deterministic D-pad L/R between pills via explicit XYFocus targets.
             UpdateNavPillXYFocus();
-            // Clear any latched LT/RT "held" state whenever the widget regains focus.
-            // HidHide CyclePort during emulation setup can hide the physical pad while
-            // a trigger was physically pressed; the KeyUp never arrives so the widget
-            // thinks the trigger is still down. Refreshing on focus is a clean escape.
-            this.GotFocus += (s, args) => ResetTriggerTabNavState();
 
             var propertiesTimer = Stopwatch.StartNew();
             tdp = new TDPProperty(4, TDPSlider, this);
@@ -1658,6 +1650,7 @@ namespace XboxGamingBar
             controllerDockedRight = new ControllerDockedRightProperty();
             legionControllerInputMode = new LegionControllerInputModeProperty();
             legionMcuFirmwareVersion = new LegionMcuFirmwareVersionProperty();
+            egpuState = new WidgetProperty<string>("", null, Shared.Enums.Function.EgpuState);
             legionRgbActiveProfile = new LegionRgbActiveProfileProperty();
             legionGamepadModeSelect = new LegionGamepadModeSelectProperty();
             legionOsReportingDisabled = new LegionOsReportingDisabledProperty();
@@ -1824,6 +1817,7 @@ namespace XboxGamingBar
             // the combo itself is seeded from the GoTweaks status apply path, so this only
             // needs to exist to route the message (was logging "Property ... not found").
             legionControllerSleepMinutes = new WidgetProperty<int>(15, null, Shared.Enums.Function.LegionControllerSleepMinutes);
+            legionBlockWindowsLighting = new WidgetProperty<bool>(false, null, Shared.Enums.Function.LegionBlockWindowsLighting);
 
             // TDP Boost properties (defaults: enabled=false, SPPT=1W, FPPT=3W)
             tdpBoostEnabled = new TDPBoostEnabledProperty(false);
@@ -2087,6 +2081,7 @@ namespace XboxGamingBar
                 controllerDockedRight,
                 legionControllerInputMode,
                 legionMcuFirmwareVersion,
+                egpuState,
                 legionRgbActiveProfile,
                 legionGamepadModeSelect,
                 legionOsReportingDisabled,
@@ -2145,6 +2140,7 @@ namespace XboxGamingBar
                 defaultGameProfileEnabled,
                 forceDefaultGameProfile,
                 legionControllerSleepMinutes,
+                legionBlockWindowsLighting,
                 // Profile Detection Settings
                 profileMatchByExe,
                 profileGamesOnly
@@ -2371,6 +2367,12 @@ namespace XboxGamingBar
                 hdrEnabled.PropertyChanged += QuickSettingsProperty_Changed;
             if (hdrSupported != null)
                 hdrSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            // These decide whether their tiles are shown
+            amdFluidMotionFrameSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdRadeonSuperResolutionSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdRadeonAntiLagSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdRadeonChillSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdImageSharpeningSupported.PropertyChanged += QuickSettingsProperty_Changed;
             if (displayOrientation != null)
                 displayOrientation.PropertyChanged += QuickSettingsProperty_Changed;
             if (losslessScalingEnabled != null)
@@ -2472,6 +2474,7 @@ namespace XboxGamingBar
             {
                 legionControllerInputMode.PropertyChanged += (s2, e2) => UpdateLegionInputModePill();
             }
+            egpuState.PropertyChanged += EgpuState_PropertyChanged;
             if (legionMcuFirmwareVersion != null)
             {
                 legionMcuFirmwareVersion.PropertyChanged += async (s2, e2) =>
@@ -2497,6 +2500,10 @@ namespace XboxGamingBar
             if (legionOsReportingDisabled != null)
             {
                 legionOsReportingDisabled.PropertyChanged += (s2, e2) => UpdateLegionFirmwareControls();
+            }
+            if (legionBlockWindowsLighting != null)
+            {
+                legionBlockWindowsLighting.PropertyChanged += (s2, e2) => UpdateLegionFirmwareControls();
             }
             if (controllerDockedRight != null)
             {
@@ -2609,6 +2616,12 @@ namespace XboxGamingBar
                     {
                         LegionOsReportingToggle.IsOn = osDisabled;
                     }
+
+                    bool blockWindows = legionBlockWindowsLighting?.Value ?? false;
+                    if (LegionBlockWindowsLightingToggle != null && LegionBlockWindowsLightingToggle.IsOn != blockWindows)
+                    {
+                        LegionBlockWindowsLightingToggle.IsOn = blockWindows;
+                    }
                 }
                 finally
                 {
@@ -2638,6 +2651,18 @@ namespace XboxGamingBar
             if (_legionFirmwareControlSyncing) return;
             if (LegionOsReportingToggle == null) return;
             SendFirmwareControlSet(Shared.Enums.Function.LegionOsReportingDisabled, LegionOsReportingToggle.IsOn);
+        }
+
+        private void LegionBlockWindowsLightingToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_legionFirmwareControlSyncing) return;
+            if (LegionBlockWindowsLightingToggle == null) return;
+            if (!App.IsConnected)
+            {
+                UpdateLegionFirmwareControls(); // nobody to apply it: show the real state again
+                return;
+            }
+            legionBlockWindowsLighting?.SetValue(LegionBlockWindowsLightingToggle.IsOn);
         }
 
         private static void SendFirmwareControlSet(Shared.Enums.Function fn, object value)
@@ -4726,6 +4751,7 @@ namespace XboxGamingBar
                     await Task.Delay(200);
                     isInitialSync = false;
                     Logger.Info("Initial sync complete - profile saves are now enabled");
+                    QuickSettingsProperty_Changed(null, null); // hides the unsupported tiles
 
                     // Setup tab visibility must be evaluated explicitly here: if every
                     // tool is missing, the *Installed properties sync false→false and
@@ -4734,9 +4760,6 @@ namespace XboxGamingBar
                     UpdateSetupTabStatus();
                 }
             }
-
-            // Auto-check for updates on startup (if enabled)
-            _ = CheckForUpdatesOnStartupAsync();
 
             Logger.Info("=== OnNavigatedTo END ===");
         }
@@ -5128,10 +5151,13 @@ namespace XboxGamingBar
                 isInitialSync = false;
                 App.HasEverConnectedToHelper = true;
                 Logger.Info("Initial sync via pipe complete - profile saves are now enabled");
+                QuickSettingsProperty_Changed(null, null); // hides the unsupported tiles
 
                 // Populate the GoTweaks lighting + haptics controls from the helper's persisted
                 // config (fire-and-forget; guards its own sends during the programmatic fill).
                 SyncGoTweaksFeaturesFromHelper();
+
+                if (GoTweaksCheckOnStart) _ = CheckGoTweaksUpdateAsync(userAsked: false);
 
                 Logger.Info("[PIPE] About to hide connection banner and update profile display...");
                 await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>

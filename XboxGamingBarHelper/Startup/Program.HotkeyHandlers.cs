@@ -553,6 +553,16 @@ namespace XboxGamingBarHelper
                 // Store config for action execution
                 _controllerHotkeyConfig = config;
 
+                // Keep it for the next sign-in: LoadSettings and ExecuteControllerHotkeyAction read
+                // these keys while the widget isn't running yet.
+                var stored = new Dictionary<string, object>();
+                foreach (var entry in config)
+                {
+                    if (entry.Value.ValueKind == System.Text.Json.JsonValueKind.Number) stored["Hotkey_" + entry.Key] = entry.Value.GetInt32();
+                    else if (entry.Value.ValueKind == System.Text.Json.JsonValueKind.String) stored["Hotkey_" + entry.Key] = entry.Value.GetString();
+                }
+                LocalSettingsHelper.SetValues(stored);
+
                 Logger.Info($"Controller hotkey config applied - Menu+DPad: Up={controllerHotkeyMonitor.MenuDPadUpEnabled}, Down={controllerHotkeyMonitor.MenuDPadDownEnabled}, Left={controllerHotkeyMonitor.MenuDPadLeftEnabled}, Right={controllerHotkeyMonitor.MenuDPadRightEnabled}");
                 Logger.Info($"Controller hotkey config applied - View+ABXY: A={controllerHotkeyMonitor.ViewAEnabled}, B={controllerHotkeyMonitor.ViewBEnabled}, X={controllerHotkeyMonitor.ViewXEnabled}, Y={controllerHotkeyMonitor.ViewYEnabled}");
 

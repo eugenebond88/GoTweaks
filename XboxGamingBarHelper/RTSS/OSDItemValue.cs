@@ -12,6 +12,7 @@ namespace XboxGamingBarHelper.RTSS
         PercentageInv,  // 0-100%: red at low, yellow at mid, green at high (for battery)
         Temperature,    // Temperature: blue cold (<50), green normal (50-70), yellow warm (70-80), red hot (>80)
         Wattage,        // Wattage: green low, yellow mid, red high (relative to TDP)
+        WattageExternalGpu, // Same, for a desktop card that draws ten times as much
         Speed           // Speed (MHz, MB/s): neutral/white, no color scaling
     }
 

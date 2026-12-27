@@ -2,6 +2,7 @@
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{A3EDC1D2-3DFC-4956-A90C-FF274E90CCE5}</ProjectGuid>
@@ -474,6 +475,7 @@
     <Compile Include="Settings\IsForegroundProperty.cs" />
     <Compile Include="Settings\OnScreenDisplayProviderProperty.cs" />
     <Compile Include="Performance\HardwareSensor.cs" />
+    <Compile Include="Performance\GpuReadings.cs" />
     <Compile Include="Performance\PerformanceManager.cs" />
     <Compile Include="Performance\TdpMethodAvailableProperty.cs" />
     <Compile Include="Performance\InstallPawnIOProperty.cs" />
@@ -525,8 +527,13 @@
     <Compile Include="Services\HelperDeploymentService.cs" />
     <Compile Include="Services\LenovoDriverCheckService.cs" />
     <Compile Include="Services\GoTweaksUpdateService.cs" />
+    <Compile Include="Services\UpdateSignature.cs" />
     <Compile Include="Services\SetupHealthService.cs" />
     <Compile Include="Services\UninstallService.cs" />
+    <Compile Include="Services\WindowsDynamicLighting.cs" />
+    <Compile Include="Devices\Egpu\EgpuDevice.cs" />
+    <Compile Include="Devices\Egpu\EgpuManager.cs" />
+    <Compile Include="Devices\Egpu\EgpuUsage.cs" />
     <Compile Include="Services\ScheduledTaskService.cs" />
     <Compile Include="Services\SystemRestoreService.cs" />
     <Compile Include="IPC\NamedPipeServer.cs" />
@@ -564,6 +571,11 @@
     <Compile Include="RTSS\OSDItems\OSDItemNetwork.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemTDPLimits.cs" />
     <Compile Include="RTSS\OSDItemValue.cs" />
+    <Compile Include="RTSS\Styles\OverlayCanvas.cs" />
+    <Compile Include="RTSS\Styles\OverlayLayouts.cs" />
+    <Compile Include="RTSS\Styles\OverlayReading.cs" />
+    <Compile Include="RTSS\Styles\OverlayScreen.cs" />
+    <Compile Include="RTSS\Styles\OverlaySlot.cs" />
     <Compile Include="OnScreenDisplay\OnScreenDisplayProperty.cs" />
     <Compile Include="RTSS\RTSSInstalledProperty.cs" />
     <Compile Include="RTSS\OSDConfigProperty.cs" />
@@ -605,6 +617,7 @@
     <Compile Include="Settings\GoTweaksLightingConfigProperty.cs" />
     <Compile Include="Settings\GoTweaksHapticsConfigProperty.cs" />
     <Compile Include="Settings\LegionControllerSleepMinutesProperty.cs" />
+    <Compile Include="Settings\LegionBlockWindowsLightingProperty.cs" />
     <Compile Include="Settings\ViiperMirrorLightbarToStickProperty.cs" />
     <Compile Include="Settings\ViiperStickGyroEnabledProperty.cs" />
     <Compile Include="Settings\ViiperStickTriggerConfigProperty.cs" />
@@ -614,6 +627,7 @@
     <Compile Include="Settings\ProfileCustomGamePathProperty.cs" />
     <Compile Include="Settings\ProfileGamesOnlyProperty.cs" />
     <Compile Include="Settings\ProfileBlacklistPathsProperty.cs" />
+    <Compile Include="PresentMon\FrameMarkerListener.cs" />
     <Compile Include="PresentMon\PresentMonMetrics.cs" />
     <Compile Include="PresentMon\PresentMonRunner.cs" />
     <Compile Include="PresentMon\VrrProbe.cs" />
@@ -674,6 +688,7 @@
     <Compile Include="Devices\Libraries\Legion\LegionManager.TouchpadVibration.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionManager.JoystickAsMouse.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionManager.ControllerBattery.cs" />
+    <Compile Include="Devices\Libraries\Legion\LegionManager.LightingGuard.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionGo2EcAccess.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionProperties.cs" />
     <Compile Include="Devices\EC\EcController.cs" />
@@ -702,6 +717,12 @@
     <Compile Include="Labs\LegionInputButtons.cs" />
     <Compile Include="Labs\LegionLightingManager.cs" />
     <Compile Include="Labs\GoTweaksHapticManager.cs" />
+    <Compile Include="Labs\Haptics\ExternalPadHaptics.cs" />
+    <Compile Include="Labs\Haptics\HapticPad.cs" />
+    <Compile Include="Labs\Haptics\OwnVirtualPads.cs" />
+    <Compile Include="Labs\Haptics\SonyHapticPad.cs" />
+    <Compile Include="Labs\Haptics\SonyReports.cs" />
+    <Compile Include="Labs\Haptics\XInputHapticPad.cs" />
     <Compile Include="Labs\HidHideProperties.cs" />
     <Compile Include="Icons\GameIconHelper.cs" />
   </ItemGroup>

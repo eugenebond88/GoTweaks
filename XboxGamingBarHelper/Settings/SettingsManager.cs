@@ -168,6 +168,12 @@ namespace XboxGamingBarHelper.Settings
             get { return goTweaksHapticsConfig; }
         }
 
+        private readonly LegionBlockWindowsLightingProperty legionBlockWindowsLighting;
+        public LegionBlockWindowsLightingProperty LegionBlockWindowsLighting
+        {
+            get { return legionBlockWindowsLighting; }
+        }
+
         private readonly LegionControllerSleepMinutesProperty legionControllerSleepMinutes;
         public LegionControllerSleepMinutesProperty LegionControllerSleepMinutes
         {
@@ -281,6 +287,7 @@ namespace XboxGamingBarHelper.Settings
             goTweaksLightingConfig = new GoTweaksLightingConfigProperty(this);
             goTweaksHapticsConfig = new GoTweaksHapticsConfigProperty(this);
             legionControllerSleepMinutes = new LegionControllerSleepMinutesProperty(this);
+            legionBlockWindowsLighting = new LegionBlockWindowsLightingProperty(this);
             viiperMirrorLightbarToStick = new ViiperMirrorLightbarToStickProperty(this);
             viiperStickGyroEnabled = new ViiperStickGyroEnabledProperty(this);
             viiperStickTriggerConfig = new ViiperStickTriggerConfigProperty(this);

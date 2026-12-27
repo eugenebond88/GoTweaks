@@ -35,14 +35,16 @@ namespace XboxGamingBar.Data
         /// Called when a color is loaded from a saved profile.
         /// Marks the color as user-saved to prevent it from being overwritten by helper sync.
         /// </summary>
-        public void SetFromProfile(string colorHex)
+        /// <param name="force">Send it even if it equals the current value (the helper may not have it).</param>
+        public void SetFromProfile(string colorHex, bool force = false)
         {
             if (!string.IsNullOrEmpty(colorHex) && !IsDefaultWhite(colorHex))
             {
                 HasSavedProfileColor = true;
                 Logger.Info($"{Function} color loaded from profile: {colorHex} (will be preserved during sync)");
             }
-            SetValue(colorHex);
+            if (force) ForceSetValue(colorHex);
+            else SetValue(colorHex);
         }
 
         /// <summary>

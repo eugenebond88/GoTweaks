@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using NLog;
 using XboxGamingBarHelper.ControllerEmulation.Viiper;
+using XboxGamingBarHelper.Labs.Haptics;
 
 namespace XboxGamingBarHelper.Labs
 {
@@ -11,7 +12,8 @@ namespace XboxGamingBarHelper.Labs
     /// envelope we tuned for the Steam Deck trigger haptic (~20ms on-time so the LRA spins
     /// up to a uniform click, then a hard stop). Works independent of VIIPER emulation by
     /// driving the Legion controller's own XInput slot directly. Per-group enable +
-    /// intensity (ABXY / front / back / triggers).
+    /// intensity (ABXY / front / back / triggers). Other connected controllers click by the
+    /// same settings, see <see cref="ExternalPadHaptics"/>.
     /// </summary>
     internal sealed class GoTweaksHapticManager : IDisposable
     {
@@ -57,6 +59,7 @@ namespace XboxGamingBarHelper.Labs
         private Thread _tickThread;
         private volatile bool _running;
         private bool _edgeHooked;
+        private ExternalPadHaptics _externalPads;
 
         /// <summary>
         /// Parse and apply the delimited config string from GoTweaksHapticsConfigProperty:
@@ -120,9 +123,12 @@ namespace XboxGamingBarHelper.Labs
                 EnsureEdgeHooked();
                 StartTickThread();
                 ProbeSlot(force: true);
+                if (_externalPads == null) _externalPads = new ExternalPadHaptics(TryGetClick);
             }
             else
             {
+                _externalPads?.Dispose();
+                _externalPads = null;
                 EnsureEdgeUnhooked();
                 StopMotorNow();
                 StopTickThread();
@@ -156,22 +162,9 @@ namespace XboxGamingBarHelper.Labs
 
         private void OnButtonEdge(object sender, LegionButtonEdgeEventArgs e)
         {
-            int idx = (int)e.Group;
-            int intensity;
-            int pulseMs;
-            lock (_stateLock)
-            {
-                if (!_enabled) return;
-                // Press always clicks; release only when the user enabled on-release.
-                if (!e.Pressed && !_clickOnRelease) return;
-                if (idx < 0 || idx >= _groupEnabled.Length || !_groupEnabled[idx]) return;
-                intensity = _groupIntensity[idx];
-                pulseMs = _clickOnTimeMs;
-            }
-            if (intensity <= 0) return;
+            if (!TryGetClick(e.Group, e.Pressed, out byte strength, out int pulseMs)) return;
 
-            // Map intensity 0..100 to motor strength 0..255, then latch with the tap expiry.
-            byte strength = (byte)Math.Min(255, intensity * 255 / 100);
+            // Latch with the tap expiry.
             long expires = DateTime.UtcNow.Ticks + pulseMs * TimeSpan.TicksPerMillisecond;
             lock (_stateLock)
             {
@@ -181,6 +174,24 @@ namespace XboxGamingBarHelper.Labs
             }
             // Drive immediately for lowest latency; the tick thread handles the stop.
             EmitMotor(strength);
+        }
+
+        private bool TryGetClick(LegionButtonGroup group, bool pressed, out byte strength, out int pulseMs)
+        {
+            strength = 0;
+            pulseMs = 0;
+            int idx = (int)group;
+            lock (_stateLock)
+            {
+                if (!_enabled) return false;
+                // Press always clicks; release only when the user enabled on-release.
+                if (!pressed && !_clickOnRelease) return false;
+                if (idx < 0 || idx >= _groupEnabled.Length || !_groupEnabled[idx]) return false;
+                // Map intensity 0..100 to motor strength 0..255.
+                strength = (byte)Math.Min(255, _groupIntensity[idx] * 255 / 100);
+                pulseMs = _clickOnTimeMs;
+            }
+            return strength > 0;
         }
 
         private void StartTickThread()
@@ -338,6 +349,8 @@ namespace XboxGamingBarHelper.Labs
 
         public void Dispose()
         {
+            _externalPads?.Dispose();
+            _externalPads = null;
             EnsureEdgeUnhooked();
             StopMotorNow();
             StopTickThread();

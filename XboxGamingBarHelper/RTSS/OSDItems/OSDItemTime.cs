@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using System;
 using System.Drawing;
 
@@ -21,6 +22,13 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             var now = DateTime.Now;
             var timeString = now.ToString(Use24Hour ? "HH:mm" : "h:mm tt"); // "14:30" or "2:30 PM"
             return $"<C={GetTextColorWithOpacity()}>{timeString}";
+        }
+
+        public override OverlayReading GetReading()
+        {
+            string time = DateTime.Now.ToString(Use24Hour ? "HH:mm" : "h:mm tt");
+            return new OverlayReading("Time", OverlayColors.Muted) { IsShort = true, HideLabelInBar = true }
+                .Add(time, OverlayColors.Value);
         }
     }
 }

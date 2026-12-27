@@ -775,7 +775,7 @@ namespace XboxGamingBarHelper.AutoTDP
             int newTDP;
 
             // Get GPU utilization for ceiling detection
-            double gpuUtil = performanceManager.GPUUsage?.Value ?? 50.0;
+            double gpuUtil = performanceManager.ActiveGpu.Usage;
 
             // Update ceiling detection (handles unreachable FPS targets)
             UpdateCeilingDetection(smoothedFPS, currentTDP, gpuUtil);

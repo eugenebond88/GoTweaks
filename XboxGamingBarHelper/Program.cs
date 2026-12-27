@@ -114,6 +114,7 @@ namespace XboxGamingBarHelper
         private static GPDManager gpdManager;
         private static ControllerEmulationManager controllerEmulationManager;
         private static XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperEmulationManager viiperEmulationManager;
+        private static Devices.Egpu.EgpuManager egpuManager;
         private static AutoTDPManager autoTDPManager;
         private static DefaultGameProfileManager defaultGameProfileManager;
         private static List<IManager> Managers;
@@ -216,6 +217,7 @@ namespace XboxGamingBarHelper
         /// </summary>
         private static DateTime lastFocusWidgetTime = DateTime.MinValue;
         private const int FocusWidgetDebounceMs = 200;
+        private static int focusWidgetRequest;
 
         /// <summary>
         /// Package uninstall detection - path to the package's data folder
@@ -1001,6 +1003,7 @@ namespace XboxGamingBarHelper
                                 await System.Threading.Tasks.Task.Delay(1000);
                             }
                             legionManager?.ResyncControllerStatusToWidget();
+                            legionManager?.ScheduleLightingReapply("widget connected", 4);
                         }
                         catch (Exception ex) { Logger.Warn($"Failed to resync controller status on connect: {ex.Message}"); }
                     });
@@ -1393,6 +1396,8 @@ namespace XboxGamingBarHelper
             // legionManager is passed so VIIPER can forward LED color reports to the Legion stick lights.
             viiperEmulationManager = new XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperEmulationManager(settingsManager, controllerEmulationManager, legionManager);
 
+            egpuManager = new Devices.Egpu.EgpuManager(performanceManager, settingsManager);
+
             // PawnIO/RyzenSMU initialization for anti-cheat compatible TDP control
             // Priority: Legion WMI > PawnIO/RyzenSMU > RyzenAdj (deprecated, WinRing0 not bundled)
             // Uses official signed module from release 0.2.1
@@ -1445,6 +1450,7 @@ namespace XboxGamingBarHelper
                 {
                     try
                     {
+                        InitGoTweaksHaptics();
                         LegionButtonMonitor.LoadCachedDevicePathFromSettings();
                         LegionButtonMonitor.LoadGyroBiasFromSettings();
                         // Widget typically connects to the pipe seconds before this load runs,
@@ -1467,9 +1473,9 @@ namespace XboxGamingBarHelper
                                 Logger.Warn("Legion button monitor VID:PID is empty after start");
                             }
 
-                            // GoTweaks lighting + standalone haptics — both ride the monitor's
-                            // press-edge stream, so wire them up once the monitor is live.
-                            InitGoTweaksLightingAndHaptics(monitor);
+                            // GoTweaks lighting rides the monitor's press-edge stream, so wire
+                            // it up once the monitor is live.
+                            InitGoTweaksLighting(monitor);
                         }
                         else
                         {
@@ -1509,6 +1515,7 @@ namespace XboxGamingBarHelper
                 legionManager,
                 gpdManager,
                 controllerEmulationManager,
+                egpuManager,
                 autoTDPManager
             };
             // Note: defaultGameProfileManager is added in background task when ready
@@ -1538,6 +1545,12 @@ namespace XboxGamingBarHelper
                 }
                 catch { /* fail-open below */ return true; }
                 return false;
+            });
+
+            performanceManager.SetGameProcessId(() =>
+            {
+                var game = systemManager?.RunningGame;
+                return game != null && game.Value.IsValid() ? game.Value.ProcessId : Windows.User32.GetForegroundProcessId();
             });
 
             Logger.Info("Initialize properties.");
@@ -1655,6 +1668,7 @@ namespace XboxGamingBarHelper
                 settingsManager.GoTweaksLightingConfig,
                 settingsManager.GoTweaksHapticsConfig,
                 settingsManager.LegionControllerSleepMinutes,
+                settingsManager.LegionBlockWindowsLighting,
                 settingsManager.ViiperMirrorLightbarToStick,
                 settingsManager.ViiperStickGyroEnabled,
                 settingsManager.ViiperJoyconGyroPerHalf,
@@ -1798,6 +1812,7 @@ namespace XboxGamingBarHelper
                 legionManager.ControllerDeviceStatus,
                 legionManager.LegionControllerInputMode,
                 legionManager.LegionMcuFirmwareVersion,
+                egpuManager.State,
                 // Firmware-backed controls: MUST be in this registry or widget Sets are
                 // dropped with "Property X not found for pipe message" (field 2026-07-23).
                 legionManager.LegionRgbActiveProfile,
@@ -1863,6 +1878,31 @@ namespace XboxGamingBarHelper
                     () => legionManager?.AnyControllerDetached ?? false;
             }
 
+            // The stick lighting is only written when a setting changes, so send it again
+            // whenever something else may have repainted the sticks (see LegionManager.LightingGuard).
+            if (legionManager != null)
+            {
+                legionManager.KeepWindowsOffLights = () => settingsManager?.LegionBlockWindowsLighting?.Value ?? false;
+                legionManager.LightEffectActive = () => legionLightingManager?.IsPaintingLights ?? false;
+                if (settingsManager?.LegionBlockWindowsLighting != null)
+                {
+                    settingsManager.LegionBlockWindowsLighting.PropertyChanged += (s, e) =>
+                    {
+                        if (!settingsManager.LegionBlockWindowsLighting.Value) Services.WindowsDynamicLighting.Restore();
+                        legionManager.ScheduleLightingReapply("Windows lighting switch changed", 0, 3);
+                    };
+                }
+                Microsoft.Win32.SystemEvents.SessionSwitch += (s, e) =>
+                {
+                    if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock ||
+                        e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLogon ||
+                        e.Reason == Microsoft.Win32.SessionSwitchReason.ConsoleConnect)
+                    {
+                        legionManager.ScheduleLightingReapply(e.Reason.ToString(), 3, 10);
+                    }
+                };
+            }
+
             // The Go 2 receiver re-presents under a different USB PID when a half
             // sleeps/wakes or docks (61EB xinput <-> 61ED dual-dinput) - fresh devnodes
             // orphan the enable-time HidHide cloak, so the stock pad reappears next to
@@ -1873,6 +1913,7 @@ namespace XboxGamingBarHelper
             {
                 legionManager.ControllerReconnected += () =>
                 {
+                    legionManager.ScheduleLightingReapply("controller reconnected", 3, 10);
                     _ = Task.Run(async () =>
                     {
                         await Task.Delay(3000);
@@ -2063,13 +2104,15 @@ namespace XboxGamingBarHelper
             }
             catch { }
 
+            _ = Task.Run(Services.GoTweaksUpdateService.CleanUpAsync);
+
             if (goTweaksCheckOnStart)
             {
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        var result = await Services.GoTweaksUpdateService.CheckAsync(helperVersion);
+                        var result = await Services.GoTweaksUpdateService.CheckAsync(helperVersion, force: false);
                         PushGoTweaksUpdate(result);
                     }
                     catch (Exception ex)
@@ -2095,12 +2138,6 @@ namespace XboxGamingBarHelper
                 legionManager.StartBatteryMonitoringIfConnected();
             }
 
-            // Load and apply Legion button remap settings from LocalSettings
-            LoadLegionButtonRemapSettings();
-
-            // Load and apply Legion scroll wheel remap settings from LocalSettings
-            LoadLegionScrollRemapSettings();
-
             // Restore all global profile settings (TDP, AutoTDP, CPUBoost, EPP, Legion mode, etc.)
             // on startup so saved values are applied to hardware after device restart.
             if (profileManager?.CurrentProfile != null)
@@ -2115,7 +2152,14 @@ namespace XboxGamingBarHelper
                 {
                     isApplyingProfile = false;
                 }
+
+                // The restore above writes the lighting once, right at sign-in: the controller
+                // may not be connected yet, and Windows Dynamic Lighting may paint over it.
+                legionManager?.ScheduleLightingReapply("startup", 5, 20, 60);
             }
+
+            // Legion L/R and scroll wheel mappings, after the profile so they can't delay it
+            _ = Task.Run(LoadLegionRemapSettingsAsync);
 
             Logger.Info($"[TIMING] Helper fully initialized and ready");
 

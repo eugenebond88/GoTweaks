@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using XboxGamingBarHelper.RTSS.Styles;
 
 namespace XboxGamingBarHelper.RTSS
 {
@@ -142,6 +143,12 @@ namespace XboxGamingBarHelper.RTSS
             return osdString;
         }
 
+        /// <summary>
+        /// The same information for the Panel, Bar and Text styles, or null if there is nothing
+        /// to show. GetOSDString is for the Classic style.
+        /// </summary>
+        public virtual OverlayReading GetReading() => null;
+
         protected virtual string GetNameString()
         {
             return $"<C={ApplyOpacity(colorCode)}>{name}<C={GetTextColorWithOpacity()}>";
@@ -171,6 +178,7 @@ namespace XboxGamingBarHelper.RTSS
                 OSDValueType.Percentage => GetPercentageColor(value.Value),
                 OSDValueType.PercentageInv => GetPercentageInvColor(value.Value),
                 OSDValueType.Wattage => GetWattageColor(value.Value),
+                OSDValueType.WattageExternalGpu => GetWattageColor(value.Value / 10),
                 OSDValueType.Speed => textColor, // Speed doesn't change color
                 _ => textColor
             };

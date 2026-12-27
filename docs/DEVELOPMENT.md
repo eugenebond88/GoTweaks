@@ -16,7 +16,7 @@ The files end up in `dist`.
 2. Download the setup from the draft and try it.
 3. Edit the draft if needed and click **Publish release**.
 
-Keep all three files attached: the in-app update checks need the `.msixbundle` and the `.zip`.
+Keep the setup attached under its name (`GoTweaksSetup_<version>.exe`): the app looks for that file and only installs it if it is signed with the same key as the installed version. If the key ever changes, people have to install that version by hand.
 
 For a beta, tick **Set as a pre-release**. The app does not offer pre-releases as updates, so people have to download them from the Releases page. Keep the tag as `v0.3.xxxx` without "beta", because the app cannot read other version formats.
 

@@ -326,8 +326,8 @@
         PowerSourceProfileValues,       // string - JSON: AC/DC TDP and TDPBoost values
 
         // Debug/Development
-        CheckLocalUpdate,               // Trigger: check for local AppPackages update (Debug)
-        InstallUpdate,                  // Trigger: download and install update (Content = URL or local path)
+        CheckLocalUpdate,               // Unused, keeps the numbers below in place
+        InstallUpdate,                  // Unused, keeps the numbers below in place
 
         // System Restore (for clean uninstall)
         PrepareForUninstall,            // Trigger: restore original system values and remove scheduled task
@@ -608,5 +608,11 @@
         // = identity, a no-op over the hardcoded per-target frame.
         Viiper_GyroTuning,          // string - gyroscope tuning matrix + inverts
         Viiper_AccelTuning,         // string - accelerometer tuning matrix + inverts
+
+        // Keep Windows Dynamic Lighting off the Legion controllers' stick lights.
+        LegionBlockWindowsLighting, // bool - persisted helper-side, default false
+
+        // External graphics card: "state|card name|notice", empty when none is plugged in.
+        EgpuState,                  // string - read-only, the widget sends "EgpuAction" instead
     }
 }

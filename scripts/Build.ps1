@@ -19,8 +19,8 @@
     over a build that has the same version.
 
 .PARAMETER Installer
-    Also build GoTweaksSetup_<version>.exe (needs Inno Setup 6) and put the
-    files for a GitHub release into the dist folder.
+    Also build and sign GoTweaksSetup_<version>.exe (needs Inno Setup 6), the file
+    for a GitHub release. It ends up in the dist folder.
 
 .PARAMETER HelperOnly
     Only compile the helper (fast check, no package).
@@ -183,9 +183,13 @@ if ($Installer) {
     & $iscc /Qp "/DAppVersion=$version" "/DPackageDir=$($output.FullName)" "/O$dist" (Join-Path $repoRoot 'installer\GoTweaks.iss') | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Building the installer failed (exit code $LASTEXITCODE)." }
 
-    # The app has two update checks: one downloads the bundle, the other the zip.
-    # A release needs both next to the setup.
-    Copy-Item $bundlePath $dist -Force
-    Compress-Archive -LiteralPath $bundlePath -DestinationPath (Join-Path $dist "GoTweaks_Update_$version.zip") -Force
-    Write-Host "Release files: $dist" -ForegroundColor Green
+    # The update inside the app only runs a setup that is signed with the same key as the
+    # installed version (UpdateSignature.cs).
+    $setup = Join-Path $dist "GoTweaksSetup_$version.exe"
+    Set-AuthenticodeSignature -LiteralPath $setup -Certificate $cert -HashAlgorithm SHA256 | Out-Null
+    $signature = Get-AuthenticodeSignature -LiteralPath $setup
+    if ($signature.Status -in 'NotSigned', 'HashMismatch' -or $signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint) {
+        throw "The setup could not be signed ($($signature.Status))."
+    }
+    Write-Host "Release file: $setup" -ForegroundColor Green
 }

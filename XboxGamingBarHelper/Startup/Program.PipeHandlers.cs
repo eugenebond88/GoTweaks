@@ -77,6 +77,16 @@ namespace XboxGamingBarHelper
                     return;
                 }
 
+                // Handle eject/connect from the eGPU tile
+                if (pipeMsg.Extra.TryGetValue("EgpuAction", out object egpuAction))
+                {
+                    Logger.Info($"Pipe: eGPU {egpuAction} requested");
+                    bool gameBarOpen = pipeMsg.Extra.TryGetValue("GameBarOpen", out object open) && Convert.ToBoolean(open);
+                    egpuManager?.Request(egpuAction as string, gameBarOpen);
+                    SendPipeAck(pipeMsg.RequestId, egpuManager != null);
+                    return;
+                }
+
                 // Handle close game request
                 if (pipeMsg.Extra.ContainsKey("CloseGame"))
                 {
@@ -584,8 +594,8 @@ namespace XboxGamingBarHelper
                     return;
                 }
 
-                // GoTweaks self-update check. Widget explicitly asks; helper
-                // serves the cached startup-probe result unless ForceRefresh=true.
+                // GoTweaks self-update check. The widget asks after connecting (the answer may
+                // be from an earlier check) and when the user wants a check now (ForceRefresh).
                 if (pipeMsg.Extra.ContainsKey("CheckGoTweaksUpdate"))
                 {
                     try
@@ -596,9 +606,7 @@ namespace XboxGamingBarHelper
                             if (forceObj is bool fb) force = fb;
                             else if (forceObj is string fs) bool.TryParse(fs, out force);
                         }
-                        var result = (!force && Services.GoTweaksUpdateService.LastResult != null)
-                            ? Services.GoTweaksUpdateService.LastResult
-                            : await Services.GoTweaksUpdateService.CheckAsync(helperVersion);
+                        var result = await Services.GoTweaksUpdateService.CheckAsync(helperVersion, force);
                         if (pipeServer != null && pipeServer.IsConnected)
                         {
                             var response = new global::Windows.Foundation.Collections.ValueSet
@@ -618,31 +626,11 @@ namespace XboxGamingBarHelper
                     return;
                 }
 
+                // Installs the update that the helper found itself. Progress is pushed.
                 if (pipeMsg.Extra.ContainsKey("InstallGoTweaksUpdate"))
                 {
-                    string resultJson;
-                    try
-                    {
-                        string gtUrl = null;
-                        if (pipeMsg.Extra.TryGetValue("InstallGoTweaksUpdate", out var urlObj))
-                            gtUrl = urlObj?.ToString();
-                        resultJson = await Services.GoTweaksUpdateService.InstallAsync(gtUrl);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warn($"Pipe: InstallGoTweaksUpdate threw: {ex.Message}");
-                        resultJson = "{\"success\":false,\"message\":\"" + ex.Message.Replace("\"", "'") + "\"}";
-                    }
-                    if (pipeServer != null && pipeServer.IsConnected)
-                    {
-                        var response = new global::Windows.Foundation.Collections.ValueSet
-                        {
-                            { "GoTweaksUpdateInstallResult", resultJson },
-                        };
-                        var responseMsg = Shared.IPC.PipeMessage.FromValueSet(response);
-                        responseMsg.RequestId = pipeMsg.RequestId;
-                        pipeServer.SendMessage(responseMsg.ToJson());
-                    }
+                    SendPipeAck(pipeMsg.RequestId);
+                    await Services.GoTweaksUpdateService.InstallAsync(update => PushGoTweaksUpdate(update));
                     return;
                 }
 
@@ -921,25 +909,21 @@ namespace XboxGamingBarHelper
                     bool isLongPress = request.Extra.TryGetValue("Long", out object longObj) && Convert.ToBoolean(longObj);
 
                     bool success;
-                    if (isLongPress)
+                    lock (legionRemapConfigLock)
                     {
-                        legionButtonMonitor?.ConfigureButtonLongPress(button, enabled, actionType, shortcut);
-                        success = legionButtonMonitor != null;
-                        // Persist helper-side (the short path already does): the widget's
-                        // ApplicationData copy is not visible from the helper's fallback
-                        // store, so without this the hold binding silently vanished on
-                        // every helper restart (field report 2026-07-23).
-                        try
+                        if (isLongPress)
                         {
-                            Settings.LocalSettingsHelper.SetValue($"Legion{button}_LongAction", enabled ? actionType + 1 : 0);
-                            if (actionType == 1) Settings.LocalSettingsHelper.SetValue($"Legion{button}_LongShortcut", shortcut ?? "");
-                            else if (actionType == 2) Settings.LocalSettingsHelper.SetValue($"Legion{button}_LongCommand", shortcut ?? "");
+                            legionButtonMonitor?.ConfigureButtonLongPress(button, enabled, actionType, shortcut);
+                            success = legionButtonMonitor != null;
+                            // The widget's ApplicationData copy is not visible to the helper, so
+                            // without this the hold binding vanished on every helper restart.
+                            StoreLegionRemap($"Legion{button}_Long", enabled, actionType, shortcut);
                         }
-                        catch (Exception pex) { Logger.Warn($"Persist long remap failed: {pex.Message}"); }
-                    }
-                    else
-                    {
-                        success = ConfigureLegionButtonRemap(button, enabled, actionType, shortcut);
+                        else
+                        {
+                            success = ConfigureLegionButtonRemap(button, enabled, actionType, shortcut);
+                            if (success) StoreLegionRemap($"Legion{button}_", enabled, actionType, shortcut);
+                        }
                     }
                     response = new global::Windows.Foundation.Collections.ValueSet();
                     response.Add("Success", success);
@@ -962,7 +946,13 @@ namespace XboxGamingBarHelper
                     if (request.Extra.TryGetValue("Shortcut", out object shortcutObj))
                         shortcut = shortcutObj?.ToString() ?? "";
 
-                    bool success = ConfigureLegionScrollRemap(direction, enabled, actionType, shortcut);
+                    bool success;
+                    lock (legionRemapConfigLock)
+                    {
+                        success = ConfigureLegionScrollRemap(direction, enabled, actionType, shortcut);
+                        if (success && direction == "Scroll") StoreLegionRemap("Scroll_", enabled, actionType, shortcut);
+                        else if (success && direction == "Click") StoreLegionRemap("ScrollClick_", enabled, actionType, shortcut);
+                    }
                     response = new global::Windows.Foundation.Collections.ValueSet();
                     response.Add("Success", success);
                     Logger.Info($"Pipe: Scroll {direction} Remap - Enabled: {enabled}, Success: {success}");
@@ -1206,225 +1196,6 @@ namespace XboxGamingBarHelper
                         Logger.Error($"Pipe: Failed to export profiles: {ex.Message}");
                     }
                 }
-                // Debug: Check for local update (AppPackages)
-                else if (functionValue == (int)Function.CheckLocalUpdate)
-                {
-                    Logger.Info("Pipe: CheckLocalUpdate request received");
-                    response = new global::Windows.Foundation.Collections.ValueSet();
-
-                    try
-                    {
-                        // Resolve the AppPackages probe directory in this order:
-                        //   1. GOTWEAKS_APPPACKAGES_DIR env var (overrides everything — useful
-                        //      for any developer with a non-default checkout location).
-                        //   2. Walk up from the deployed helper's source-tree, looking for a
-                        //      "XboxGamingBarPackage\AppPackages" directory. This works on the
-                        //      author's machine and any contributor working from a clone.
-                        // On a normal user's installed system, both will fail and we return a
-                        // clear "Error" — the widget's debug-panel update probe handles that
-                        // gracefully (this whole code path is debug-only UX).
-                        string appPackagesPath = ResolveAppPackagesProbeDir();
-
-                        if (string.IsNullOrEmpty(appPackagesPath) || !Directory.Exists(appPackagesPath))
-                        {
-                            response.Add("Error", $"AppPackages folder not found (set GOTWEAKS_APPPACKAGES_DIR env var to override).\nTried: {appPackagesPath ?? "<none resolved>"}");
-                        }
-                        else
-                        {
-                            // Get all package folders and find the latest version
-                            var packageFolders = Directory.GetDirectories(appPackagesPath)
-                                .Where(d => Path.GetFileName(d).StartsWith("XboxGamingBarPackage_"))
-                                .ToList();
-
-                            if (packageFolders.Count == 0)
-                            {
-                                response.Add("Error", "No package folders found in AppPackages");
-                            }
-                            else
-                            {
-                                // Parse versions from folder names (e.g., XboxGamingBarPackage_0.3.98.0_Debug_Test)
-                                string latestFolder = null;
-                                string latestVersionStr = null;
-                                Version latestVersion = null;
-
-                                foreach (var folder in packageFolders)
-                                {
-                                    var folderName = Path.GetFileName(folder);
-                                    var parts = folderName.Split('_');
-                                    if (parts.Length >= 2)
-                                    {
-                                        var versionStr = parts[1];
-                                        if (Version.TryParse(versionStr, out var version))
-                                        {
-                                            if (latestVersion == null || version > latestVersion)
-                                            {
-                                                latestVersion = version;
-                                                latestVersionStr = versionStr;
-                                                latestFolder = folder;
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (latestFolder == null)
-                                {
-                                    response.Add("Error", "Could not parse version from folder names");
-                                }
-                                else
-                                {
-                                    // Find .msixbundle in the folder
-                                    var msixbundleFiles = Directory.GetFiles(latestFolder, "*.msixbundle", SearchOption.AllDirectories);
-                                    if (msixbundleFiles.Length == 0)
-                                    {
-                                        response.Add("Error", $"No .msixbundle found in:\n{Path.GetFileName(latestFolder)}");
-                                    }
-                                    else
-                                    {
-                                        var msixbundlePath = msixbundleFiles[0];
-                                        Logger.Info($"Pipe: Found local update: version={latestVersionStr}, path={msixbundlePath}");
-
-                                        response.Add("LatestVersion", latestVersionStr);
-                                        response.Add("MsixbundlePath", msixbundlePath);
-                                        response.Add("FolderName", Path.GetFileName(latestFolder));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Error($"Pipe: Failed to check for local update: {ex.Message}");
-                        response.Add("Error", $"Failed: {ex.Message}");
-                    }
-                }
-                // Debug/Development: Install Update (download and install from URL or local path)
-                else if (functionValue == (int)Function.InstallUpdate)
-                {
-                    var updatePath = request.Content;
-                    Logger.Info($"Pipe: InstallUpdate request received: {updatePath}");
-                    response = new global::Windows.Foundation.Collections.ValueSet();
-
-                    if (string.IsNullOrEmpty(updatePath))
-                    {
-                        response.Add("UpdateStatus", "Error: No URL/path provided");
-                    }
-                    else
-                    {
-                        try
-                        {
-                            string msixbundlePath;
-
-                            // Check if this is a local msixbundle path (debug mode)
-                            if (updatePath.EndsWith(".msixbundle", StringComparison.OrdinalIgnoreCase) && File.Exists(updatePath))
-                            {
-                                // Direct path to local msixbundle - skip download/extract
-                                Logger.Info($"Pipe: [DEBUG] Using local msixbundle: {updatePath}");
-                                msixbundlePath = updatePath;
-                            }
-                            else
-                            {
-                                // Download and extract from URL
-                                var tempFolder = Path.Combine(Path.GetTempPath(), "GoTweaks_Update");
-                                var zipPath = Path.Combine(tempFolder, "update.zip");
-
-                                // Clean up and create temp folder
-                                if (Directory.Exists(tempFolder))
-                                    Directory.Delete(tempFolder, true);
-                                Directory.CreateDirectory(tempFolder);
-
-                                // Download the zip file. TimedWebClient (5 min — update
-                                // bundles are ~100 MB) so a blocked/stalled network errors
-                                // out instead of hanging the update forever (issue #91).
-                                Logger.Info($"Pipe: Downloading update from {updatePath}...");
-                                using (var client = new XboxGamingBarHelper.Core.TimedWebClient(TimeSpan.FromMinutes(5)))
-                                {
-                                    client.Headers.Add("User-Agent", "GoTweaks/1.0");
-                                    client.DownloadFile(updatePath, zipPath);
-                                }
-                                Logger.Info($"Pipe: Downloaded to {zipPath}");
-
-                                // Extract the zip
-                                var extractFolder = Path.Combine(tempFolder, "extracted");
-                                Directory.CreateDirectory(extractFolder);
-                                ZipFile.ExtractToDirectory(zipPath, extractFolder);
-                                Logger.Info($"Pipe: Extracted to {extractFolder}");
-
-                                // Find the .msixbundle file
-                                msixbundlePath = null;
-                                foreach (var file in Directory.GetFiles(extractFolder, "*.msixbundle", SearchOption.AllDirectories))
-                                {
-                                    msixbundlePath = file;
-                                    break;
-                                }
-
-                                if (string.IsNullOrEmpty(msixbundlePath))
-                                {
-                                    Logger.Error("Pipe: No .msixbundle file found in the update package");
-                                    response.Add("UpdateStatus", "Error: No .msixbundle found in update");
-                                    // Send response and return early
-                                    if (pipeServer != null && pipeServer.IsConnected)
-                                    {
-                                        var errMsg = Shared.IPC.PipeMessage.FromValueSet(response);
-                                        errMsg.RequestId = request.RequestId;
-                                        pipeServer.SendMessage(errMsg.ToJson());
-                                    }
-                                    return;
-                                }
-                            }
-
-                            Logger.Info($"Pipe: Found msixbundle: {msixbundlePath}");
-
-                            // Send response before launching installer
-                            response.Add("UpdateStatus", "Installing");
-                            if (pipeServer != null && pipeServer.IsConnected)
-                            {
-                                var successMsg = Shared.IPC.PipeMessage.FromValueSet(response);
-                                successMsg.RequestId = request.RequestId;
-                                pipeServer.SendMessage(successMsg.ToJson());
-                            }
-
-                            // Launch the msixbundle installer
-                            var startInfo = new ProcessStartInfo
-                            {
-                                FileName = msixbundlePath,
-                                UseShellExecute = true
-                            };
-
-                            Logger.Info("Pipe: Launching msixbundle installer...");
-                            var installerProcess = Process.Start(startInfo);
-
-                            // Wait for installer to fully load the package before exiting
-                            Logger.Info("Pipe: Waiting for installer to load package...");
-                            System.Threading.Thread.Sleep(5000); // 5 seconds for installer to fully open
-
-                            // Exit helper so installer can replace files
-                            Logger.Info("Pipe: Exiting helper for update installation...");
-                            NotifyWidgetHelperExiting("UpdateInstall");
-                            LogManager.Flush(); // Ensure log is written before exit
-
-                            // Release mutex before exiting to ensure clean restart
-                            try
-                            {
-                                singleInstanceMutex?.ReleaseMutex();
-                                singleInstanceMutex?.Dispose();
-                            }
-                            catch { /* Ignore mutex errors during shutdown */ }
-
-                            Environment.Exit(0);
-                            return; // Won't reach this but for clarity
-                        }
-                        catch (WebException ex)
-                        {
-                            Logger.Error($"Pipe: Failed to download update: {ex.Message}");
-                            response.Add("UpdateStatus", $"Error: Download failed - {ex.Message}");
-                        }
-                        catch (Exception ex)
-                        {
-                            Logger.Error($"Pipe: Failed to install update: {ex.Message}");
-                            response.Add("UpdateStatus", $"Error: {ex.Message}");
-                        }
-                    }
-                }
                 // System Restore: Prepare for Uninstall
                 else if (functionValue == (int)Function.PrepareForUninstall)
                 {
@@ -1632,9 +1403,7 @@ namespace XboxGamingBarHelper
         }
 
         /// <summary>
-        /// Pushes an unsolicited GoTweaks self-update payload to the widget.
-        /// Widget renders a Quick-tab banner + GoTweaks Update card when
-        /// IsUpdateAvailable is true (unless the user has set HideBanner).
+        /// Pushes the result of an update check or the progress of an update to the widget.
         /// </summary>
         public static bool PushGoTweaksUpdate(Services.GoTweaksUpdateResult result)
         {
@@ -2061,76 +1830,6 @@ namespace XboxGamingBarHelper
             {
                 Logger.Error($"Failed to send pipe ack: {ex.Message}");
             }
-        }
-
-        /// <summary>
-        /// Locates the AppPackages probe directory for the debug-panel "check local update"
-        /// action. Strategy in order:
-        ///   1. GOTWEAKS_APPPACKAGES_DIR env var — explicit override for any contributor.
-        ///   2. Walk up from the helper exe — works only when the helper runs out of the
-        ///      build output under the source tree (rare; the deployed helper lives in
-        ///      LocalCache and is too far from the source for this to hit).
-        ///   3. Probe a list of common developer checkout layouts under %USERPROFILE%.
-        ///      This is the path that works for the deployed helper on a dev machine.
-        /// On a normal user's installed system all three fail and we return null — the
-        /// caller surfaces a clear error and the rest of the system is unaffected (this
-        /// whole code path is debug-only UX behind the Debug panel).
-        /// </summary>
-        private static string ResolveAppPackagesProbeDir()
-        {
-            try
-            {
-                string envOverride = Environment.GetEnvironmentVariable("GOTWEAKS_APPPACKAGES_DIR");
-                if (!string.IsNullOrEmpty(envOverride))
-                {
-                    return envOverride;
-                }
-
-                // Walk up from the helper exe — covers the rare case where the helper
-                // is run directly from the source-tree build output without deploy.
-                string exeDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
-                if (!string.IsNullOrEmpty(exeDir))
-                {
-                    var dir = new DirectoryInfo(exeDir);
-                    for (int i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
-                    {
-                        string candidate = Path.Combine(dir.FullName, "XboxGamingBarPackage", "AppPackages");
-                        if (Directory.Exists(candidate))
-                        {
-                            return candidate;
-                        }
-                    }
-                }
-
-                // Probe common dev-checkout paths under the logged-in user's profile.
-                // The scheduled-task helper runs elevated as the same user, so
-                // Environment.SpecialFolder.UserProfile resolves to the developer's profile.
-                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                if (!string.IsNullOrEmpty(userProfile))
-                {
-                    string[] roots =
-                    {
-                        Path.Combine(userProfile, "OneDrive", "Desktop", "Diego", "projects", "XboxGamingBar"),
-                        Path.Combine(userProfile, "Desktop", "Diego", "projects", "XboxGamingBar"),
-                        Path.Combine(userProfile, "source", "repos", "XboxGamingBar"),
-                        Path.Combine(userProfile, "projects", "XboxGamingBar"),
-                        Path.Combine(userProfile, "repos", "XboxGamingBar"),
-                    };
-                    foreach (var root in roots)
-                    {
-                        string candidate = Path.Combine(root, "XboxGamingBarPackage", "AppPackages");
-                        if (Directory.Exists(candidate))
-                        {
-                            return candidate;
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Debug($"ResolveAppPackagesProbeDir: {ex.Message}");
-            }
-            return null;
         }
 
     }

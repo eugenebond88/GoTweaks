@@ -116,6 +116,7 @@ namespace XboxGamingBar
         private int osdTextSize = 100;    // Percentage: 50=Small, 100=Medium, 150=Large, 200=X-Large, 250=XX-Large, 300=XXX-Large
         private string osdTextColor = "DYNAMIC";  // DYNAMIC = value-based colors, or hex color code
         private string osdLabelColor = "DEFAULT";  // DEFAULT = use item-specific colors, or hex color code
+        private string osdStyle = "Classic";  // Classic, Panel, Bar or Text
         private bool isOSDCustomizeExpanded = false;
         private bool isProfileDetectionExpanded = false;
         private bool isProfileSettingsExpanded = false;
@@ -389,6 +390,7 @@ namespace XboxGamingBar
                 // Save global layout settings (text size is per-resolution)
                 string currentRes = resolution?.Value ?? "default";
                 settings.Values[$"OSD_TextSize_{currentRes}"] = osdTextSize;
+                settings.Values["OSD_Style"] = osdStyle;
                 settings.Values["OSD_TextColor"] = osdTextColor;
                 settings.Values["OSD_LabelColor"] = osdLabelColor;
                 settings.Values["OSD_Opacity"] = osdOpacity;
@@ -479,6 +481,11 @@ namespace XboxGamingBar
                     osdTextSize = 100;
                     Logger.Info($"No OSD text size saved for resolution {currentRes}, using default 100");
                 }
+                if (settings.Values.TryGetValue("OSD_Style", out object styleVal) && styleVal is string style)
+                {
+                    osdStyle = style;
+                }
+
                 if (settings.Values.TryGetValue("OSD_TextColor", out object textColorVal) && textColorVal is string textColor)
                 {
                     osdTextColor = textColor;
@@ -525,6 +532,7 @@ namespace XboxGamingBar
                 var configParts = new List<string>();
 
                 // Add global layout settings
+                configParts.Add($"Style:{osdStyle}");
                 configParts.Add($"TextSize:{osdTextSize}");
                 configParts.Add($"TextColor:{osdTextColor}");
                 configParts.Add($"LabelColor:{osdLabelColor}");
@@ -1128,6 +1136,30 @@ namespace XboxGamingBar
                 isLoadingTDPLimits = false;
             }
         }
+        private void OSDStyleComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isLoadingOSDConfig) return;
+
+            if (OSDStyleComboBox?.SelectedItem is ComboBoxItem item && item.Tag is string style)
+            {
+                osdStyle = style;
+                UpdateOSDStyleOptions();
+                SaveOSDConfigToStorage();
+                SendOSDConfigToHelper();
+            }
+        }
+
+        /// <summary>
+        /// Columns and colors belong to the Classic style, the others bring their own.
+        /// </summary>
+        private void UpdateOSDStyleOptions()
+        {
+            var classicOnly = osdStyle == "Classic" ? Visibility.Visible : Visibility.Collapsed;
+            if (OSDColumnsRow != null) OSDColumnsRow.Visibility = classicOnly;
+            if (OSDTextColorCard != null) OSDTextColorCard.Visibility = classicOnly;
+            if (OSDLabelColorCard != null) OSDLabelColorCard.Visibility = classicOnly;
+        }
+
         private void OSDLayoutOption_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (isLoadingOSDConfig) return;
@@ -1362,6 +1394,20 @@ namespace XboxGamingBar
             try
             {
                 // Columns are per-level, loaded in LoadOSDOptionsForLevel
+
+                // Set style combobox
+                if (OSDStyleComboBox != null)
+                {
+                    foreach (ComboBoxItem item in OSDStyleComboBox.Items)
+                    {
+                        if (item.Tag is string tag && tag == osdStyle)
+                        {
+                            OSDStyleComboBox.SelectedItem = item;
+                            break;
+                        }
+                    }
+                }
+                UpdateOSDStyleOptions();
 
                 // Set text size combobox
                 if (OSDTextSizeComboBox != null)

@@ -1,3 +1,4 @@
+using XboxGamingBarHelper.RTSS.Styles;
 using System.Collections.Generic;
 using System.Drawing;
 using XboxGamingBarHelper.Devices.Libraries.Legion;
@@ -69,6 +70,26 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
 
             // Format: "Limits: SPL/SPPT/FPPT" e.g. "Limits: 25/26/28"
             return $"<C={labelColor}>Limits<C={tc}> <C={tc}>{spl}/{sppt}/{fppt}W<C={tc}>";
+        }
+
+        public override OverlayReading GetReading()
+        {
+            if (performanceManager == null) return null;
+
+            string value;
+            if (legionManager?.LegionGoDetected?.Value == true && legionManager.CurrentPerformanceMode != 255) // Not Custom mode
+            {
+                value = LegionManager.GetPerformanceModeName(legionManager.CurrentPerformanceMode);
+            }
+            else
+            {
+                int spl = performanceManager.CurrentSPL;
+                int sppt = performanceManager.CurrentSPPT;
+                int fppt = performanceManager.CurrentFPPT;
+                if (spl == 0 && sppt == 0 && fppt == 0) return null;
+                value = $"{spl}/{sppt}/{fppt} W";
+            }
+            return new OverlayReading("TDP", OverlayColors.Muted).Add(value, OverlayColors.Value);
         }
     }
 }

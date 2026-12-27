@@ -50,6 +50,41 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
             return null;
         }
 
+        /// <summary>
+        /// Takes usbip.exe's folder off this process's PATH, so libviiper can't start it.
+        /// When its own IOCTL attach fails (as it does with usbip-win2 0.9.8.1), libviiper
+        /// falls back to running "usbip" from PATH without hiding it, which flashes a console
+        /// window on every helper start. AttachExportedDevices does the same job hidden, through
+        /// the full path. PATH is left alone when that path is unknown: the fallback is then the
+        /// only way to attach.
+        /// </summary>
+        public static void KeepLibraryFromStartingUsbip()
+        {
+            if (ResolveExe() == null) return;
+
+            try
+            {
+                string path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+                var kept = new List<string>();
+                foreach (var dir in path.Split(';'))
+                {
+                    if (!ContainsUsbip(dir)) kept.Add(dir);
+                }
+                string newPath = string.Join(";", kept);
+                if (newPath != path) Environment.SetEnvironmentVariable("PATH", newPath);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Could not take usbip off PATH, a console window may flash: {ex.Message}");
+            }
+        }
+
+        private static bool ContainsUsbip(string dir)
+        {
+            try { return dir.Trim().Length > 0 && File.Exists(Path.Combine(dir.Trim().Trim('"'), "usbip.exe")); }
+            catch (ArgumentException) { return false; } // not a valid path
+        }
+
         // Serializes attach passes. Two passes racing (e.g. two hot-swaps a few
         // seconds apart) each saw an empty port list — `usbip port` only reflects an
         // import after Windows finishes enumerating it (1-2s) — and both attached the

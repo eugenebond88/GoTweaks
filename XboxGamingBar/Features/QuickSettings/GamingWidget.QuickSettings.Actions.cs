@@ -188,6 +188,9 @@ namespace XboxGamingBar
                             case "ActionHibernate":
                                 ExecuteHibernate();
                                 break;
+                            case EgpuTileId:
+                                HandleEgpuTile();
+                                break;
                             case "LegionPowerLight":
                                 ToggleLegionPowerLight();
                                 break;
@@ -574,7 +577,7 @@ namespace XboxGamingBar
         private void CycleResolution()
         {
             // Resolution override only applies to the built-in panel; no-op while docked with
-            // only an external monitor active (the tile itself is dimmed + disabled too).
+            // only an external monitor active (the tile itself is hidden too).
             if (!IsInternalPanelActive) return;
             if (resolution != null && resolutions?.Value != null && resolutions.Value.Count > 0)
             {
@@ -629,7 +632,7 @@ namespace XboxGamingBar
         private void CycleRotation()
         {
             // Display rotation only applies to the built-in panel; no-op while docked with
-            // only an external monitor active (the tile itself is dimmed + disabled too).
+            // only an external monitor active (the tile itself is hidden too).
             if (!IsInternalPanelActive) return;
             if (displayOrientation != null)
             {

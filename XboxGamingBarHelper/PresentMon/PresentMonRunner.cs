@@ -17,6 +17,7 @@ namespace XboxGamingBarHelper.PresentMon
     ///                  --output_stdout
     ///                  --no_console_stats
     ///                  --track_frame_type
+    ///                  --qpc_time
     ///                  --terminate_on_proc_exit
     ///                  --process_id &lt;pid&gt;
     ///
@@ -30,13 +31,14 @@ namespace XboxGamingBarHelper.PresentMon
     /// without ever writing to stdout. With ETW cleanup in place stdout streams
     /// fine.
     ///
-    /// Per-second flush converts CSV rows into FrameType-classified pushes:
+    /// CSV rows become FrameType-classified pushes to PresentMonMetrics:
     ///   - FrameType column "Application"  → Application (rendered frames)
     ///   - FrameType column "AMD_AFMF"     → AMD_AFMF  (interpolated frames)
     ///   - FrameType column "Intel_XEFG"   → Intel_XEFG
+    ///   - FrameType column "Unknown"      → Unknown   (FSR frame generation, newer than this PresentMon)
     ///   - FrameType column "Repeated"     → Repeated  (DWM repeat, not user-visible new content)
-    /// MsBetweenPresents and CPUBusy/GPUBusy are copied through verbatim — they're
-    /// what the OSD/AutoTDP code already expects from PresentMonMetrics.Push().
+    /// DLSS frame generation is NOT labelled: its frames all say "Application". The
+    /// game's own frames are counted by <see cref="FrameMarkerListener"/> instead.
     ///
     /// History: an earlier helper-spawned PresentMon attempt died silently because
     /// (a) RTSS-injected ETW session conflicts and (b) orphaned GoTweaks_PMon sessions
@@ -49,6 +51,7 @@ namespace XboxGamingBarHelper.PresentMon
 
         private readonly string _exePath;
         private readonly PresentMonMetrics _metrics;
+        private readonly FrameMarkerListener _markers;
         private readonly object _gate = new object();
 
         private Process _process;
@@ -61,33 +64,32 @@ namespace XboxGamingBarHelper.PresentMon
         private int _restartCount;
         private long _linesParsed;
         private long _heartbeatLastLines;
-        private int _afmfRows;
+        private int _generatedRows;
         private int _repeatedRows;
         private int _applicationRows;
 
         // Lossless Scaling support. LSFG presents from its own process, not the
         // game, so --process_id <game> misses them entirely. When LSFG is
         // running at spawn time we switch to --process_name (which supports
-        // multiple) and record both pids; rows whose ProcessID column matches
-        // LSFG get re-tagged as FrameType.AMD_AFMF so existing FG plumbing
-        // (AfmfFps, OSD [FG] badge) lights up without new wiring.
+        // multiple) and record both pids; PresentMonMetrics keeps the two
+        // processes apart: the game's rate is the rendered one, LSFG's the shown.
         private volatile int _lsfgPid;
 
         // CSV column indices, filled when the header row arrives.
         private int _colApplication = -1;
         private int _colProcessId   = -1;
         private int _colFrameType   = -1;
-        private int _colMsBetween   = -1;
+        private int _colTime        = -1;
+        private int _colSwapChain   = -1;
         private int _colCpuBusy     = -1;
         private int _colGpuBusy     = -1;
-        private int _colMsRenderPresentLatency = -1;
-        private int _colMsUntilDisplayed = -1;
         private bool _headerLogged;
 
-        public PresentMonRunner(string exePath, PresentMonMetrics metrics)
+        public PresentMonRunner(string exePath, PresentMonMetrics metrics, FrameMarkerListener markers)
         {
             _exePath = exePath ?? throw new ArgumentNullException(nameof(exePath));
             _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
+            _markers = markers ?? throw new ArgumentNullException(nameof(markers));
         }
 
         public void Start(int processId, string processExeName)
@@ -105,12 +107,13 @@ namespace XboxGamingBarHelper.PresentMon
                 _linesParsed = 0;
                 _heartbeatLastLines = 0;
                 _applicationRows = 0;
-                _afmfRows = 0;
+                _generatedRows = 0;
                 _repeatedRows = 0;
                 _lsfgPid = 0;
                 ResetColumns();
                 _metrics.Reset();
                 SpawnUnlocked();
+                if (_active) _markers.Start(processId);
             }
         }
 
@@ -129,6 +132,7 @@ namespace XboxGamingBarHelper.PresentMon
             _flushTimer = null;
             try { _heartbeatTimer?.Dispose(); } catch { }
             _heartbeatTimer = null;
+            _markers.Stop();
 
             if (_process != null)
             {
@@ -157,8 +161,8 @@ namespace XboxGamingBarHelper.PresentMon
 
         private void ResetColumns()
         {
-            _colApplication = _colProcessId = _colFrameType = _colMsBetween = -1;
-            _colCpuBusy = _colGpuBusy = _colMsRenderPresentLatency = _colMsUntilDisplayed = -1;
+            _colApplication = _colProcessId = _colFrameType = _colTime = _colSwapChain = -1;
+            _colCpuBusy = _colGpuBusy = -1;
             _headerLogged = false;
         }
 
@@ -201,6 +205,7 @@ namespace XboxGamingBarHelper.PresentMon
                     "--output_stdout " +
                     "--no_console_stats " +
                     "--track_frame_type " +
+                    "--qpc_time " + // the clock FrameMarkerListener uses
                     "--terminate_on_proc_exit " +
                     targetClause;
 
@@ -228,7 +233,8 @@ namespace XboxGamingBarHelper.PresentMon
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
                 _process = p;
-                _flushTimer = new Timer(_ => { try { _metrics.FlushPerSecond(); } catch { } }, null, 1000, 1000);
+                try { _flushTimer?.Dispose(); _heartbeatTimer?.Dispose(); } catch { } // still running after a restart
+                _flushTimer = new Timer(_ => OnFlush(), null, 1000, 1000);
                 _heartbeatTimer = new Timer(_ => OnHeartbeat(), null, 5000, 5000);
             }
             catch (Exception ex)
@@ -236,6 +242,21 @@ namespace XboxGamingBarHelper.PresentMon
                 Logger.Warn($"PresentMonRunner: spawn failed: {ex.GetType().Name}: {ex.Message}");
                 _active = false;
             }
+        }
+
+        private void OnFlush()
+        {
+            try
+            {
+                // Fetch the newest markers first, so they cover the same time as the rows.
+                if (_markers.LastTime != 0)
+                {
+                    _markers.Flush();
+                    Thread.Sleep(50);
+                }
+                _metrics.FlushPerSecond(_lsfgPid);
+            }
+            catch (Exception ex) { Logger.Debug($"PresentMonRunner: flush threw {ex.Message}"); }
         }
 
         private void OnStdoutLine(object sender, DataReceivedEventArgs e)
@@ -249,7 +270,7 @@ namespace XboxGamingBarHelper.PresentMon
                     {
                         if (!_headerLogged)
                         {
-                            Logger.Info($"PresentMonRunner: CSV header parsed (FrameType@{_colFrameType}, CPUBusy@{_colCpuBusy}, GPUBusy@{_colGpuBusy}, MsBetweenPresents@{_colMsBetween})");
+                            Logger.Info($"PresentMonRunner: CSV header parsed (FrameType@{_colFrameType}, CPUBusy@{_colCpuBusy}, GPUBusy@{_colGpuBusy}, Time@{_colTime})");
                             _headerLogged = true;
                         }
                         return;
@@ -270,33 +291,30 @@ namespace XboxGamingBarHelper.PresentMon
         {
             var parts = line.Split(',');
             if (parts.Length < 5) return false;
-            int app = -1, pid = -1, ft = -1, ms = -1, cpu = -1, gpu = -1, rpl = -1, untilDisp = -1;
+            int app = -1, pid = -1, ft = -1, time = -1, chain = -1, cpu = -1, gpu = -1;
             for (int i = 0; i < parts.Length; i++)
             {
                 string p = parts[i].Trim();
                 if (p.Equals("Application", StringComparison.OrdinalIgnoreCase)) app = i;
                 else if (p.Equals("ProcessID", StringComparison.OrdinalIgnoreCase)) pid = i;
                 else if (p.Equals("FrameType", StringComparison.OrdinalIgnoreCase)) ft = i;
-                else if (p.Equals("MsBetweenPresents", StringComparison.OrdinalIgnoreCase)) ms = i;
+                else if (p.Equals("TimeInQPC", StringComparison.OrdinalIgnoreCase)) time = i;
+                else if (p.Equals("SwapChainAddress", StringComparison.OrdinalIgnoreCase)) chain = i;
                 // PresentMon 2.x uses "MsCPUBusy"/"MsGPUBusy"; accept legacy "CPUBusy"/"GPUBusy" too
                 else if (p.Equals("MsCPUBusy", StringComparison.OrdinalIgnoreCase)
                       || p.Equals("CPUBusy",   StringComparison.OrdinalIgnoreCase)) cpu = i;
                 else if (p.Equals("MsGPUBusy", StringComparison.OrdinalIgnoreCase)
                       || p.Equals("GPUBusy",   StringComparison.OrdinalIgnoreCase)) gpu = i;
-                else if (p.Equals("MsRenderPresentLatency", StringComparison.OrdinalIgnoreCase)) rpl = i;
-                else if (p.Equals("MsUntilDisplayed", StringComparison.OrdinalIgnoreCase)) untilDisp = i;
             }
-            // Header must include at least FrameType (Beta + --track_frame_type) and
-            // MsBetweenPresents — without those there's nothing useful to do.
             if (ft < 0 && app < 0) return false;
+            if (time < 0) Logger.Warn("PresentMonRunner: no TimeInQPC column; frame rates come from RTSS only");
             _colApplication = app;
             _colProcessId = pid;
             _colFrameType = ft;
-            _colMsBetween = ms;
+            _colTime = time;
+            _colSwapChain = chain;
             _colCpuBusy = cpu;
             _colGpuBusy = gpu;
-            _colMsRenderPresentLatency = rpl;
-            _colMsUntilDisplayed = untilDisp;
             return true;
         }
 
@@ -307,39 +325,29 @@ namespace XboxGamingBarHelper.PresentMon
             if (_colFrameType >= 0 && _colFrameType < parts.Length)
                 ft = ParseFrameType(parts[_colFrameType]);
 
-            // If this row comes from the LSFG process, re-tag as AMD_AFMF so
-            // existing FG plumbing (AfmfFps, OSD [FG] badge, FrameBudget
-            // hide) treats it identically. PresentMon has no native LSFG
-            // FrameType — it's a userspace overlay, not a driver-level
-            // generator — so the per-row classification has to happen here.
-            int lsfg = _lsfgPid;
-            if (lsfg > 0 && _colProcessId >= 0 && _colProcessId < parts.Length)
-            {
-                if (int.TryParse(parts[_colProcessId], out int rowPid) && rowPid == lsfg)
-                {
-                    ft = FrameType.AMD_AFMF;
-                }
-            }
+            int pid = 0;
+            if (_colProcessId >= 0 && _colProcessId < parts.Length)
+                int.TryParse(parts[_colProcessId], out pid);
+            string chain = _colSwapChain >= 0 && _colSwapChain < parts.Length ? parts[_colSwapChain] : string.Empty;
 
-            double ms = 0;
-            if (_colMsBetween >= 0 && _colMsBetween < parts.Length)
-                TryParseDouble(parts[_colMsBetween], out ms);
+            // PresentMon counts from the machine's start, in QPC ticks.
+            if (_colTime < 0 || _colTime >= parts.Length || !long.TryParse(parts[_colTime], out long time)) return;
 
             double cpu = 0, gpu = 0;
             if (_colCpuBusy >= 0 && _colCpuBusy < parts.Length) TryParseDouble(parts[_colCpuBusy], out cpu);
             if (_colGpuBusy >= 0 && _colGpuBusy < parts.Length) TryParseDouble(parts[_colGpuBusy], out gpu);
 
-            _metrics.Push(ft, ms, cpu, gpu);
+            _metrics.Push(pid, chain, ft, time, cpu, gpu);
             long n = Interlocked.Increment(ref _linesParsed);
             switch (ft)
             {
                 case FrameType.Application: Interlocked.Increment(ref _applicationRows); break;
                 case FrameType.Repeated:    Interlocked.Increment(ref _repeatedRows); break;
-                case FrameType.AMD_AFMF:    Interlocked.Increment(ref _afmfRows); break;
+                default:                    Interlocked.Increment(ref _generatedRows); break;
             }
             if (n == 1 || n == 100 || n % 1000 == 0)
             {
-                Logger.Info($"PresentMonRunner: parsed line #{n} (FrameType={ft}, ms={ms:F2}, cpu={cpu:F2}, gpu={gpu:F2})");
+                Logger.Info($"PresentMonRunner: parsed line #{n} (FrameType={ft}, cpu={cpu:F2}, gpu={gpu:F2})");
             }
         }
 
@@ -351,9 +359,9 @@ namespace XboxGamingBarHelper.PresentMon
                 long prev = Interlocked.Exchange(ref _heartbeatLastLines, n);
                 long delta = n - prev;
                 int app = Interlocked.CompareExchange(ref _applicationRows, 0, 0);
-                int afmf = Interlocked.CompareExchange(ref _afmfRows, 0, 0);
+                int generated = Interlocked.CompareExchange(ref _generatedRows, 0, 0);
                 int rep = Interlocked.CompareExchange(ref _repeatedRows, 0, 0);
-                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, AFMF={afmf}, Repeated={rep}");
+                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, Generated={generated}, Repeated={rep}, FPS={_metrics.RenderedFps}/{_metrics.DisplayedFps}");
 
                 // Auto-recover from same-exe game restart. When the user closes
                 // Forza and reopens it, the widget's RunningGame property
@@ -481,6 +489,7 @@ namespace XboxGamingBarHelper.PresentMon
                 case "AMD_AFMF":    return FrameType.AMD_AFMF;
                 case "Intel XeSS-FG":
                 case "Intel_XEFG":  return FrameType.Intel_XEFG;
+                case "AMD FSR FG":  return FrameType.AMD_FSR_FG;
                 default:
                     if (byte.TryParse(s, out byte b)) return (FrameType)b;
                     return FrameType.Unknown;

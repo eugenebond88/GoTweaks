@@ -33,6 +33,7 @@ namespace XboxGamingBarHelper.Services
 
             Step("stop peer helper processes", StopPeerHelpers);
             Step("restore HidHide state", RestoreHidHide);
+            Step("restore Windows Dynamic Lighting", WindowsDynamicLighting.Restore);
             Step("sweep phantom virtual pads", () =>
             {
                 ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupPresentViiperPhantomsBlocking();

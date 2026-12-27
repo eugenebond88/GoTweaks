@@ -491,6 +491,14 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
                     }
                 }
 
+                if (anyHalfReconnected || dockStateChanged)
+                {
+                    // A half that was off missed every lighting write in between, and docking or
+                    // detaching makes the receiver re-present itself, which lets Windows Dynamic
+                    // Lighting take the sticks again.
+                    ScheduleLightingReapply(anyHalfReconnected ? "controller half reconnected" : "controller docked or detached", 2, 8);
+                }
+
                 if (connectionChanged)
                 {
                     Logger.Info($"Controller connection changed: L={leftConnected} R={rightConnected}");

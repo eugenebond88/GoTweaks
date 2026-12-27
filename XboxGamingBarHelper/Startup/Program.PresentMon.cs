@@ -49,8 +49,9 @@ namespace XboxGamingBarHelper
                 // be in so many realtime sessions at once.
                 CleanupOrphanEtwSessions();
 
-                PresentMonMetrics = new PresentMonMetrics();
-                _presentMonRunner = new PresentMonRunner(exe, PresentMonMetrics);
+                var frameMarkers = new FrameMarkerListener();
+                PresentMonMetrics = new PresentMonMetrics(frameMarkers);
+                _presentMonRunner = new PresentMonRunner(exe, PresentMonMetrics, frameMarkers);
                 Logger.Info($"PresentMon: PresentMonRunner integration ready (exe={exe})");
 
                 // Win32 ground-truth panel Hz, sampled every 500 ms. Useful as a

@@ -72,6 +72,7 @@ namespace XboxGamingBar
         private SolidColorBrush tileSeverityYellowBrush;
 
         private bool quickSettingsInitialized = false;
+        private string qsUnavailableTiles = ""; // as of the last RebuildQuickSettingsTiles
 
         // Which style the tile/metrics UI was last BUILT for. The Win11 theme is a
         // structural variant (accent bar vs background tint), so when the active
@@ -372,6 +373,7 @@ namespace XboxGamingBar
             AddTileDefinition("LegionVibration", "Vibration", "\uE877", order: order++);
             AddTileDefinition("LegionVibrationMode", "Vib Mode", "\uE877", order: order++);
             AddTileDefinition("Battery", "Battery", "\uE83F", order: order++);
+            AddTileDefinition(EgpuTileId, "eGPU", "\uE964", order: order++);
 
             // Load custom shortcut tiles from storage
             LoadCustomShortcutTiles();
