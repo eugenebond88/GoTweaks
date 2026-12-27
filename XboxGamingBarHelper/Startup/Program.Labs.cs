@@ -687,11 +687,34 @@ namespace XboxGamingBarHelper
         }
 
         /// <summary>
-        /// Instantiate the GoTweaks lighting + standalone haptic managers (idempotent) and
-        /// apply current settings. Subscribes to the two config properties so widget edits
-        /// reconfigure the managers live. Called once the LegionButtonMonitor is running.
+        /// Start the button haptics with the current settings and follow changes to them. Doesn't
+        /// need the LegionButtonMonitor: other controllers click without it.
         /// </summary>
-        private static void InitGoTweaksLightingAndHaptics(LegionButtonMonitor monitor)
+        private static void InitGoTweaksHaptics()
+        {
+            if (goTweaksHapticManager != null) return;
+            try
+            {
+                goTweaksHapticManager = new XboxGamingBarHelper.Labs.GoTweaksHapticManager();
+                goTweaksHapticManager.ApplyConfigString(settingsManager?.GoTweaksHapticsConfig?.Value);
+                if (settingsManager?.GoTweaksHapticsConfig != null)
+                {
+                    settingsManager.GoTweaksHapticsConfig.PropertyChanged += OnGoTweaksHapticsConfigChanged;
+                }
+                Logger.Info("GoTweaks haptics initialized");
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"InitGoTweaksHaptics threw: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Instantiate the GoTweaks lighting manager (idempotent) and apply current settings.
+        /// Subscribes to its config property so widget edits reconfigure it live. Called once
+        /// the LegionButtonMonitor is running.
+        /// </summary>
+        private static void InitGoTweaksLighting(LegionButtonMonitor monitor)
         {
             try
             {
@@ -699,14 +722,9 @@ namespace XboxGamingBarHelper
                 {
                     legionLightingManager = new XboxGamingBarHelper.Labs.LegionLightingManager(legionManager);
                 }
-                if (goTweaksHapticManager == null)
-                {
-                    goTweaksHapticManager = new XboxGamingBarHelper.Labs.GoTweaksHapticManager();
-                }
 
                 // Apply persisted config now.
                 legionLightingManager?.ApplyConfigString(settingsManager?.GoTweaksLightingConfig?.Value);
-                goTweaksHapticManager?.ApplyConfigString(settingsManager?.GoTweaksHapticsConfig?.Value);
                 if (settingsManager?.LegionControllerSleepMinutes != null)
                 {
                     try { monitor.SetAutoSleepTime(settingsManager.LegionControllerSleepMinutes.Value); }
@@ -719,10 +737,6 @@ namespace XboxGamingBarHelper
                     {
                         settingsManager.GoTweaksLightingConfig.PropertyChanged += OnGoTweaksLightingConfigChanged;
                     }
-                    if (settingsManager?.GoTweaksHapticsConfig != null)
-                    {
-                        settingsManager.GoTweaksHapticsConfig.PropertyChanged += OnGoTweaksHapticsConfigChanged;
-                    }
                     if (settingsManager?.LegionControllerSleepMinutes != null)
                     {
                         settingsManager.LegionControllerSleepMinutes.PropertyChanged += OnLegionControllerSleepMinutesChanged;
@@ -730,11 +744,11 @@ namespace XboxGamingBarHelper
                     goTweaksFeaturesHooked = true;
                 }
 
-                Logger.Info("GoTweaks lighting + haptics initialized");
+                Logger.Info("GoTweaks lighting initialized");
             }
             catch (Exception ex)
             {
-                Logger.Warn($"InitGoTweaksLightingAndHaptics threw: {ex.Message}");
+                Logger.Warn($"InitGoTweaksLighting threw: {ex.Message}");
             }
         }
 

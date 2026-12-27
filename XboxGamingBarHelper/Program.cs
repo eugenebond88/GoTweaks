@@ -1450,6 +1450,7 @@ namespace XboxGamingBarHelper
                 {
                     try
                     {
+                        InitGoTweaksHaptics();
                         LegionButtonMonitor.LoadCachedDevicePathFromSettings();
                         LegionButtonMonitor.LoadGyroBiasFromSettings();
                         // Widget typically connects to the pipe seconds before this load runs,
@@ -1472,9 +1473,9 @@ namespace XboxGamingBarHelper
                                 Logger.Warn("Legion button monitor VID:PID is empty after start");
                             }
 
-                            // GoTweaks lighting + standalone haptics — both ride the monitor's
-                            // press-edge stream, so wire them up once the monitor is live.
-                            InitGoTweaksLightingAndHaptics(monitor);
+                            // GoTweaks lighting rides the monitor's press-edge stream, so wire
+                            // it up once the monitor is live.
+                            InitGoTweaksLighting(monitor);
                         }
                         else
                         {

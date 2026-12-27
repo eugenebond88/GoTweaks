@@ -7501,7 +7501,7 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Text="Reactive Haptics" Foreground="#DDDDDD" FontSize="14"/>
-                                            <TextBlock Text="Tactile click on inputs, system-wide via the controller motors"
+                                            <TextBlock Text="Every button press clicks, in any app. Also on connected Xbox, DualSense and DualShock 4 controllers"
                                                        Foreground="#888888" FontSize="11" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ToggleSwitch x:Name="GoTweaksHapticsMasterToggle"
