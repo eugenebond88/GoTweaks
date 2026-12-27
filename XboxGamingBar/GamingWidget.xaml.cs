@@ -1094,7 +1094,7 @@ namespace XboxGamingBar
         private bool isSwitchingProfile = false;
         private bool isApplyingHelperUpdate = false; // Prevents saves when helper echoes values back
         private bool isInitialSync = true; // Prevents saves during initial app startup sync
-        private bool isCleanInstall = false; // True if no saved Global profile existed on startup
+        private bool isCleanInstall = false; // True until the first profiles are stored (see InitializeProfilesFromHelperAsync)
         private bool isInternalToggleDisable = false; // Indicates toggle is being disabled internally (game close)
         private bool isUserInitiatedProfileToggle = false; // Indicates user clicked Profile tile to toggle
         private bool isUserInitiatedTDPModeChange = false; // Indicates user clicked TDP Mode tile in Quick Tab
@@ -5044,6 +5044,11 @@ namespace XboxGamingBar
 
                 await properties.Sync();
                 Logger.Info("Property sync via pipe completed successfully.");
+
+                if (isCleanInstall)
+                {
+                    await InitializeProfilesFromHelperAsync();
+                }
 
                 RegisterChillFPSHandlers();
             }

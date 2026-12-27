@@ -99,6 +99,95 @@ namespace XboxGamingBar
             container.Values["LastModifiedUtc"] = DateTime.UtcNow.Ticks;
         }
 
+        /// <summary>
+        /// First start after a clean install: nothing is stored yet, so the Global, AC and DC
+        /// profiles still hold the constructor defaults (15 W, CPU boost off, EPP 0, Balanced).
+        /// Loading such a profile writes those defaults to Windows: the next time Game Bar
+        /// opened, CPU boost was switched off and games ran at less than half speed.
+        /// Start from the values the helper reports for this system instead, and store them.
+        /// </summary>
+        private async Task InitializeProfilesFromHelperAsync()
+        {
+            try
+            {
+                object boostValue = await GetHelperValueAsync(Function.CPUBoost);
+                object eppValue = await GetHelperValueAsync(Function.CPUEPP);
+                object modeValue = await GetHelperValueAsync(Function.OSPowerMode);
+                object tdpValue = await GetHelperValueAsync(Function.TDP);
+                if (boostValue == null || eppValue == null || modeValue == null)
+                {
+                    Logger.Warn("Clean install: the helper did not report the system values, trying again on the next connect");
+                    return;
+                }
+
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+                bool boost = Convert.ToBoolean(boostValue, culture);
+                int epp = Math.Max(0, Math.Min(100, Convert.ToInt32(eppValue, culture)));
+                int mode = Math.Max(0, Math.Min(2, Convert.ToInt32(modeValue, culture)));
+                double power = tdpValue != null ? Convert.ToDouble(tdpValue, culture) : 0;
+
+                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                {
+                    foreach (var profile in new[] { globalProfile, acProfile, dcProfile })
+                    {
+                        profile.CPUBoost = boost;
+                        profile.CPUEPP = epp;
+                        profile.OSPowerMode = mode;
+                        if (power > 0)
+                        {
+                            profile.TDP = power;
+                        }
+                    }
+                    SaveProfileToStorage("Global", globalProfile);
+                    SaveProfileToStorage("AC", acProfile);
+                    SaveProfileToStorage("DC", dcProfile);
+
+                    // The controls were filled from the defaults while the widget started,
+                    // which made their values look newer than the helper's.
+                    long now = DateTime.Now.Ticks;
+                    ShowHelperValue(cpuBoost, boost, now);
+                    ShowHelperValue(cpuEPP, epp, now);
+                    ShowHelperValue(osPowerMode, mode, now);
+                });
+
+                isCleanInstall = false;
+                Logger.Info($"Clean install: profiles initialized from the system (CPUBoost={boost}, EPP={epp}, OSPowerMode={mode}, TDP={power}W)");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Clean install: could not initialize the profiles from the system: {ex.Message}");
+            }
+        }
+
+        private static async Task<object> GetHelperValueAsync(Function function)
+        {
+            var request = new Windows.Foundation.Collections.ValueSet
+            {
+                { "Command", (int)Command.Get },
+                { "Function", (int)function },
+            };
+            var response = await App.SendMessageAsync(request);
+            return response != null && response.TryGetValue("Content", out object content) ? content : null;
+        }
+
+        // Takes a value over from the helper without sending it back.
+        private static void ShowHelperValue(FunctionalProperty property, object value, long updatedTime)
+        {
+            if (property == null)
+            {
+                return;
+            }
+            property.SuppressRemoteSync = true;
+            try
+            {
+                property.SetValue(value, updatedTime);
+            }
+            finally
+            {
+                property.SuppressRemoteSync = false;
+            }
+        }
+
         private void LoadProfileFromStorage(string profileName, PerformanceProfile profile)
         {
             var settings = ApplicationData.Current.LocalSettings;
