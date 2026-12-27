@@ -532,6 +532,7 @@
     <Compile Include="Services\SetupHealthService.cs" />
     <Compile Include="Services\UninstallService.cs" />
     <Compile Include="Services\WindowsDynamicLighting.cs" />
+    <Compile Include="Services\WindowsGameMode.cs" />
     <Compile Include="Devices\Egpu\EgpuDevice.cs" />
     <Compile Include="Devices\Egpu\EgpuManager.cs" />
     <Compile Include="Devices\Egpu\EgpuUsage.cs" />

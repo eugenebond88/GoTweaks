@@ -45,6 +45,11 @@ That's it. To open GoTweaks later, press `Win + G` and pick it from the widget m
 
 - Radeon Super Resolution, Fluid Motion Frames, Anti-Lag, Boost, Chill and Image Sharpening
 
+**With an external graphics card (eGPU)**
+
+- Eject and connect tile, and the card's own readings in the performance overlay
+- Windows Game Mode is turned off while the card is connected, if it would hold the card back (Ryzen Z2 Extreme: Game Mode puts games on the slow processor cores). Your own setting comes back when you disconnect the card. If you turn Game Mode on again in between, GoTweaks leaves it on.
+
 **On Legion Go, Legion Go S and Legion Go 2**
 
 - Performance modes, fan curve and battery charge limit

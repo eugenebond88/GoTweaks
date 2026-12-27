@@ -37,6 +37,7 @@ namespace XboxGamingBarHelper.Services
             Step("restore saved system settings", RestoreSavedSettings);
             Step("restore HidHide state", RestoreHidHide);
             Step("restore Windows Dynamic Lighting", WindowsDynamicLighting.Restore);
+            Step("restore Windows Game Mode", WindowsGameMode.Restore);
             Step("sweep phantom virtual pads", () =>
             {
                 ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupPresentViiperPhantomsBlocking();

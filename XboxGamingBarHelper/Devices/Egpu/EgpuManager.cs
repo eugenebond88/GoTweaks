@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using XboxGamingBarHelper.Core;
 using XboxGamingBarHelper.Performance;
+using XboxGamingBarHelper.Services;
 using XboxGamingBarHelper.Settings;
 
 namespace XboxGamingBarHelper.Devices.Egpu
@@ -136,6 +137,7 @@ namespace XboxGamingBarHelper.Devices.Egpu
         private void Refresh()
         {
             var card = EgpuDevice.Find();
+            WindowsGameMode.Update(card?.Running == true);
             if (notice.Length > 0 && Environment.TickCount - noticeSince > NoticeMs) notice = "";
             if (card == null) State.Publish("", "", "");
             else State.Publish(card.Running ? "Connected" : "Ejected", card.Name, notice);
