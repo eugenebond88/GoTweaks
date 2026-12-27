@@ -109,6 +109,7 @@ namespace XboxGamingBarHelper.Performance
         private static extern bool CloseHandle(IntPtr hObject);
 
         private Computer computer;
+        private GpuSensorList gpuSensors; // switches the graphics cards of computer on and off
         // Held while the sensor hardware is read or its list changes.
         private readonly object hardwareLock = new object();
         private string externalGpuInSensors; // the eGPU that was running when the GPU list was read
@@ -657,7 +658,6 @@ namespace XboxGamingBarHelper.Performance
             computer = new Computer
             {
                 IsCpuEnabled = true,        // CPU usage, clock, temp, wattage
-                IsGpuEnabled = true,        // GPU usage, clock, temp, wattage, VRAM
                 IsMemoryEnabled = true,     // RAM usage
                 IsMotherboardEnabled = false, // DISABLED - not used, can hang on SuperIO
                 IsControllerEnabled = false,  // DISABLED - not used, Legion has own fan control
@@ -665,6 +665,7 @@ namespace XboxGamingBarHelper.Performance
                 IsStorageEnabled = false,     // DISABLED - not used, SMART can hang
                 IsBatteryEnabled = true,      // Battery level, time, charge/discharge rate
             };
+            gpuSensors = new GpuSensorList(computer); // GPU usage, clock, temp, wattage, VRAM
             Logger.Info("PerformanceManager: Creating UpdateVisitor...");
             updateVisitor = new UpdateVisitor();
 
@@ -816,8 +817,8 @@ namespace XboxGamingBarHelper.Performance
                     lock (hardwareLock)
                     {
                         externalGpuInSensors = Devices.Egpu.EgpuDevice.FindRunningId();
-                        computer.IsGpuEnabled = !gpuSensorsReleased;
-                        computer.Open();
+                        try { computer.Open(); }
+                        finally { if (!gpuSensorsReleased) gpuSensors.Enable(); }
                     }
                     Logger.Info("PerformanceManager: computer.Open() completed successfully.");
                 }
@@ -1113,7 +1114,7 @@ namespace XboxGamingBarHelper.Performance
             {
                 gpuSensorsReleased = true;
                 externalGpu = null;
-                if (computer != null) computer.IsGpuEnabled = false;
+                if (computer != null) gpuSensors.Disable();
             }
         }
 
@@ -1125,7 +1126,7 @@ namespace XboxGamingBarHelper.Performance
                 if (computer == null) return;
                 externalGpuInSensors = Devices.Egpu.EgpuDevice.FindRunningId();
                 gpuReloadsLeft = MaxGpuReloads;
-                computer.IsGpuEnabled = true;
+                gpuSensors.Enable();
             }
         }
 
@@ -1152,8 +1153,8 @@ namespace XboxGamingBarHelper.Performance
 
             externalGpuInSensors = running;
             externalGpu = null;
-            computer.IsGpuEnabled = false;
-            computer.IsGpuEnabled = true;
+            gpuSensors.Disable();
+            gpuSensors.Enable();
         }
 
         /// <summary>The external card in the sensor list, or null. Call with hardwareLock held.</summary>

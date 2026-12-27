@@ -476,6 +476,7 @@
     <Compile Include="Settings\OnScreenDisplayProviderProperty.cs" />
     <Compile Include="Performance\HardwareSensor.cs" />
     <Compile Include="Performance\GpuReadings.cs" />
+    <Compile Include="Performance\GpuSensorList.cs" />
     <Compile Include="Performance\PerformanceManager.cs" />
     <Compile Include="Performance\TdpMethodAvailableProperty.cs" />
     <Compile Include="Performance\InstallPawnIOProperty.cs" />
