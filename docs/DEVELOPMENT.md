@@ -14,7 +14,7 @@ The files end up in `dist`.
 
 1. On GitHub, open **Actions** → **Build and release** → **Run workflow**. It raises the version, builds and signs everything, and creates a draft release.
 2. Download the setup from the draft and try it.
-3. Edit the draft if needed and click **Publish release**.
+3. The draft lists the commits since the last release. Rewrite that list for users, then click **Publish release**.
 
 Keep the setup attached under its name (`GoTweaksSetup_<version>.exe`): the app looks for that file and only installs it if it is signed with the same key as the installed version. If the key ever changes, people have to install that version by hand.
 

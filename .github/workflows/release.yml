@@ -72,6 +72,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the changelog needs the history and the tags
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -94,6 +96,12 @@ jobs:
           cat > notes.md <<'EOF'
           **Install or update:** download `GoTweaksSetup_*.exe` below and open it. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
           EOF
+          # Lists the commits since the last published release. A starting point: edit it in the draft.
+          last=$(gh release view --json tagName --jq .tagName || true)
+          if [ -n "$last" ]; then
+            changes=$(git log "$last..HEAD" --no-merges --reverse --format='- %s' | grep -vE '^- Version [0-9.]+$' || true)
+            printf '\n## Changes since %s\n%s\n' "${last#v}" "${changes:-- No changes}" >> notes.md
+          fi
           # The tag is only created when the draft is published.
           gh release create "v${VERSION%.0}" dist/* --draft --target "$(git rev-parse HEAD)" \
             --title "GoTweaks ${VERSION%.0}" --notes-file notes.md
