@@ -2104,13 +2104,15 @@ namespace XboxGamingBarHelper
             }
             catch { }
 
+            _ = Task.Run(Services.GoTweaksUpdateService.CleanUpAsync);
+
             if (goTweaksCheckOnStart)
             {
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        var result = await Services.GoTweaksUpdateService.CheckAsync(helperVersion);
+                        var result = await Services.GoTweaksUpdateService.CheckAsync(helperVersion, force: false);
                         PushGoTweaksUpdate(result);
                     }
                     catch (Exception ex)

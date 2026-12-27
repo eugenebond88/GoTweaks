@@ -527,6 +527,7 @@
     <Compile Include="Services\HelperDeploymentService.cs" />
     <Compile Include="Services\LenovoDriverCheckService.cs" />
     <Compile Include="Services\GoTweaksUpdateService.cs" />
+    <Compile Include="Services\UpdateSignature.cs" />
     <Compile Include="Services\SetupHealthService.cs" />
     <Compile Include="Services\UninstallService.cs" />
     <Compile Include="Services\WindowsDynamicLighting.cs" />

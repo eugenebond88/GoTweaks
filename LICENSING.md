@@ -26,7 +26,7 @@ source.
 ## Complete corresponding source (GPL-3.0)
 
 - GoTweaks source: this repository.
-- VIIPER fork that produces `libviiper.dll`: https://github.com/eugenecooper/VIIPER
+- VIIPER fork that produces `libviiper.dll`: https://github.com/eugenebond88/VIIPER
   (GPL-3.0; see its `LICENSE.txt` and `NOTICE.md`). It is a copy of
   https://github.com/corando98/VIIPER, where the fork was developed.
 

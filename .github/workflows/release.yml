@@ -93,8 +93,6 @@ jobs:
         run: |
           cat > notes.md <<'EOF'
           **Install or update:** download `GoTweaksSetup_*.exe` below and open it. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
-
-          The other files are for the update check inside the app.
           EOF
           # The tag is only created when the draft is published.
           gh release create "v${VERSION%.0}" dist/* --draft --target "$(git rev-parse HEAD)" \

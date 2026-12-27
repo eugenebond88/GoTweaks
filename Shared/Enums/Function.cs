@@ -326,8 +326,8 @@
         PowerSourceProfileValues,       // string - JSON: AC/DC TDP and TDPBoost values
 
         // Debug/Development
-        CheckLocalUpdate,               // Trigger: check for local AppPackages update (Debug)
-        InstallUpdate,                  // Trigger: download and install update (Content = URL or local path)
+        CheckLocalUpdate,               // Unused, keeps the numbers below in place
+        InstallUpdate,                  // Unused, keeps the numbers below in place
 
         // System Restore (for clean uninstall)
         PrepareForUninstall,            // Trigger: restore original system values and remove scheduled task

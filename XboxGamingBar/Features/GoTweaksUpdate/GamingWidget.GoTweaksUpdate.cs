@@ -2,8 +2,10 @@
 using System.Threading.Tasks;
 using Windows.Data.Json;
 using Windows.Foundation.Collections;
+using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Media;
 
 namespace XboxGamingBar
 {
@@ -16,25 +18,18 @@ namespace XboxGamingBar
         private const string GoTweaksCheckOnStartKey = "GoTweaksUpdate_UpdateOnStart";
         private const string GoTweaksHideBannerKey   = "GoTweaksUpdate_HideBanner";
 
-        // Cached latest update payload so the banner can drive an install
-        // without re-asking the helper (helper caches too, but this saves
-        // a pipe round-trip).
-        private string _goTweaksLatestVersion;
-        private string _goTweaksDownloadUrl;
-        private string _goTweaksReleasePageUrl;
-
         // Set while SyncUpdatePreferenceCheckboxesFromLocalSettings programmatically
         // assigns IsChecked on the five update-preference checkboxes (GoTweaks +
         // Lenovo driver updates). Their Checked/Unchecked handlers early-return
         // when this is true so the init-time restore doesn't write back to
         // LocalSettings or pipe a redundant Set*OnStart message to the helper.
-        private bool _isLoadingUpdatePreferenceCheckboxes;
+        // Starts as true: the page's own defaults must not overwrite the saved values either.
+        private bool _isLoadingUpdatePreferenceCheckboxes = true;
 
         /// <summary>
         /// Restores the five update-preference checkboxes (two GoTweaks self-update
         /// + three Lenovo driver-update) from LocalSettings during widget init.
-        /// The push-driven sync paths (HandleGoTweaksUpdatePush, UpdateDriverUpdatesTile,
-        /// RenderDriverUpdateResult) only run when the helper actually delivers a
+        /// The push-driven sync paths (UpdateDriverUpdatesTile, RenderDriverUpdateResult) only run when the helper actually delivers a
         /// result, so without this call the XAML defaults win on every cold start
         /// where no update is available — making toggles look unsaved even though
         /// LocalSettings holds the correct value.
@@ -101,59 +96,123 @@ namespace XboxGamingBar
             if (_isLoadingUpdatePreferenceCheckboxes) return;
             if (GoTweaksHideBannerCheckbox == null) return;
             GoTweaksHideBanner = GoTweaksHideBannerCheckbox.IsOn;
-            if (QuickGoTweaksUpdateTile != null && GoTweaksHideBanner)
-            {
-                QuickGoTweaksUpdateTile.Visibility = Visibility.Collapsed;
-            }
+            if (GoTweaksHideBanner) QuickGoTweaksUpdateTile.Visibility = Visibility.Collapsed;
+            else _ = CheckGoTweaksUpdateAsync(userAsked: false);
+        }
+
+        private async void CheckForUpdateButton_Click(object sender, RoutedEventArgs e)
+        {
+            CheckForUpdateButton.IsEnabled = false;
+            CheckForUpdateButton.Content = "Checking...";
+            UpdateStatusText.Visibility = Visibility.Collapsed;
+            await Task.Delay(500); // The answer can come so fast that pressing again seems to do nothing.
+            await CheckGoTweaksUpdateAsync(userAsked: true);
+            (UpdateButton.Visibility == Visibility.Visible ? (FrameworkElement)UpdateButton : UpdateStatusText).StartBringIntoView();
+            CheckForUpdateButton.Content = "Check for Update";
+            CheckForUpdateButton.IsEnabled = true;
+        }
+
+        private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+        {
+            await InstallGoTweaksUpdateAsync();
+        }
+
+        private async void QuickGoTweaksUpdateTile_Click(object sender, RoutedEventArgs e)
+        {
+            await InstallGoTweaksUpdateAsync();
         }
 
         /// <summary>
-        /// Called from the pipe-message handler when the helper pushes a
-        /// startup or on-demand self-update result. Keeps the Quick-tab
-        /// banner in sync and leaves the System tab's existing "Check for
-        /// Update" flow unchanged — it has its own manual fetch and
-        /// UpdateStatusText/UpdateButton for install.
+        /// Asks the helper for an update. It answers from its last check if that was recent,
+        /// unless the user asked. Only then a result without an update is shown.
         /// </summary>
-        internal async void HandleGoTweaksUpdatePush(string payload)
+        private async Task CheckGoTweaksUpdateAsync(bool userAsked)
         {
+            string result = null;
             try
             {
-                if (!JsonObject.TryParse(payload, out var root)) return;
-
-                bool isUpdate = root.TryGetValue("isUpdateAvailable", out var uv)
-                                && uv.ValueType == JsonValueType.Boolean && uv.GetBoolean();
-                string latest = JsonString(root, "latestVersion");
-                string url = JsonString(root, "downloadUrl");
-                string pageUrl = JsonString(root, "releasePageUrl");
-
-                _goTweaksLatestVersion = latest;
-                _goTweaksDownloadUrl = url;
-                _goTweaksReleasePageUrl = pageUrl;
-
-                bool hideBanner = GoTweaksHideBanner;
-                bool checkOnStart = GoTweaksCheckOnStart;
-
-                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                {
-                    if (GoTweaksUpdateOnStartCheckbox != null &&
-                        GoTweaksUpdateOnStartCheckbox.IsOn != checkOnStart)
-                        GoTweaksUpdateOnStartCheckbox.IsOn = checkOnStart;
-                    if (GoTweaksHideBannerCheckbox != null &&
-                        GoTweaksHideBannerCheckbox.IsOn != hideBanner)
-                        GoTweaksHideBannerCheckbox.IsOn = hideBanner;
-
-                    bool showBanner = isUpdate && !string.IsNullOrWhiteSpace(url) && !hideBanner;
-                    if (QuickGoTweaksUpdateTile != null)
-                        QuickGoTweaksUpdateTile.Visibility = showBanner ? Visibility.Visible : Visibility.Collapsed;
-                    if (QuickGoTweaksTitleText != null && isUpdate)
-                        QuickGoTweaksTitleText.Text = $"GoTweaks {latest} available";
-                    if (QuickGoTweaksSubtitleText != null)
-                        QuickGoTweaksSubtitleText.Text = "Tap to install";
-                });
+                var request = new ValueSet { { "CheckGoTweaksUpdate", true } };
+                if (userAsked) request.Add("ForceRefresh", true);
+                // The helper itself waits up to 10 seconds for GitHub.
+                var response = App.IsConnected ? await App.PipeClient.SendRequestAsync(request, 20000) : null;
+                if (response != null && response.TryGetValue("GoTweaksUpdate", out object value)) result = value as string;
             }
             catch (Exception ex)
             {
-                Logger.Warn($"HandleGoTweaksUpdatePush failed: {ex.Message}");
+                Logger.Warn($"CheckGoTweaksUpdateAsync failed: {ex.Message}");
+            }
+
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (result != null) ShowGoTweaksUpdate(result, userAsked);
+                else if (userAsked) ShowUpdateStatus("The helper isn't answering. Try again in a moment.", Colors.Orange);
+            });
+        }
+
+        /// <summary>
+        /// The helper pushes the result of its check at start and the progress of an install.
+        /// </summary>
+        internal async void HandleGoTweaksUpdatePush(string payload)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => ShowGoTweaksUpdate(payload, userAsked: false));
+        }
+
+        /// <summary>
+        /// Shows an update in the Quick tab's banner and next to the button on the System tab.
+        /// </summary>
+        private void ShowGoTweaksUpdate(string payload, bool userAsked)
+        {
+            if (!JsonObject.TryParse(payload, out var root)) return;
+
+            bool available = root.GetNamedBoolean("isUpdateAvailable", false);
+            QuickGoTweaksUpdateTile.Visibility = available && !GoTweaksHideBanner ? Visibility.Visible : Visibility.Collapsed;
+            UpdateButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+            string current = JsonString(root, "currentVersion");
+
+            if (!available)
+            {
+                if (!userAsked) return;
+                if (root.GetNamedBoolean("checkFailed", false))
+                    ShowUpdateStatus("Couldn't check for updates. Is this device online?", Colors.Orange);
+                else
+                    ShowUpdateStatus($"You're up to date! ({current})", Color.FromArgb(255, 160, 160, 160));
+                return;
+            }
+
+            string latest = JsonString(root, "latestVersion");
+            string state = JsonString(root, "state");
+            string error = JsonString(root, "error");
+            string progress = state == "downloading" ? "Downloading\u2026"
+                : state == "installing" ? "Installing\u2026 GoTweaks closes and opens again."
+                : null;
+
+            QuickGoTweaksTitleText.Text = $"GoTweaks {latest} available";
+            QuickGoTweaksSubtitleText.Text = progress ?? (error != "" ? $"{error} Tap to try again." : "Tap to install");
+            UpdateButton.IsEnabled = progress == null;
+            string details = progress ?? error;
+            ShowUpdateStatus($"New version available: {latest}\nCurrent: {current}" + (details != "" ? "\n" + details : ""),
+                error != "" ? Colors.Orange : Color.FromArgb(255, 0x6C, 0xCB, 0x5F));
+        }
+
+        private void ShowUpdateStatus(string text, Color color)
+        {
+            UpdateStatusText.Text = text;
+            UpdateStatusText.Foreground = new SolidColorBrush(color);
+            UpdateStatusText.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Tells the helper to install the update it found. It ignores this while it is already
+        /// doing so, and reports its progress to <see cref="HandleGoTweaksUpdatePush"/>.
+        /// </summary>
+        private async Task InstallGoTweaksUpdateAsync()
+        {
+            var request = new ValueSet { { "InstallGoTweaksUpdate", true } };
+            if (await App.SendMessageAsync(request) == null)
+            {
+                Logger.Warn("InstallGoTweaksUpdate: no answer from the helper");
+                QuickGoTweaksSubtitleText.Text = "The helper isn't answering. Tap to try again.";
+                ShowUpdateStatus("The helper isn't answering. Try again in a moment.", Colors.Orange);
             }
         }
 
@@ -162,61 +221,6 @@ namespace XboxGamingBar
             if (obj.TryGetValue(key, out var v) && v.ValueType == JsonValueType.String)
                 return v.GetString();
             return "";
-        }
-
-        private async void QuickGoTweaksUpdateTile_Click(object sender, RoutedEventArgs e)
-        {
-            await TriggerGoTweaksInstallAsync();
-        }
-
-        /// <summary>
-        /// Sends the install-url pipe message. Helper downloads the signed
-        /// .msixbundle and runs Add-AppxPackage via PowerShell. Status text
-        /// updates happen against the Quick-tab banner subtitle since we no
-        /// longer have a separate GoTweaks status label (the System tab
-        /// Debug panel's UpdateStatusText is owned by the existing manual
-        /// update flow and we don't want to collide with it).
-        /// </summary>
-        private async Task TriggerGoTweaksInstallAsync()
-        {
-            if (string.IsNullOrWhiteSpace(_goTweaksDownloadUrl))
-            {
-                if (QuickGoTweaksSubtitleText != null)
-                    QuickGoTweaksSubtitleText.Text = "No download URL cached.";
-                return;
-            }
-            if (QuickGoTweaksSubtitleText != null)
-                QuickGoTweaksSubtitleText.Text = "Downloading GoTweaks update\u2026";
-            try
-            {
-                if (!App.IsConnected)
-                {
-                    if (QuickGoTweaksSubtitleText != null)
-                        QuickGoTweaksSubtitleText.Text = "Helper not connected.";
-                    return;
-                }
-                var request = new ValueSet();
-                request.Add("InstallGoTweaksUpdate", _goTweaksDownloadUrl);
-                var response = await App.SendMessageAsync(request);
-                string message = "Install started.";
-                if (response != null && response.TryGetValue("GoTweaksUpdateInstallResult", out var payloadObj)
-                    && payloadObj is string payload)
-                {
-                    if (JsonObject.TryParse(payload, out var root))
-                    {
-                        string msg = JsonString(root, "message");
-                        if (!string.IsNullOrWhiteSpace(msg)) message = msg;
-                    }
-                }
-                if (QuickGoTweaksSubtitleText != null)
-                    QuickGoTweaksSubtitleText.Text = message;
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"TriggerGoTweaksInstallAsync failed: {ex.Message}");
-                if (QuickGoTweaksSubtitleText != null)
-                    QuickGoTweaksSubtitleText.Text = $"Install failed: {ex.Message}";
-            }
         }
     }
 }

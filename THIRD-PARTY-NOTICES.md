@@ -28,10 +28,10 @@ The complete corresponding source for the version of `libviiper.dll` shipped
 with this release of GoTweaks — including the fork's modifications and the
 build scripts used to produce it — is publicly available at:
 
-  https://github.com/eugenecooper/VIIPER
+  https://github.com/eugenebond88/VIIPER
 
 The shipped `libviiper.dll` was built from commit
-[`024aef3`](https://github.com/eugenecooper/VIIPER/tree/024aef3a5659fb54d9675929d05f155f47049c4c)
+[`024aef3`](https://github.com/eugenebond88/VIIPER/tree/024aef3a5659fb54d9675929d05f155f47049c4c)
 on the `viiper-controller` branch. The repository is a copy of
 https://github.com/corando98/VIIPER, where the fork was developed.
 

@@ -2,6 +2,7 @@
 ; Normally started by scripts\Build.ps1 -Installer, which passes:
 ;   AppVersion  package version, e.g. 0.3.2785.0
 ;   PackageDir  folder with the built .msixbundle, .cer and Dependencies\x64
+; The update inside the app runs the setup with /SILENT /NORESTART /UPDATE=1.
 
 #ifndef AppVersion
   #error AppVersion is not defined. Use scripts\Build.ps1 -Installer.
@@ -16,8 +17,8 @@ AppName=GoTweaks
 AppVersion={#AppVersion}
 AppVerName=GoTweaks {#AppVersion}
 AppPublisher=GoTweaks
-AppPublisherURL=https://github.com/eugenecooper/GoTweaks
-AppUpdatesURL=https://github.com/eugenecooper/GoTweaks/releases
+AppPublisherURL=https://github.com/eugenebond88/GoTweaks
+AppUpdatesURL=https://github.com/eugenebond88/GoTweaks/releases
 VersionInfoVersion={#AppVersion}
 OutputBaseFilename=GoTweaksSetup_{#AppVersion}
 SetupIconFile=..\XboxGamingBarHelper\Resources\GoTweaksTray.ico
@@ -72,6 +73,13 @@ Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Filename: "ms-gamebar:"; Flags: shellexec nowait runasoriginaluser skipifsilent
 ; Only "launchforeground" shows Game Bar; the documented "launch" does nothing while it is closed.
 Filename: "ms-gamebar://launchforeground/activate/PlayandBuildCustom.10365195AA1EC_8edemd50ez3gg_App_GamingWidget"; Description: "Open GoTweaks now"; Flags: postinstall shellexec nowait skipifsilent
+; An update from inside the app closed the widget, so bring it back. There is no original user
+; to run this as, and Game Bar ignores links opened with admin rights. Explorer passes it on.
+Filename: "{win}\explorer.exe"; Parameters: """ms-gamebar://launchforeground/activate/PlayandBuildCustom.10365195AA1EC_8edemd50ez3gg_App_GamingWidget"""; Flags: nowait; Check: IsAppUpdate
+
+[UninstallDelete]
+; Downloads of the update inside the app
+Type: filesandordirs; Name: "{app}\Update"
 
 [Code]
 const
@@ -80,6 +88,11 @@ const
 
 var
   ProgressPage: TOutputProgressWizardPage;
+
+function IsAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
 
 function NeedsVCRuntime: Boolean;
 var

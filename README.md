@@ -12,13 +12,13 @@ This is a maintained fork of [corando98/GoTweaks](https://github.com/corando98/G
 
 ## Install
 
-1. Download **`GoTweaksSetup_<version>.exe`** from the [Releases page](https://github.com/eugenecooper/GoTweaks/releases).
+1. Download **`GoTweaksSetup_<version>.exe`** from the [Releases page](https://github.com/eugenebond88/GoTweaks/releases).
 2. Open it. Windows will probably show **"Windows protected your PC"**. That's expected, because the installer isn't signed with a paid certificate. Choose **More info → Run anyway**.
 3. Click **Yes** when Windows asks for permission, then **Install**.
 
 That's it. To open GoTweaks later, press `Win + G` and pick it from the widget menu.
 
-**Update:** run a newer installer. Your settings are kept.
+**Update:** when a new version is out, a banner appears on the Quick tab. Tap it to install. Running a newer installer works too. Your settings are kept.
 
 **Uninstall:** go to Windows **Settings → Apps** and uninstall **GoTweaks (full uninstall)**. This also removes your GoTweaks profiles.
 

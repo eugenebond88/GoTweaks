@@ -694,8 +694,6 @@ namespace XboxGamingBar
         private bool labsSectionInitialized = false;
 
         // Update check
-        private string _pendingUpdateZipUrl = null;
-        private string _pendingUpdateVersion = null;
 
         // Helper launch guard - prevents duplicate launches and UAC prompts
         private static bool isLaunchingHelper = false;
@@ -4763,9 +4761,6 @@ namespace XboxGamingBar
                 }
             }
 
-            // Auto-check for updates on startup (if enabled)
-            _ = CheckForUpdatesOnStartupAsync();
-
             Logger.Info("=== OnNavigatedTo END ===");
         }
         // Debounce for tracked-game CLEARS. Game Bar fires transient null/non-game
@@ -5161,6 +5156,8 @@ namespace XboxGamingBar
                 // Populate the GoTweaks lighting + haptics controls from the helper's persisted
                 // config (fire-and-forget; guards its own sends during the programmatic fill).
                 SyncGoTweaksFeaturesFromHelper();
+
+                if (GoTweaksCheckOnStart) _ = CheckGoTweaksUpdateAsync(userAsked: false);
 
                 Logger.Info("[PIPE] About to hide connection banner and update profile display...");
                 await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
