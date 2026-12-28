@@ -677,16 +677,14 @@ namespace XboxGamingBar
                     ApplyPanelGateVisual(resTile, _internalPanelActive);
                 }
 
-                // Refresh Rate tile - blocked (whole tile dimmed + disabled) when only an external
-                // monitor is active, same reasoning as the Resolution tile above.
+                // Refresh Rate tile - for the display in use, built-in or external
                 if (qsTileMap.TryGetValue("RefreshRate", out var refreshRateTile) && refreshRateTile.TileButton != null)
                 {
-                    int currentRate = refreshRate?.Value ?? 60;
-                    refreshRateTile.StateText.Text = _internalPanelActive ? $"{currentRate} Hz" : "Built-in Only";
-                    refreshRateTile.StateText.Foreground = _internalPanelActive ? accentForeground : offForeground;
-                    SetTileAccentBar(refreshRateTile, _internalPanelActive);
+                    int currentRate = pendingRefreshRate > 0 ? pendingRefreshRate : refreshRate?.Value ?? 60;
+                    refreshRateTile.StateText.Text = $"{currentRate} Hz";
+                    refreshRateTile.StateText.Foreground = accentForeground;
+                    SetTileAccentBar(refreshRateTile, true);
                     refreshRateTile.TileButton.Background = tileOffBrush;
-                    ApplyPanelGateVisual(refreshRateTile, _internalPanelActive);
                 }
 
                 // Rotation tile - blocked (whole tile dimmed + disabled) when only an external

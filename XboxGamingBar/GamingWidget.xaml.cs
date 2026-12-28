@@ -2418,6 +2418,8 @@ namespace XboxGamingBar
                 cpuEPP.PropertyChanged += QuickSettingsProperty_Changed;
             if (refreshRate != null)
                 refreshRate.PropertyChanged += QuickSettingsProperty_Changed;
+            if (refreshRates != null)
+                refreshRates.PropertyChanged += QuickSettingsProperty_Changed;
             if (legionTouchpadEnabled != null)
                 legionTouchpadEnabled.PropertyChanged += QuickSettingsProperty_Changed;
             if (touchscreenEnabled != null)

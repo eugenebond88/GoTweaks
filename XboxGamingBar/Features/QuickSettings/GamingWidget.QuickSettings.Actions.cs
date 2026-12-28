@@ -604,31 +604,61 @@ namespace XboxGamingBar
             }
         }
 
+        // The rate picked with the tile that isn't set yet, 0 = none
+        private int pendingRefreshRate;
+        private DispatcherTimer refreshRateTimer;
+
         /// <summary>
-        /// Cycles display orientation between Landscape (0) and Portrait (1).
+        /// The refresh rates the tile goes through: what the display in use supports, from 60 Hz up.
         /// </summary>
+        private List<int> GetTileRefreshRates()
+        {
+            var supported = refreshRates?.Value ?? new List<int>();
+            var rates = supported.Where(rate => rate >= 60).ToList();
+            return rates.Count > 0 ? rates : supported;
+        }
+
         /// <summary>
-        /// Cycles the display refresh rate between 60Hz and 120Hz. Only offers a rate if the
-        /// display actually reports it as supported (refreshRates.Value); otherwise no-ops rather
-        /// than requesting a mode the driver would reject or silently ignore.
+        /// Picks the next refresh rate, starting over after the highest. It is set once the tapping
+        /// stops, because the screen can go black for a moment at every change.
         /// </summary>
         private void CycleRefreshRate()
         {
-            if (refreshRate == null || !IsInternalPanelActive) return;
+            var rates = GetTileRefreshRates();
+            if (refreshRate == null || rates.Count < 2) return;
 
-            int current = refreshRate.Value;
-            int next = current >= 120 ? 60 : 120;
+            int current = pendingRefreshRate > 0 ? pendingRefreshRate : refreshRate.Value;
+            var higher = rates.Where(rate => rate > current).ToList();
+            pendingRefreshRate = higher.Count > 0 ? higher.Min() : rates.Min();
 
-            if (refreshRates?.Value != null && refreshRates.Value.Count > 0 && !refreshRates.Value.Contains(next))
+            if (refreshRateTimer == null)
             {
-                Logger.Info($"Refresh rate {next}Hz not in supported list, skipping cycle");
-                return;
+                refreshRateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                refreshRateTimer.Tick += RefreshRateTimer_Tick;
             }
-
-            refreshRate.SetValue(next);
-            Logger.Info($"Refresh rate cycled from {current}Hz to {next}Hz");
+            refreshRateTimer.Stop();
+            refreshRateTimer.Start();
+            UpdateQuickSettingsTileStates();
         }
 
+        private void RefreshRateTimer_Tick(object sender, object e)
+        {
+            refreshRateTimer.Stop();
+            int rate = pendingRefreshRate;
+            pendingRefreshRate = 0;
+
+            // The display may have been switched in the meantime
+            if (GetTileRefreshRates().Contains(rate) && rate != refreshRate.Value)
+            {
+                Logger.Info($"Refresh rate tile: {refreshRate.Value}Hz to {rate}Hz");
+                refreshRate.SetValue(rate);
+            }
+            UpdateQuickSettingsTileStates();
+        }
+
+        /// <summary>
+        /// Cycles display orientation between Landscape (0) and Portrait (1).
+        /// </summary>
         private void CycleRotation()
         {
             // Display rotation only applies to the built-in panel; no-op while docked with

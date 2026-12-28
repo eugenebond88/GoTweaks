@@ -572,6 +572,8 @@ namespace XboxGamingBarHelper.Systems
         {
             try
             {
+                User32.ResetPrimaryDisplay();
+
                 // Refresh built-in panel brightness availability + value. Dock/undock changes
                 // whether the internal panel is in the active display config, so the optional
                 // brightness slider must enable/disable to match without reopening GoTweaks.
@@ -587,7 +589,7 @@ namespace XboxGamingBarHelper.Systems
                     }
                 }
 
-                // Refresh internal-panel-active status - gates Resolution / Refresh Rate /
+                // Refresh internal-panel-active status - gates Resolution and
                 // Rotation, which only make sense against the built-in panel. Same dock/undock
                 // trigger as the panel brightness check above; ForceSetValue re-asserts even if
                 // unchanged so the widget re-evaluates its enabled/grayed state without a reopen.
@@ -611,7 +613,7 @@ namespace XboxGamingBarHelper.Systems
                 if (currentRate > 0)
                 {
                     Logger.Info($"Current refresh rate: {currentRate}Hz");
-                    refreshRate.SetValue(currentRate);
+                    refreshRate.SetFromDisplay(currentRate);
                 }
 
                 // Refresh supported resolutions

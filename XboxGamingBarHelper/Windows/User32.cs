@@ -319,6 +319,15 @@ namespace XboxGamingBarHelper.Windows
         // refresh and display topology rarely changes, so re-resolve on failure.
         private static string _primaryDisplayDeviceName;
 
+        /// <summary>
+        /// Looks up the primary display again on the next query. Needed after a display change: the
+        /// old name stays valid but lists no modes, or those of a display that is no longer primary.
+        /// </summary>
+        public static void ResetPrimaryDisplay()
+        {
+            _primaryDisplayDeviceName = null;
+        }
+
         private static string GetPrimaryDisplayDeviceName()
         {
             try
@@ -580,9 +589,15 @@ namespace XboxGamingBarHelper.Windows
             return 0; // failed
         }
 
+        /// <summary>
+        /// The refresh rates the primary display can show at its current resolution.
+        /// </summary>
         public static List<int> GetSupportedRefreshRates()
         {
             List<int> refreshRates = new List<int>();
+            List<int> allRefreshRates = new List<int>();
+            DEVMODE current = new DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)) };
+            EnumDisplaySettingsPrimary(ENUM_CURRENT_SETTINGS, ref current);
             DEVMODE devMode = new DEVMODE();
             devMode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
 
@@ -590,9 +605,16 @@ namespace XboxGamingBarHelper.Windows
             while (EnumDisplaySettingsPrimary(modeIndex++, ref devMode))
             {
                 int rate = devMode.dmDisplayFrequency;
-                if (rate > 0 && !refreshRates.Contains(rate))
+                if (rate <= 0) continue;
+                if (!allRefreshRates.Contains(rate))
+                    allRefreshRates.Add(rate);
+                if (devMode.dmPelsWidth == current.dmPelsWidth && devMode.dmPelsHeight == current.dmPelsHeight && !refreshRates.Contains(rate))
                     refreshRates.Add(rate);
             }
+
+            if (refreshRates.Count == 0) refreshRates = allRefreshRates;
+            // Windows lists 59.94 Hz as 59 next to 60. The current rate is rounded, so keep only 60.
+            refreshRates = refreshRates.Where(rate => !refreshRates.Contains(rate + 1)).ToList();
 
             refreshRates.Sort();
             foreach (var refreshRate in refreshRates)
@@ -1389,6 +1411,8 @@ namespace XboxGamingBarHelper.Windows
             public POINTL position;
         }
 
+        private const uint DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE = 1;
+
         [StructLayout(LayoutKind.Explicit)]
         private struct DISPLAYCONFIG_MODE_INFO_UNION
         {
@@ -1799,10 +1823,24 @@ namespace XboxGamingBarHelper.Windows
                     return GetCurrentRefreshRate();
                 }
 
-                // Get refresh rate from the first/primary active display path
-                if (paths.Length > 0)
+                // Get refresh rate from the primary display, the one SetRefreshRateTo changes.
+                // Its desktop area starts at 0,0.
+                if (pathCount > 0)
                 {
-                    var refreshRate = paths[0].targetInfo.refreshRate;
+                    int primary = 0;
+                    for (int i = 0; i < pathCount; i++)
+                    {
+                        uint mode = paths[i].sourceInfo.modeInfoIdx;
+                        if (mode >= modeCount || modes[mode].infoType != DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE) continue;
+                        var position = modes[mode].modeInfo.sourceMode.position;
+                        if (position.x == 0 && position.y == 0)
+                        {
+                            primary = i;
+                            break;
+                        }
+                    }
+
+                    var refreshRate = paths[primary].targetInfo.refreshRate;
                     if (refreshRate.Denominator > 0)
                     {
                         // Calculate actual refresh rate (e.g., 144000/1000 = 144Hz, 143998/1000 ≈ 144Hz)

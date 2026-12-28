@@ -14,6 +14,17 @@ namespace XboxGamingBarHelper.Systems
         {
         }
 
+        /// <summary>
+        /// Takes over the rate the display runs at now. It isn't set again: that could blank the
+        /// screen once more, or undo a change made in the meantime.
+        /// </summary>
+        public void SetFromDisplay(int rate)
+        {
+            if (rate == Value) return;
+            SetValueSilent(rate);
+            SyncToRemote();
+        }
+
         protected override void NotifyPropertyChanged(string propertyName = "")
         {
             base.NotifyPropertyChanged(propertyName);
