@@ -28,11 +28,11 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
                 int rendered = pm.RenderedFps;
                 if (rendered > 0 && pm.IsFrameGeneration)
                 {
-                    // The real rate first, then the shown one: "26 fps (80 FG) 38.5 ms".
+                    // The shown rate first, then the real one: "80 FG (26 fps) 38.5 ms".
                     // <FT> would jump between the short and long gaps of generated
                     // frames, so show the time of a real frame.
                     string ms = (1000.0 / rendered).ToString("F1", CultureInfo.InvariantCulture);
-                    return $"<C={tc}>{rendered} fps <C={yellow}>({pm.DisplayedFps} FG) {ms} ms<C={tc}>";
+                    return $"<C={tc}>{pm.DisplayedFps} FG <C={yellow}>({rendered} fps) {ms} ms<C={tc}>";
                 }
                 if (rendered > 0)
                 {
@@ -51,13 +51,16 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             var pm = Program.PresentMonMetrics;
             if (pm == null || !pm.IsLive(3000) || pm.RenderedFps <= 0) return;
 
-            content.Fps = pm.RenderedFps.ToString(CultureInfo.InvariantCulture);
-            content.FpsWidest = pm.RenderedFps >= 100 ? "000" : "00";
+            int rendered = pm.RenderedFps;
+            int shown = rendered;
             if (pm.IsFrameGeneration)
             {
-                content.GeneratedFps = pm.DisplayedFps.ToString(CultureInfo.InvariantCulture);
-                content.FrameTime = (1000.0 / pm.RenderedFps).ToString("F1", CultureInfo.InvariantCulture) + " ms";
+                shown = pm.DisplayedFps;
+                content.BaseFps = rendered.ToString(CultureInfo.InvariantCulture);
+                content.FrameTime = (1000.0 / rendered).ToString("F1", CultureInfo.InvariantCulture) + " ms";
             }
+            content.Fps = shown.ToString(CultureInfo.InvariantCulture);
+            content.FpsWidest = shown >= 100 ? "000" : "00";
         }
     }
 }

@@ -79,6 +79,9 @@ namespace XboxGamingBarHelper.RTSS.Styles
         /// <summary>Clock speed, or null if not asked for.</summary>
         public OverlayCell Clock;
 
+        /// <summary>A short remark in small letters, or null.</summary>
+        public OverlayCell Tag;
+
         /// <summary>Short enough to share a line with another short one in the Panel style.</summary>
         public bool IsShort;
 
@@ -96,6 +99,7 @@ namespace XboxGamingBarHelper.RTSS.Styles
             if (Main != null) yield return Main;
             foreach (var cell in Details) yield return cell;
             if (Clock != null) yield return Clock;
+            if (Tag != null) yield return Tag;
         }
 
         public OverlayReading AsMeter(float percent)
@@ -153,14 +157,17 @@ namespace XboxGamingBarHelper.RTSS.Styles
     /// <summary>Everything one overlay picture shows.</summary>
     internal sealed class OverlayContent
     {
-        /// <summary>Frames the game renders per second, or null to leave FPS out. May be an RTSS tag.</summary>
+        /// <summary>Frames shown per second, or null to leave FPS out. May be an RTSS tag.</summary>
         public string Fps;
 
         /// <summary>Text as wide as Fps, see OverlayCell.Widest.</summary>
         public string FpsWidest = "000";
 
-        /// <summary>Frames per second after frame generation, or null without it.</summary>
-        public string GeneratedFps;
+        /// <summary>Frames the game itself renders per second, or null without frame generation.</summary>
+        public string BaseFps;
+
+        /// <summary>What Fps counts: frames after frame generation (FG) or plain frames.</summary>
+        public string FpsUnit => BaseFps != null ? "FG" : "FPS";
 
         /// <summary>Time per frame with its unit. May hold an RTSS tag.</summary>
         public string FrameTime;

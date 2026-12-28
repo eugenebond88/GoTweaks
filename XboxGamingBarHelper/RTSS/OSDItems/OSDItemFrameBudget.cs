@@ -1,61 +1,68 @@
-using XboxGamingBarHelper.RTSS.Styles;
+using System;
 using System.Drawing;
+using XboxGamingBarHelper.PresentMon;
+using XboxGamingBarHelper.RTSS.Styles;
 
 namespace XboxGamingBarHelper.RTSS.OSDItems
 {
     /// <summary>
-    /// #66 — PresentMon-derived "bound indicator": how much of each rendered
-    /// frame's wall-clock budget the CPU and GPU were each busy. The higher
-    /// number tells you which side is the bottleneck.
+    /// What limits the frame rate, and by how much (#66):
     ///
-    ///   CPU 38% | GPU 82%    → GPU-bound
-    ///   CPU 95% | GPU 41%    → CPU-bound (game's render thread is the limit)
+    ///   GPU bound by 35%   the CPU is done 35% sooner than the GPU
+    ///   CPU bound by 20%   the GPU has nothing to do 20% of the time
+    ///   FPS cap            neither is busy: a frame rate limit or V-Sync
     ///
-    /// Source: PresentMon MsCPUBusy / MsGPUBusy over the time they were
-    /// measured in (see PresentMonMetrics).
-    ///
-    /// Hidden when PresentMon isn't producing data (no game running, no
-    /// PresentMon CLI, or the game is using a presentation path PresentMon
-    /// can't see) — we render an empty string and RTSS skips the row.
+    /// Hidden while PresentMon gives no data: no game running, or one it can't see.
     /// </summary>
     internal class OSDItemFrameBudget : OSDItem
     {
-        public OSDItemFrameBudget() : base("BND", "FrameBudget", Color.Orange)
+        private readonly Func<int> getFpsLimit;
+        private readonly FrameLimitJudge judge = new FrameLimitJudge();
+        private int judgedUpdate;
+
+        public OSDItemFrameBudget(Func<int> getFpsLimit) : base("LIMIT", "FrameBudget", Color.Orange)
         {
+            this.getFpsLimit = getFpsLimit;
         }
 
         public override string GetOSDString(int osdLevel)
         {
-            var pm = Program.PresentMonMetrics;
-            if (pm == null || !pm.IsLive(3000)) return string.Empty;
+            if (!Update()) return string.Empty;
 
-            int cpu = pm.CpuBusyPct;
-            int gpu = pm.GpuBusyPct;
-            if (cpu <= 0 && gpu <= 0) return string.Empty;
-
-            var tc = GetTextColorWithOpacity();
-            var yellow = ApplyOpacity("FFFF00");
-
-            // Whichever side is higher is the bottleneck — highlight in yellow.
-            string cpuColor = cpu >= gpu ? yellow : tc;
-            string gpuColor = gpu >  cpu ? yellow : tc;
-
-            return $"{GetNameString()} <C={cpuColor}>CPU {cpu}%<C={tc}> | <C={gpuColor}>GPU {gpu}%<C={tc}>";
+            string margin = judge.Margin >= 0 ? " " + MarginText : "";
+            return $"{GetNameString()} <C={ApplyOpacity("FFFF00")}>{LimitText}<C={GetTextColorWithOpacity()}>{margin}";
         }
 
         public override OverlayReading GetReading()
         {
+            if (!Update()) return null;
+
+            string color = judge.Limit == FrameLimit.Gpu ? OverlayColors.Gpu
+                : judge.Limit == FrameLimit.Cpu ? OverlayColors.Cpu
+                : OverlayColors.Value;
+            var reading = new OverlayReading("Limit", OverlayColors.Muted).Add(LimitText, color, "GPU bound");
+            return judge.Margin >= 0 ? reading.Add(MarginText, OverlayColors.Value, "by 00%") : reading;
+        }
+
+        private string LimitText => judge.Limit == FrameLimit.Gpu ? "GPU bound"
+            : judge.Limit == FrameLimit.Cpu ? "CPU bound"
+            : "FPS cap";
+
+        private string MarginText => $"by {judge.Margin}%";
+
+        private bool Update()
+        {
             var pm = Program.PresentMonMetrics;
-            if (pm == null || !pm.IsLive(3000)) return null;
+            if (pm == null || !pm.IsLive(3000)) return false;
 
-            int cpu = pm.CpuBusyPct;
-            int gpu = pm.GpuBusyPct;
-            if (cpu <= 0 && gpu <= 0) return null;
-
-            // The busier side is the bottleneck.
-            return new OverlayReading("Busy", OverlayColors.Muted)
-                .Add($"CPU {cpu}%", cpu >= gpu ? OverlayColors.Warning : OverlayColors.Muted, "CPU 00%")
-                .Add($"GPU {gpu}%", gpu > cpu ? OverlayColors.Warning : OverlayColors.Muted, "GPU 00%");
+            int update = pm.UpdateCount;
+            if (update != judgedUpdate)
+            {
+                judgedUpdate = update;
+                pm.GetRates(out double rendered, out double displayed);
+                judge.Update(pm.GpuBusyPct, pm.BusiestThreadPct, pm.AllThreadsPct, pm.CpuBusyPct, pm.IsFrameGeneration, rendered, displayed, getFpsLimit());
+            }
+            return judge.Limit != FrameLimit.Unknown;
         }
     }
 }

@@ -53,6 +53,8 @@ namespace XboxGamingBarHelper.PresentMon
         private readonly PresentMonMetrics _metrics;
         private readonly FrameMarkerListener _markers;
         private readonly object _gate = new object();
+        private readonly GameThreadLoad _threadLoad = new GameThreadLoad();
+        private int _isFlushing;
 
         private Process _process;
         private int _targetPid;
@@ -246,6 +248,7 @@ namespace XboxGamingBarHelper.PresentMon
 
         private void OnFlush()
         {
+            if (Interlocked.Exchange(ref _isFlushing, 1) != 0) return;
             try
             {
                 // Fetch the newest markers first, so they cover the same time as the rows.
@@ -254,9 +257,11 @@ namespace XboxGamingBarHelper.PresentMon
                     _markers.Flush();
                     Thread.Sleep(50);
                 }
-                _metrics.FlushPerSecond(_lsfgPid);
+                int busiestThread = _threadLoad.Sample(_targetPid, out int allThreads);
+                _metrics.FlushPerSecond(_lsfgPid, busiestThread, allThreads);
             }
             catch (Exception ex) { Logger.Debug($"PresentMonRunner: flush threw {ex.Message}"); }
+            finally { Interlocked.Exchange(ref _isFlushing, 0); }
         }
 
         private void OnStdoutLine(object sender, DataReceivedEventArgs e)
@@ -361,7 +366,7 @@ namespace XboxGamingBarHelper.PresentMon
                 int app = Interlocked.CompareExchange(ref _applicationRows, 0, 0);
                 int generated = Interlocked.CompareExchange(ref _generatedRows, 0, 0);
                 int rep = Interlocked.CompareExchange(ref _repeatedRows, 0, 0);
-                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, Generated={generated}, Repeated={rep}, FPS={_metrics.RenderedFps}/{_metrics.DisplayedFps}");
+                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, Generated={generated}, Repeated={rep}, FPS={_metrics.RenderedFps}/{_metrics.DisplayedFps}, GPU busy={_metrics.GpuBusyPct}%, busiest thread={_metrics.BusiestThreadPct}%, all threads={_metrics.AllThreadsPct}%, until present={_metrics.CpuBusyPct}%");
 
                 // Auto-recover from same-exe game restart. When the user closes
                 // Forza and reopens it, the widget's RunningGame property

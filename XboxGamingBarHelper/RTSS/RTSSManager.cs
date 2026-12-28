@@ -30,7 +30,7 @@ namespace XboxGamingBarHelper.RTSS
         private readonly OSDItemTDPLimits osdItemTDPLimits;
         private readonly OSDItemCPU osdItemCPU;
         private readonly OSDItemTime osdItemTime = new OSDItemTime();
-        private bool clock24Hour = false;
+        private bool clock24Hour = true;
         private readonly OSDItemGPU osdItemGPU;
         private readonly OSDItemVRAM osdItemVRAM;
         private readonly OSDItemControllerBattery osdItemControllerBattery;
@@ -83,12 +83,13 @@ namespace XboxGamingBarHelper.RTSS
         // OSD configuration per level - stores which items are enabled
         // Level 1 (Basic): Time, FPS, Battery - 3 columns
         // Level 2 (Detailed): Time, FPS, Battery, CPU, GPU, Fan, FrametimeGraph - 1 column
-        // Level 3 (Full): All options - 1 column
+        // Level 3 (Full): FPS, memory, CPU and GPU with clocks, frame budget, TDP limits - 1 column
+        // Same defaults as in the widget (GamingWidget.OSDCustomization.cs).
         private Dictionary<int, HashSet<string>> osdLevelConfig = new Dictionary<int, HashSet<string>>
         {
             { 1, new HashSet<string> { "Time", "FPS", "Battery" } },
             { 2, new HashSet<string> { "Time", "FPS", "Battery", "CPU", "GPU", "FrameBudget", "Fan", "FrametimeGraph" } },
-            { 3, new HashSet<string> { "AppName", "Time", "FPS", "Battery", "ControllerBattery", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "Fan", "AutoTDP", "FrametimeGraph" } }
+            { 3, new HashSet<string> { "FPS", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "TDPLimits", "FrametimeGraph" } }
         };
         private Dictionary<int, string> osdCustomTags = new Dictionary<int, string>
         {
@@ -97,7 +98,7 @@ namespace XboxGamingBarHelper.RTSS
             { 3, "" }
         };
 
-        private OverlayStyle osdStyle = OverlayStyle.Classic;
+        private OverlayStyle osdStyle = OverlayStyle.Panel;
         private bool isRtssNewEnough = true;    // for the styles other than Classic
         private float overlayFrameWidth = 1920; // picture size of the game, or the last one known
         private float overlayFrameHeight = 1200;
@@ -106,10 +107,10 @@ namespace XboxGamingBarHelper.RTSS
 
         // Layout settings
         private int osdTextSize = 100;        // Percentage: 50=Small, 100=Medium, 150=Large, 200=X-Large
-        private string osdTextColor = "FFFFFF";
+        private string osdTextColor = "DYNAMIC";  // DYNAMIC = value-based colors, or hex color code
         private string osdLabelColor = "DEFAULT";  // DEFAULT = use item-specific colors, or hex color code
         private string osdBackgroundColor = "80000000";
-        private int osdOpacity = 100;         // Percentage: 10-100, darkens OSD colors for OLED protection
+        private int osdOpacity = 80;          // Percentage: 10-100, darkens OSD colors for OLED protection
 
         // OSD position offset for OLED burn-in protection
         private int osdPositionOffsetX = 0;
@@ -124,7 +125,7 @@ namespace XboxGamingBarHelper.RTSS
         private readonly Random positionShiftRandom = new Random();
 
         // Frametime graph pinned mode - always on its own row at the bottom, left-aligned
-        private bool frametimeGraphPinned = false;
+        private bool frametimeGraphPinned = true;
 
         // Per-level columns (Basic=3, Detailed=1, Full=1)
         private Dictionary<int, int> osdLevelColumns = new Dictionary<int, int>
@@ -174,7 +175,7 @@ namespace XboxGamingBarHelper.RTSS
                 osdItemControllerBattery,
                 osdItemCPU,
                 osdItemGPU,
-                new OSDItemFrameBudget(),
+                new OSDItemFrameBudget(() => fpsLimit.Value),
                 osdItemVRAM,
                 new OSDItemMemory(performanceManager.MemoryUsage, performanceManager.MemoryUsed, performanceManager.MemoryAvailable),
                 osdItemFan,
@@ -259,6 +260,10 @@ namespace XboxGamingBarHelper.RTSS
                     {
                         clock24Hour = value == "1" || value.ToLower() == "true";
                         Logger.Debug($"OSD Clock24Hour: {clock24Hour}");
+                    }
+                    else if (key == "PositionShift")
+                    {
+                        SetPositionShift(value == "1");
                     }
                     else if (key.StartsWith("L") && key.EndsWith("_Columns"))
                     {
@@ -376,12 +381,7 @@ namespace XboxGamingBarHelper.RTSS
                     switch (key)
                     {
                         case "PositionShift":
-                            bool newPosShiftEnabled = value == "1";
-                            if (newPosShiftEnabled != positionShiftEnabled)
-                            {
-                                positionShiftEnabled = newPosShiftEnabled;
-                                UpdatePositionShiftTimer();
-                            }
+                            SetPositionShift(value == "1");
                             break;
                         case "AdaptiveBrightness":
                             setAdaptiveBrightness?.Invoke(value == "1");
@@ -393,6 +393,13 @@ namespace XboxGamingBarHelper.RTSS
             {
                 Logger.Error($"Error parsing Display/OSD config: {ex.Message}");
             }
+        }
+
+        private void SetPositionShift(bool enabled)
+        {
+            if (enabled == positionShiftEnabled) return;
+            positionShiftEnabled = enabled;
+            UpdatePositionShiftTimer();
         }
 
         private void UpdatePositionShiftTimer()

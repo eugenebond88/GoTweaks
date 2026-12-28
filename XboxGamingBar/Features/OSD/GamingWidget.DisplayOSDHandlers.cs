@@ -65,17 +65,17 @@ namespace XboxGamingBar
             }
         }
 
-        private async void OSDPositionShiftToggle_Toggled(object sender, RoutedEventArgs e)
+        private void OSDPositionShiftToggle_Toggled(object sender, RoutedEventArgs e)
         {
-            if (isLoadingOLEDSettings) return;
+            if (isLoadingOLEDSettings || osdPositionShiftEnabled == OSDPositionShiftToggle.IsOn) return;
             osdPositionShiftEnabled = OSDPositionShiftToggle.IsOn;
             SaveDisplayOSDSettingsToStorage();
-            await SendDisplayOSDConfigToHelper();
+            SendOSDConfigToHelper();
         }
 
         private void FrametimeGraphPinnedToggle_Toggled(object sender, RoutedEventArgs e)
         {
-            if (isLoadingOSDConfig) return;
+            if (isLoadingOSDConfig || frametimeGraphPinned == FrametimeGraphPinnedToggle.IsOn) return;
             frametimeGraphPinned = FrametimeGraphPinnedToggle.IsOn;
             SaveOSDConfigToStorage();
             SendOSDConfigToHelper();
@@ -83,7 +83,7 @@ namespace XboxGamingBar
 
         private void Osd24HourClockToggle_Toggled(object sender, RoutedEventArgs e)
         {
-            if (isLoadingOSDConfig) return;
+            if (isLoadingOSDConfig || osd24HourClock == Osd24HourClockToggle.IsOn) return;
             osd24HourClock = Osd24HourClockToggle.IsOn;
             SaveOSDConfigToStorage();
             SendOSDConfigToHelper();

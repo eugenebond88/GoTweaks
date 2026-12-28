@@ -165,6 +165,25 @@ namespace XboxGamingBarHelper.Power
             return result != 0;
         }
 
+        /// <summary>
+        /// Whether Windows lets the CPU boost right now, on the power source in use. Null if unknown.
+        /// Reads the live value, as other programs can change it too.
+        /// </summary>
+        public static bool? IsCpuBoostOn()
+        {
+            if (PowrProf.PowerGetActiveScheme(IntPtr.Zero, out IntPtr schemePointer) != 0) return null;
+            var scheme = (Guid)Marshal.PtrToStructure(schemePointer, typeof(Guid));
+            Marshal.FreeHGlobal(schemePointer);
+
+            var subgroup = PowerGuids.GUID_PROCESSOR_SETTINGS_SUBGROUP;
+            var setting = PowerGuids.GUID_PROCESSOR_PERFBOOST_MODE;
+            bool isOnBattery = global::System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == global::System.Windows.Forms.PowerLineStatus.Offline;
+            var status = isOnBattery
+                ? PowrProf.PowerReadDCValueIndex(IntPtr.Zero, ref scheme, ref subgroup, ref setting, out uint mode)
+                : PowrProf.PowerReadACValueIndex(IntPtr.Zero, ref scheme, ref subgroup, ref setting, out mode);
+            return status == 0 ? mode != 0 : (bool?)null;
+        }
+
         public static bool SetCpuBoostMode(bool isAC, bool enabled)
         {
             // Save original values before first modification (for clean uninstall)

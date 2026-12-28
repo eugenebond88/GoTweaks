@@ -46,12 +46,13 @@ namespace XboxGamingBar
         // OSD configuration per level - stores which items are enabled
         // Level 1 (Basic): FPS, Battery, Time - 3 columns
         // Level 2 (Detailed): Time, FPS, Battery, CPU, GPU, Fan - 1 column
-        // Level 3 (Full): All options - 1 column
+        // Level 3 (Full): FPS, memory, CPU and GPU with clocks, frame budget, TDP limits - 1 column
+        // Same defaults as RTSSManager in the helper, which uses them until the widget connects.
         private Dictionary<int, Dictionary<string, bool>> osdLevelConfig = new Dictionary<int, Dictionary<string, bool>>
         {
             { 1, new Dictionary<string, bool> { { "AppName", false }, { "Time", true }, { "FPS", true }, { "Battery", true }, { "ControllerBattery", false }, { "Memory", false }, { "VRAM", false }, { "CPU", false }, { "CPUClock", false }, { "GPU", false }, { "GPUClock", false }, { "FrameBudget", false }, { "Fan", false }, { "AutoTDP", false }, { "FrametimeGraph", false } } },
             { 2, new Dictionary<string, bool> { { "AppName", false }, { "Time", true }, { "FPS", true }, { "Battery", true }, { "ControllerBattery", false }, { "Memory", false }, { "VRAM", false }, { "CPU", true }, { "CPUClock", false }, { "GPU", true }, { "GPUClock", false }, { "FrameBudget", true }, { "Fan", true }, { "AutoTDP", false }, { "FrametimeGraph", true } } },
-            { 3, new Dictionary<string, bool> { { "AppName", true }, { "Time", true }, { "FPS", true }, { "Battery", true }, { "ControllerBattery", true }, { "Memory", true }, { "VRAM", true }, { "CPU", true }, { "CPUClock", true }, { "GPU", true }, { "GPUClock", true }, { "FrameBudget", true }, { "Fan", true }, { "AutoTDP", true }, { "FrametimeGraph", true } } }
+            { 3, new Dictionary<string, bool> { { "AppName", false }, { "Time", false }, { "FPS", true }, { "Battery", false }, { "ControllerBattery", false }, { "Memory", true }, { "VRAM", true }, { "CPU", true }, { "CPUClock", true }, { "GPU", true }, { "GPUClock", true }, { "FrameBudget", true }, { "Fan", false }, { "AutoTDP", false }, { "TDPLimits", true }, { "FrametimeGraph", true } } }
         };
 
         private Dictionary<int, string> osdCustomTags = new Dictionary<int, string>
@@ -98,11 +99,11 @@ namespace XboxGamingBar
             { "ControllerBattery", "Controller Battery (L/R)" },
             { "Memory", "Memory (RAM)" },
             { "VRAM", "VRAM (GPU Memory)" },
-            { "CPU", "CPU (Usage, Wattage, Temp)" },
+            { "CPU", "CPU (Usage, Wattage, Temp, Boost)" },
             { "CPUClock", "CPU Clock Speed" },
             { "GPU", "GPU (Usage, Wattage, Temp)" },
             { "GPUClock", "GPU Clock Speed" },
-            { "FrameBudget", "Frame Budget (CPU/GPU bound %)" },
+            { "FrameBudget", "Limit (CPU or GPU bound)" },
             { "Fan", "Fan Speed" },
             { "AutoTDP", "AutoTDP Status" },
             { "TDPLimits", "TDP Limits (SPL/SPPT/FPPT)" },
@@ -116,7 +117,7 @@ namespace XboxGamingBar
         private int osdTextSize = 100;    // Percentage: 50=Small, 100=Medium, 150=Large, 200=X-Large, 250=XX-Large, 300=XXX-Large
         private string osdTextColor = "DYNAMIC";  // DYNAMIC = value-based colors, or hex color code
         private string osdLabelColor = "DEFAULT";  // DEFAULT = use item-specific colors, or hex color code
-        private string osdStyle = "Classic";  // Classic, Panel, Bar or Text
+        private string osdStyle = "Panel";  // Classic, Panel, Bar or Text
         private bool isOSDCustomizeExpanded = false;
         private bool isProfileDetectionExpanded = false;
         private bool isProfileSettingsExpanded = false;
@@ -135,10 +136,10 @@ namespace XboxGamingBar
 
         // Display and OSD settings
         private bool adaptiveBrightnessEnabled = false;
-        private bool osdPositionShiftEnabled = false;
-        private bool frametimeGraphPinned = false;
-        private bool osd24HourClock = false;
-        private int osdOpacity = 100; // percentage 10-100
+        private bool osdPositionShiftEnabled = true;
+        private bool frametimeGraphPinned = true;
+        private bool osd24HourClock = true;
+        private int osdOpacity = 80; // percentage 10-100
         private bool isLoadingOLEDSettings = false;
         private bool isLoadingPerformanceOverlaySetting = false;
         private readonly Windows.UI.Xaml.Shapes.Ellipse[] fanCurvePoints = new Windows.UI.Xaml.Shapes.Ellipse[10];
@@ -501,14 +502,10 @@ namespace XboxGamingBar
                 if (settings.Values.TryGetValue("OSD_FrametimeGraphPinned", out object pinnedVal) && pinnedVal is bool pinned)
                 {
                     frametimeGraphPinned = pinned;
-                    if (FrametimeGraphPinnedToggle != null)
-                        FrametimeGraphPinnedToggle.IsOn = frametimeGraphPinned;
                 }
                 if (settings.Values.TryGetValue("OSD_Clock24Hour", out object clock24Val) && clock24Val is bool clock24)
                 {
                     osd24HourClock = clock24;
-                    if (Osd24HourClockToggle != null)
-                        Osd24HourClockToggle.IsOn = osd24HourClock;
                 }
 
                 // Update layout UI
@@ -539,6 +536,7 @@ namespace XboxGamingBar
                 configParts.Add($"Opacity:{osdOpacity}");
                 configParts.Add($"FrametimeGraphPinned:{(frametimeGraphPinned ? "1" : "0")}");
                 configParts.Add($"Clock24Hour:{(osd24HourClock ? "1" : "0")}");
+                configParts.Add($"PositionShift:{(osdPositionShiftEnabled ? "1" : "0")}");
 
                 // Add per-level item configuration
                 foreach (var level in osdLevelConfig.Keys)
@@ -1408,6 +1406,9 @@ namespace XboxGamingBar
                     }
                 }
                 UpdateOSDStyleOptions();
+
+                if (FrametimeGraphPinnedToggle != null) FrametimeGraphPinnedToggle.IsOn = frametimeGraphPinned;
+                if (Osd24HourClockToggle != null) Osd24HourClockToggle.IsOn = osd24HourClock;
 
                 // Set text size combobox
                 if (OSDTextSizeComboBox != null)

@@ -3523,8 +3523,8 @@
                                                       Width="120"
                                                       Grid.Column="1"
                                                       SelectionChanged="OSDStyleComboBox_SelectionChanged">
-                                                <ComboBoxItem Content="Classic" Tag="Classic" IsSelected="True"/>
-                                                <ComboBoxItem Content="Panel" Tag="Panel"/>
+                                                <ComboBoxItem Content="Classic" Tag="Classic"/>
+                                                <ComboBoxItem Content="Panel" Tag="Panel" IsSelected="True"/>
                                                 <ComboBoxItem Content="Bar" Tag="Bar"/>
                                                 <ComboBoxItem Content="Text only" Tag="Text"/>
                                             </ComboBox>
@@ -3715,7 +3715,7 @@
                                                 Minimum="10" Maximum="100"
                                                 TickFrequency="5"
                                                 SnapsTo="Ticks"
-                                                Value="100"
+                                                Value="80"
                                                 ValueChanged="OSDOpacitySlider_ValueChanged"/>
                                     </StackPanel>
 

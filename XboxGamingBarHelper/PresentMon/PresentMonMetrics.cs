@@ -79,6 +79,8 @@ namespace XboxGamingBarHelper.PresentMon
         private long _lastUpdateTicksUtc;
         private double _rendered;
         private double _displayed;
+        private double _cpuBusy;
+        private double _gpuBusy;
         private int _switchCount;
 
         private volatile int _renderedFps;
@@ -86,6 +88,9 @@ namespace XboxGamingBarHelper.PresentMon
         private volatile bool _frameGeneration;
         private volatile int _cpuBusyPct;
         private volatile int _gpuBusyPct;
+        private volatile int _busiestThreadPct = -1;
+        private volatile int _allThreadsPct = -1;
+        private volatile int _updateCount;
 
         public PresentMonMetrics(FrameMarkerListener markers)
         {
@@ -98,10 +103,25 @@ namespace XboxGamingBarHelper.PresentMon
         public int DisplayedFps => _displayedFps;
         /// <summary>True while frames are being generated between the game's own.</summary>
         public bool IsFrameGeneration => _frameGeneration;
-        /// <summary>% of the time the CPU spent on render work.</summary>
+        /// <summary>% of the time from one frame handed over to the next, waiting for the GPU included.</summary>
         public int CpuBusyPct => _cpuBusyPct;
         /// <summary>% of the time the GPU spent on render work.</summary>
         public int GpuBusyPct => _gpuBusyPct;
+        /// <summary>% of the time the game's busiest thread ran, -1 if unknown.</summary>
+        public int BusiestThreadPct => _busiestThreadPct;
+        /// <summary>The same for all its threads together, can be more than 100.</summary>
+        public int AllThreadsPct => _allThreadsPct;
+        /// <summary>Goes up with every new set of values, about once a second.</summary>
+        public int UpdateCount => _updateCount;
+        /// <summary>RenderedFps and DisplayedFps, not rounded.</summary>
+        public void GetRates(out double rendered, out double displayed)
+        {
+            lock (_gate)
+            {
+                rendered = _frameGeneration ? _rendered : _displayed;
+                displayed = _displayed;
+            }
+        }
 
         /// <summary>True when a frame line has been parsed in the last <paramref name="staleMs"/>.</summary>
         public bool IsLive(int staleMs = 2000)
@@ -153,10 +173,12 @@ namespace XboxGamingBarHelper.PresentMon
         /// <summary>
         /// Works out the rates from the rows since the last call. Called at ~1 Hz.
         /// </summary>
-        public void FlushPerSecond(int losslessScalingPid)
+        public void FlushPerSecond(int losslessScalingPid, int busiestThreadPct, int allThreadsPct)
         {
             lock (_gate)
             {
+                _busiestThreadPct = busiestThreadPct;
+                _allThreadsPct = allThreadsPct;
                 Stream game = null, scaler = null;
                 foreach (var s in _streams.Values)
                 {
@@ -222,8 +244,11 @@ namespace XboxGamingBarHelper.PresentMon
                 _renderedFps = (int)Math.Round(_frameGeneration ? _rendered : _displayed);
 
                 double spanMs = (game.Last - game.Start) * 1000.0 / Second;
-                _cpuBusyPct = (int)Math.Round(Math.Min(100.0, game.CpuBusyMs / spanMs * 100.0));
-                _gpuBusyPct = (int)Math.Round(Math.Min(100.0, game.GpuBusyMs / spanMs * 100.0));
+                _cpuBusy = Smooth(_cpuBusy, Math.Min(100.0, game.CpuBusyMs / spanMs * 100.0));
+                _gpuBusy = Smooth(_gpuBusy, Math.Min(100.0, game.GpuBusyMs / spanMs * 100.0));
+                _cpuBusyPct = (int)Math.Round(_cpuBusy);
+                _gpuBusyPct = (int)Math.Round(_gpuBusy);
+                _updateCount++;
 
                 long newest = game.Last;
                 var old = new List<string>();
@@ -256,7 +281,9 @@ namespace XboxGamingBarHelper.PresentMon
             _switchCount = 0;
             _renderedFps = _displayedFps = 0;
             _frameGeneration = false;
+            _cpuBusy = _gpuBusy = 0;
             _cpuBusyPct = _gpuBusyPct = 0;
+            _busiestThreadPct = _allThreadsPct = -1;
         }
     }
 
