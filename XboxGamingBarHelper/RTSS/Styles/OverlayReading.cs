@@ -169,11 +169,17 @@ namespace XboxGamingBarHelper.RTSS.Styles
         /// <summary>1% low of Fps, or null to leave it out.</summary>
         public string LowFps;
 
-        /// <summary>What Fps counts: frames after frame generation (FG) or plain frames.</summary>
-        public string FpsUnit => BaseFps != null ? "FG" : "FPS";
+        /// <summary>What Fps counts: plain frames, or what generates them, like "DLSS 2x".</summary>
+        public string FpsUnit = "FPS";
+
+        /// <summary>What enlarges the game's picture, or null if unknown.</summary>
+        public string Upscaler;
 
         /// <summary>Time per frame with its unit. May hold an RTSS tag.</summary>
         public string FrameTime;
+
+        /// <summary>Refresh rate of the display with its unit, or null if unknown.</summary>
+        public string RefreshRate;
 
         public readonly List<OverlayReading> Readings = new List<OverlayReading>();
 

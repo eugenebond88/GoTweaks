@@ -590,6 +590,44 @@ namespace XboxGamingBarHelper.Windows
         }
 
         /// <summary>
+        /// The refresh rate set for the display with the active window, 0 if unknown. With variable
+        /// refresh rate the display follows the game below that.
+        /// </summary>
+        public static int GetActiveDisplayRefreshRate()
+        {
+            var info = new MONITORINFOEX { cbSize = Marshal.SizeOf(typeof(MONITORINFOEX)) };
+            var mode = new DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)) };
+            IntPtr monitor = MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
+            return monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info)
+                && EnumDisplaySettings(info.szDevice, ENUM_CURRENT_SETTINGS, ref mode) ? mode.dmDisplayFrequency : 0;
+        }
+
+        private const uint MONITOR_DEFAULTTOPRIMARY = 1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int left, top, right, bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct MONITORINFOEX
+        {
+            public int cbSize;
+            public RECT rcMonitor;
+            public RECT rcWork;
+            public int dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string szDevice;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFOEX info);
+
+        /// <summary>
         /// The refresh rates the primary display can show at its current resolution.
         /// </summary>
         public static List<int> GetSupportedRefreshRates()

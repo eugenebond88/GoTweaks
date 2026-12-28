@@ -54,6 +54,7 @@ namespace XboxGamingBarHelper.PresentMon
         private readonly FrameMarkerListener _markers;
         private readonly object _gate = new object();
         private readonly GameThreadLoad _threadLoad = new GameThreadLoad();
+        private readonly UpscalingSigns _signs = new UpscalingSigns();
         private int _isFlushing;
 
         private Process _process;
@@ -258,7 +259,8 @@ namespace XboxGamingBarHelper.PresentMon
                     Thread.Sleep(50);
                 }
                 int busiestThread = _threadLoad.Sample(_targetPid, out int allThreads);
-                _metrics.FlushPerSecond(_lsfgPid, busiestThread, allThreads);
+                _signs.Sample(_targetPid, _threadLoad.ThreadIds);
+                _metrics.FlushPerSecond(_lsfgPid, busiestThread, allThreads, _signs);
             }
             catch (Exception ex) { Logger.Debug($"PresentMonRunner: flush threw {ex.Message}"); }
             finally { Interlocked.Exchange(ref _isFlushing, 0); }

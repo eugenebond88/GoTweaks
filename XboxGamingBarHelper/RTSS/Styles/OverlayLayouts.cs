@@ -48,7 +48,9 @@ namespace XboxGamingBarHelper.RTSS.Styles
         {
             var meters = content.Readings.Where(r => r.IsMeter).ToList();
             var lines = content.Readings.Where(r => !r.IsMeter).ToList();
-            float width = meters.Any(r => r.Clock != null) ? 388 : 300;
+            // The FPS of the game itself need more room next to the others.
+            bool isWide = meters.Any(r => r.Clock != null) || content.Fps != null && content.BaseFps != null;
+            float width = isWide ? 388 : 300;
             float inner = width - 2 * Pad;
 
             // The background has to be drawn first but is as high as everything together, so
@@ -120,9 +122,24 @@ namespace XboxGamingBarHelper.RTSS.Styles
                 right -= 10;
             }
 
-            canvas.Run(Pad, y + 5, 130, 50, OverlayAlign.Left, 200,
-                canvas.Colored(content.Fps, OverlayColors.Value) + "<S=-80>" + canvas.Colored(" " + content.FpsUnit, OverlayColors.Muted));
+            if (content.Upscaler == null)
+            {
+                canvas.Run(Pad, y + 5, 170, 50, OverlayAlign.Left, 200,
+                    canvas.Colored(content.Fps, OverlayColors.Value) + "<S=-80>" + canvas.Colored(" " + content.FpsUnit, OverlayColors.Muted));
+            }
+            else
+            {
+                float x = Pad + canvas.Measure(content.FpsWidest, 200) + 4;
+                canvas.Text(Pad, y + 5, 130, 50, OverlayAlign.Left, 200, OverlayColors.Value, content.Fps);
+                canvas.Text(x, y + 9, 90, 22, OverlayAlign.Left, 80, OverlayColors.Muted, content.FpsUnit);
+                canvas.Text(x, y + 31, 130, 20, OverlayAlign.Left, 65, OverlayColors.ChipText, content.Upscaler);
+            }
             canvas.Text(right - 76, top - 4, 76, 34, OverlayAlign.Right, 80, OverlayColors.Muted, content.FrameTime);
+            if (content.RefreshRate != null)
+            {
+                right -= canvas.Measure("00.0 ms", 80) + 8;
+                canvas.Text(right - 60, top - 4, 60, 34, OverlayAlign.Right, 80, OverlayColors.Muted, content.RefreshRate);
+            }
         }
 
         private static void DrawPanelMeter(OverlayCanvas canvas, OverlayReading meter, float y, float inner)
@@ -230,10 +247,18 @@ namespace XboxGamingBarHelper.RTSS.Styles
                 {
                     group.Add(Piece(content.BaseFps + " FPS", "00 FPS", OverlayColors.Memory, Size, OverlayAlign.Left));
                 }
+                if (content.Upscaler != null)
+                {
+                    group.Add(Piece(content.Upscaler, content.Upscaler, OverlayColors.ChipText, 75, OverlayAlign.Left));
+                }
                 if (content.LowFps != null)
                 {
                     group.Add(Piece("1% low", "1% low", OverlayColors.Muted, 75, OverlayAlign.Left));
                     group.Add(Piece(content.LowFps, content.FpsWidest, OverlayColors.Value, Size, OverlayAlign.Left));
+                }
+                if (content.RefreshRate != null)
+                {
+                    group.Add(Piece(content.RefreshRate, content.RefreshRate, OverlayColors.Muted, 75, OverlayAlign.Left));
                 }
                 groups.Add(group);
             }
@@ -301,14 +326,28 @@ namespace XboxGamingBarHelper.RTSS.Styles
             {
                 float x = canvas.Measure(content.FpsWidest, 260) + 8;
                 canvas.Text(0, y, x, 60, OverlayAlign.Left, 260, OverlayColors.Value, content.Fps);
-                canvas.Text(x, y + 6, 90, 24, OverlayAlign.Left, 80, Soft, content.FpsUnit);
+                string unit = canvas.Colored(content.FpsUnit, Soft);
+                float unitWidth = canvas.Measure(content.FpsUnit, 80);
+                if (content.Upscaler != null)
+                {
+                    unit += "  " + canvas.Colored(content.Upscaler, OverlayColors.ChipText);
+                    unitWidth += canvas.Measure("  " + content.Upscaler, 80) + 10;
+                }
+                canvas.Run(x, y + 6, 280, 24, OverlayAlign.Left, 80, unit);
                 canvas.Text(x, y + 28, 90, 24, OverlayAlign.Left, Size, content.BaseFps != null ? OverlayColors.Memory : Soft,
                     content.BaseFps != null ? content.BaseFps + " FPS" : content.FrameTime);
                 if (content.LowFps != null)
                 {
-                    x += canvas.Measure(content.BaseFps != null ? "000 FPS" : "00.0 ms", Size) + 22;
+                    x += Math.Max(unitWidth, canvas.Measure(content.BaseFps != null ? "000 FPS" : "00.0 ms", Size)) + 22;
                     canvas.Text(x, y + 6, 90, 24, OverlayAlign.Left, 80, Soft, "1% low");
                     canvas.Text(x, y + 28, 90, 24, OverlayAlign.Left, Size, OverlayColors.Value, content.LowFps);
+                    unitWidth = canvas.Measure("1% low", 80);
+                }
+                if (content.RefreshRate != null)
+                {
+                    x += Math.Max(unitWidth, content.LowFps != null ? 0 : canvas.Measure(content.BaseFps != null ? "000 FPS" : "00.0 ms", Size)) + 22;
+                    canvas.Text(x, y + 6, 90, 24, OverlayAlign.Left, 80, Soft, "Display");
+                    canvas.Text(x, y + 28, 90, 24, OverlayAlign.Left, Size, OverlayColors.Value, content.RefreshRate);
                 }
                 y += 66;
             }

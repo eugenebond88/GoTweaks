@@ -1,5 +1,7 @@
-﻿using System.Drawing;
+﻿using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
+using XboxGamingBarHelper.PresentMon;
 using XboxGamingBarHelper.RTSS.Styles;
 
 namespace XboxGamingBarHelper.RTSS.OSDItems
@@ -22,24 +24,64 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             // generated, RTSS fills in its own <FR> and <FT>.
             // The 3 s match PresentMonMetrics' hold window: frames arrive in bursts, a
             // shorter gate would flap to the RTSS fallback in between.
+            string display = GetRefreshRate();
+            if (display != null) display = " " + display;
             var pm = Program.PresentMonMetrics;
             if (pm != null && pm.IsLive(3000))
             {
                 int rendered = pm.RenderedFps;
+                string upscaler = GetUpscalerName(pm);
+                if (upscaler != null) upscaler = " " + upscaler;
                 if (rendered > 0 && pm.IsFrameGeneration)
                 {
-                    // The shown rate first, then the real one: "80 FG (26 fps) 38.5 ms".
+                    // The shown rate first, then the real one: "80 DLSS 3x (26 fps) 38.5 ms".
                     // <FT> would jump between the short and long gaps of generated
                     // frames, so show the time of a real frame.
                     string ms = (1000.0 / rendered).ToString("F1", CultureInfo.InvariantCulture);
-                    return $"<C={tc}>{pm.DisplayedFps} FG <C={yellow}>({rendered} fps) {ms} ms<C={tc}>";
+                    return $"<C={tc}>{pm.DisplayedFps} {GetGenerationName(pm)} <C={yellow}>({rendered} fps) {ms} ms<C={tc}>{display}{upscaler}";
                 }
                 if (rendered > 0)
                 {
-                    return $"<C={tc}>{rendered} fps <C={yellow}><FT> ms<C={tc}>";
+                    return $"<C={tc}>{rendered} fps <C={yellow}><FT> ms<C={tc}>{display}{upscaler}";
                 }
             }
-            return $"<C={tc}><FR> FPS <C={yellow}><FT> ms<C={tc}>";
+            return $"<C={tc}><FR> FPS <C={yellow}><FT> ms<C={tc}>{display}";
+        }
+
+        private int refreshRate;
+        private long refreshRateReadAt;
+
+        /// <summary>Refresh rate of the display the game is on, null if unknown. Read once a second.</summary>
+        private string GetRefreshRate()
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (refreshRateReadAt == 0 || now - refreshRateReadAt >= Stopwatch.Frequency)
+            {
+                refreshRate = Windows.User32.GetActiveDisplayRefreshRate();
+                refreshRateReadAt = now;
+            }
+            // Windows answers 0 or 1 for "the display's default".
+            return refreshRate > 1 ? refreshRate.ToString(CultureInfo.InvariantCulture) + " Hz" : null;
+        }
+
+        /// <summary>What generates the frames and how many it makes of one, "FG" if unknown.</summary>
+        private static string GetGenerationName(PresentMonMetrics pm)
+        {
+            var kind = pm.GenerationKind;
+            if (kind == FrameGenerationKind.Unknown) return "FG";
+            string name = kind == FrameGenerationKind.LosslessScaling ? "LSFG" : kind.ToString();
+            return name + " " + pm.GenerationFactor.ToString(CultureInfo.InvariantCulture) + "x";
+        }
+
+        /// <summary>What upscales the picture, worded so that it can't be mixed up with frame generation. Null if unknown.</summary>
+        private static string GetUpscalerName(PresentMonMetrics pm)
+        {
+            switch (pm.Upscaler)
+            {
+                case UpscalerKind.DLSS: return "DLSS Upscaling";
+                case UpscalerKind.DLSSRayReconstruction: return "DLSS RR";
+                default: return null;
+            }
         }
 
         /// <summary>FPS for the Panel, Bar and Text styles, see GetOSDString for the choices made.</summary>
@@ -47,6 +89,7 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
         {
             content.Fps = "<FR>";
             content.FrameTime = "<FT> ms";
+            content.RefreshRate = GetRefreshRate();
 
             var pm = Program.PresentMonMetrics;
             if (pm == null || !pm.IsLive(3000) || pm.RenderedFps <= 0) return;
@@ -56,10 +99,12 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             if (pm.IsFrameGeneration)
             {
                 shown = pm.DisplayedFps;
+                content.FpsUnit = GetGenerationName(pm);
                 content.BaseFps = rendered.ToString(CultureInfo.InvariantCulture);
                 content.FrameTime = (1000.0 / rendered).ToString("F1", CultureInfo.InvariantCulture) + " ms";
             }
             content.Fps = shown.ToString(CultureInfo.InvariantCulture);
+            content.Upscaler = GetUpscalerName(pm);
             content.FpsWidest = shown >= 100 ? "000" : "00";
         }
     }

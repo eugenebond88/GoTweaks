@@ -3,7 +3,6 @@ using NLog;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Runtime.InteropServices;
 
 namespace XboxGamingBarHelper.Performance
 {
@@ -31,7 +30,7 @@ namespace XboxGamingBarHelper.Performance
         {
             if (computer.IsGpuEnabled) return;
             Disable();
-            if (!IsNvidiaReady())
+            if (!NvidiaDriver.IsReady())
             {
                 try
                 {
@@ -74,31 +73,5 @@ namespace XboxGamingBarHelper.Performance
         {
             return typeof(Computer).GetMethod(method, Members).Invoke(computer, arguments);
         }
-
-        /// <summary>
-        /// Asks the driver whether an NVIDIA card can be read. Unlike LibreHardwareMonitor's own
-        /// attempt this can be repeated.
-        /// </summary>
-        private static bool IsNvidiaReady()
-        {
-            try
-            {
-                IntPtr initialize = nvapi_QueryInterface(NvAPI_Initialize);
-                return initialize != IntPtr.Zero
-                    && Marshal.GetDelegateForFunctionPointer<InitializeDelegate>(initialize)() == 0;
-            }
-            catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException)
-            {
-                return false; // no NVIDIA driver installed
-            }
-        }
-
-        private const uint NvAPI_Initialize = 0x0150E828;
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int InitializeDelegate();
-
-        [DllImport("nvapi64.dll", CallingConvention = CallingConvention.Cdecl)]
-        private static extern IntPtr nvapi_QueryInterface(uint id);
     }
 }

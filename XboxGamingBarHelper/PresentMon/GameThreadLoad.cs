@@ -41,6 +41,10 @@ namespace XboxGamingBarHelper.PresentMon
 
         private readonly Queue<Snapshot> snapshots = new Queue<Snapshot>();
         private int processId;
+
+        /// <summary>The game's threads at the last sample, null if unknown.</summary>
+        public ICollection<long> ThreadIds { get; private set; }
+
         private int bufferSize = 1 << 20;
 
         /// <summary>Percent of the last seconds the busiest thread ran, or -1 if unknown. Call about once a second.</summary>
@@ -55,6 +59,7 @@ namespace XboxGamingBarHelper.PresentMon
             }
 
             var threads = ReadThreads(gameProcessId);
+            ThreadIds = threads?.Keys;
             if (threads == null)
             {
                 snapshots.Clear();
