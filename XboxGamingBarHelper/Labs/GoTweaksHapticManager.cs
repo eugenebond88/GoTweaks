@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using NLog;
 using XboxGamingBarHelper.ControllerEmulation.Viiper;
-using XboxGamingBarHelper.Labs.Haptics;
 
 namespace XboxGamingBarHelper.Labs
 {
@@ -13,8 +12,8 @@ namespace XboxGamingBarHelper.Labs
     /// envelope we tuned for the Steam Deck trigger haptic (~20ms on-time so the LRA spins
     /// up to a uniform click, then a hard stop). Works independent of VIIPER emulation by
     /// driving the Legion controller's own XInput slot directly. Per-group enable +
-    /// intensity (ABXY / front / back / triggers). Other connected controllers click by the
-    /// same settings, see <see cref="ExternalPadHaptics"/>.
+    /// intensity (ABXY / front / back / triggers). The widget makes Xbox controllers click
+    /// itself, by the same settings: Windows keeps them from every other program then.
     /// </summary>
     internal sealed class GoTweaksHapticManager : IDisposable
     {
@@ -63,7 +62,6 @@ namespace XboxGamingBarHelper.Labs
         private Thread _tickThread;
         private volatile bool _running;
         private bool _edgeHooked;
-        private ExternalPadHaptics _externalPads;
 
         /// <summary>
         /// Parse and apply the delimited config string from GoTweaksHapticsConfigProperty:
@@ -127,12 +125,9 @@ namespace XboxGamingBarHelper.Labs
                 EnsureEdgeHooked();
                 StartTickThread();
                 ProbeSlot(force: true);
-                if (_externalPads == null) _externalPads = new ExternalPadHaptics(TryGetClick, WidgetHasInput);
             }
             else
             {
-                _externalPads?.Dispose();
-                _externalPads = null;
                 EnsureEdgeUnhooked();
                 StopMotorNow();
                 StopTickThread();
@@ -157,12 +152,6 @@ namespace XboxGamingBarHelper.Labs
         public void SetWidgetHasInput(bool hasInput)
         {
             lock (_stateLock) { _widgetInputEndTicks = hasInput ? DateTime.UtcNow.Ticks + WidgetInputLeaseTicks : 0; }
-            _externalPads?.Wake();
-        }
-
-        private bool WidgetHasInput()
-        {
-            lock (_stateLock) { return DateTime.UtcNow.Ticks < _widgetInputEndTicks; }
         }
 
         private void EnsureEdgeHooked()
@@ -202,7 +191,7 @@ namespace XboxGamingBarHelper.Labs
             int idx = (int)group;
             lock (_stateLock)
             {
-                if (!_enabled || !WidgetHasInput()) return false;
+                if (!_enabled || DateTime.UtcNow.Ticks >= _widgetInputEndTicks) return false;
                 // Press always clicks; release only when the user enabled on-release.
                 if (!pressed && !_clickOnRelease) return false;
                 if (idx < 0 || idx >= _groupEnabled.Length || !_groupEnabled[idx]) return false;
@@ -368,8 +357,6 @@ namespace XboxGamingBarHelper.Labs
 
         public void Dispose()
         {
-            _externalPads?.Dispose();
-            _externalPads = null;
             EnsureEdgeUnhooked();
             StopMotorNow();
             StopTickThread();

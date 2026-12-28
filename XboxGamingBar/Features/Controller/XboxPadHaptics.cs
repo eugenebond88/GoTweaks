@@ -11,7 +11,7 @@ namespace XboxGamingBar
     /// <summary>
     /// Reactive Haptics on Xbox controllers and compatible ones. While the widget is open, Windows
     /// keeps their buttons and motors from every other program, so the helper can't do it. It does
-    /// the Legion's own controller and Sony's.
+    /// the Legion's own controller. Others, like Sony's, can't navigate Game Bar.
     /// </summary>
     internal sealed class XboxPadHaptics
     {

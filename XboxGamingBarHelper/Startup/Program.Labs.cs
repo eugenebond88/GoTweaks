@@ -688,7 +688,7 @@ namespace XboxGamingBarHelper
 
         /// <summary>
         /// Start the button haptics with the current settings and follow changes to them. Doesn't
-        /// need the LegionButtonMonitor: other controllers click without it.
+        /// need the LegionButtonMonitor to run yet.
         /// </summary>
         private static void InitGoTweaksHaptics()
         {

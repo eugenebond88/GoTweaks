@@ -270,7 +270,7 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
         /// Conservative on lookup failures: a hardware-rooted device returns
         /// false, so we never accidentally remove a real controller.
         /// </summary>
-        internal static bool IsSoftwareBusRooted(string deviceInstanceId)
+        private static bool IsSoftwareBusRooted(string deviceInstanceId)
         {
             if (string.IsNullOrWhiteSpace(deviceInstanceId)) return false;
             try
