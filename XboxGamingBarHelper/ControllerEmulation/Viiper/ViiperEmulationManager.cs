@@ -320,6 +320,15 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
                     {
                         return;
                     }
+                    // Right after sign-in, wait before plugging the pad in (see
+                    // SecondsUntilShellSettled). The decision is taken again when the wait is over.
+                    int settleSeconds = SecondsUntilShellSettled();
+                    if (settleSeconds > 0)
+                    {
+                        if (isRunning) StopLocked();
+                        ScheduleDeferredGuideOnly(settleSeconds);
+                        return;
+                    }
                     if (isRunning) StopLocked();
                     StartGuideOnly();
                     return;
@@ -328,6 +337,84 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
                 if (isRunning) StopLocked();
                 if (guideOnlyMode) StopGuideOnly();
             }
+        }
+
+        // How long the Windows shell must have been running before the guide-only pad is
+        // plugged in. On a Legion Go 2 (Windows 11 build 26300) a pad plugged in about 16 s
+        // after sign-in left Windows acting as if the Xbox button were held whenever Explorer
+        // was in front (Task View and Game Bar opening by themselves) until a stick was moved.
+        // The same pad plugged in minutes after sign-in did not.
+        private const int SignInSettleSeconds = 60;
+
+        // The helper stops waiting for a shell after this long, so a session without
+        // explorer.exe still gets its pad.
+        private const int SignInSettleGiveUpSeconds = 180;
+
+        private static int guideOnlyDeferredScheduled;
+
+        /// <summary>
+        /// True while the guide-only pad is held back after sign-in. A Guide press then
+        /// has no pad to go to, so LegionButtonMonitor opens Game Bar with Win+G instead.
+        /// </summary>
+        internal static bool GuideOnlyPadWaitingForSignIn =>
+            System.Threading.Volatile.Read(ref guideOnlyDeferredScheduled) != 0;
+
+        /// <summary>
+        /// Seconds left until the shell of this session has been running for
+        /// SignInSettleSeconds; 0 when the pad may be plugged in now.
+        /// </summary>
+        internal static int SecondsUntilShellSettled()
+        {
+            try
+            {
+                using (var self = System.Diagnostics.Process.GetCurrentProcess())
+                {
+                    int session = self.SessionId;
+                    DateTime? shellStart = null;
+                    foreach (var p in System.Diagnostics.Process.GetProcessesByName("explorer"))
+                    {
+                        try
+                        {
+                            if (p.SessionId == session && (shellStart == null || p.StartTime < shellStart.Value))
+                            {
+                                shellStart = p.StartTime;
+                            }
+                        }
+                        catch { /* exited, or not readable */ }
+                        finally { p.Dispose(); }
+                    }
+
+                    if (shellStart == null)
+                    {
+                        double helperAge = (DateTime.Now - self.StartTime).TotalSeconds;
+                        return helperAge < SignInSettleGiveUpSeconds ? 10 : 0;
+                    }
+
+                    double shellAge = (DateTime.Now - shellStart.Value).TotalSeconds;
+                    if (shellAge < 0 || shellAge >= SignInSettleSeconds) return 0;
+                    return (int)Math.Ceiling(SignInSettleSeconds - shellAge);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug($"SecondsUntilShellSettled threw: {ex.Message}");
+                return 0;
+            }
+        }
+
+        private void ScheduleDeferredGuideOnly(int seconds)
+        {
+            if (System.Threading.Interlocked.Exchange(ref guideOnlyDeferredScheduled, 1) != 0) return;
+
+            Logger.Info($"VIIPER guide-only pad waits {seconds}s: Windows has just signed in");
+            System.Threading.Tasks.Task.Run(async () =>
+            {
+                try { await System.Threading.Tasks.Task.Delay(seconds * 1000 + 500); }
+                finally { System.Threading.Interlocked.Exchange(ref guideOnlyDeferredScheduled, 0); }
+
+                try { ReapplyMode(); }
+                catch (Exception ex) { Logger.Warn($"Deferred guide-only start threw: {ex.Message}"); }
+            });
         }
 
         private static bool LabsHasGuideConfigured()

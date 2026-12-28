@@ -1239,7 +1239,12 @@ namespace XboxGamingBarHelper
 
             try
             {
-                XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupAllKnownGhosts();
+                // Right after sign-in the guide-only pad waits, and it sweeps the ghosts
+                // itself before it plugs in (ViiperEmulationManager.SecondsUntilShellSettled).
+                if (XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperEmulationManager.SecondsUntilShellSettled() == 0)
+                {
+                    XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupAllKnownGhosts();
+                }
             }
             catch (Exception ex)
             {

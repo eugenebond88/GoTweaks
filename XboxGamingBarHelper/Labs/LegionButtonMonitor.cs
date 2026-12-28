@@ -1778,6 +1778,7 @@ namespace XboxGamingBarHelper.Labs
                     // (phase 2). If neither VIIPER tier took the press, the
                     // guide-only pad is offline (usbip missing) and the setup
                     // banner is already telling the user what to install.
+                    if (TryOpenGameBarWhilePadWaits(actionName)) break;
                     Logger.Warn($"LegionButtonMonitor: No virtual pad available for scroll XboxGuide ({actionName}) — is usbip-win2 installed?");
                     break;
 
@@ -4491,6 +4492,7 @@ namespace XboxGamingBarHelper.Labs
                         // (phase 2). All three delivery tiers declined, which means
                         // the VIIPER guide-only pad is offline (usbip-win2 missing);
                         // the setup banner is already pointing the user at it.
+                        if (TryOpenGameBarWhilePadWaits(buttonName)) break;
                         Logger.Warn($"LegionButtonMonitor: No virtual pad available for Xbox Guide press ({buttonName}) — is usbip-win2 installed?");
                         break;
 
@@ -4585,6 +4587,31 @@ namespace XboxGamingBarHelper.Labs
             }
 
             Logger.Info($"LegionButtonMonitor: ProcessButtonAction completed for {buttonName}");
+        }
+
+        /// <summary>
+        /// Xbox Guide pressed while the guide-only pad is still held back after sign-in
+        /// (ViiperEmulationManager.SecondsUntilShellSettled): open Game Bar with Win+G, once
+        /// per press. Returns false when the pad is missing for any other reason.
+        /// </summary>
+        private static bool TryOpenGameBarWhilePadWaits(string source)
+        {
+            if (!XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperEmulationManager.GuideOnlyPadWaitingForSignIn)
+            {
+                return false;
+            }
+
+            try
+            {
+                XboxGamingBarHelper.Program.SendKeyboardShortcut("Win+G");
+                Logger.Info($"LegionButtonMonitor: Guide-only pad waits after sign-in, sent Win+G for {source}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"LegionButtonMonitor: Win+G fallback for {source} failed: {ex.Message}");
+                return false;
+            }
         }
 
         public void Dispose()
