@@ -291,8 +291,20 @@ namespace XboxGamingBar
 
         // Game Bar is open, and not just showing pinned widgets.
         private bool isGameBarInFront;
+        // Of Game Bar's widgets, this one gets the controller's input. The window's activation
+        // alone doesn't tell: Windows often reports it only the first time the widget opens.
+        // Kept while Game Bar is closed, as it returns the input to the widget that had it.
+        private bool isInputHere;
         private bool sentWidgetHasInput;
         private DateTime sentWidgetHasInputAt;
+
+        private void SetInputHere(bool isHere, string reason)
+        {
+            if (isInputHere == isHere) return;
+            isInputHere = isHere;
+            Logger.Info($"Controller input {(isHere ? "is" : "is no longer")} here ({reason}, window {Window.Current?.CoreWindow?.ActivationMode})");
+            SendWidgetHasInput(isHere && isGameBarInFront);
+        }
 
         /// <summary>
         /// Tells the helper whether the controller navigates this widget right now, as Reactive
@@ -307,6 +319,49 @@ namespace XboxGamingBar
             sentWidgetHasInput = hasInput;
             sentWidgetHasInputAt = DateTime.UtcNow;
             SendIntToHelper(Shared.Enums.Function.WidgetHasInput, hasInput ? 1 : 0);
+        }
+
+        private static readonly TimeSpan CalmPoll = TimeSpan.FromMilliseconds(30);
+        private static readonly TimeSpan HapticPoll = TimeSpan.FromMilliseconds(10);
+        private XboxPadHaptics xboxPadHaptics;
+        private bool isPadKeyLogged;
+
+        private void PollXboxPadHaptics(bool hasInput)
+        {
+            bool isOn = isGameBarInFront && areGoTweaksFeaturesLoaded && GoTweaksHapticsMasterToggle.IsOn;
+            var interval = isOn ? HapticPoll : CalmPoll; // a click shouldn't lag behind the press
+            if (analogTriggerPollTimer != null && analogTriggerPollTimer.Interval != interval) analogTriggerPollTimer.Interval = interval;
+
+            if (!isOn)
+            {
+                xboxPadHaptics?.Stop();
+                isPadKeyLogged = false;
+                return;
+            }
+            if (xboxPadHaptics == null) xboxPadHaptics = new XboxPadHaptics(GetHapticStrength);
+            xboxPadHaptics.Poll(hasInput, controllerEmulationEnabled?.Value == true, (int)GoTweaksHapticsPulseSlider.Value);
+        }
+
+        private double GetHapticStrength(HapticButtons buttons, bool isPressed)
+        {
+            if (!isPressed && !GoTweaksHapticsReleaseToggle.IsOn) return 0;
+            switch (buttons)
+            {
+                case HapticButtons.Face: return Strength(GoTweaksHapticsFaceToggle, GoTweaksHapticsFaceSlider);
+                case HapticButtons.Front: return Strength(GoTweaksHapticsFrontToggle, GoTweaksHapticsFrontSlider);
+                case HapticButtons.Back: return Strength(GoTweaksHapticsBackToggle, GoTweaksHapticsBackSlider);
+                default: return Strength(GoTweaksHapticsTriggerToggle, GoTweaksHapticsTriggerSlider);
+            }
+
+            double Strength(ToggleSwitch toggle, Slider slider) => toggle.IsOn ? slider.Value / 100 : 0;
+        }
+
+        // Once per opening: shows whether the controllers can be read while their keys arrive.
+        private void LogFirstPadKey(Windows.System.VirtualKey key)
+        {
+            if (isPadKeyLogged || xboxPadHaptics == null || !key.ToString().StartsWith("Gamepad")) return;
+            isPadKeyLogged = true;
+            Logger.Info($"Haptics: {key} while the controllers report {xboxPadHaptics.Describe()}");
         }
 
         private static string GroupSeg(string name, ToggleSwitch toggle, Slider slider)

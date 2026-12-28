@@ -340,6 +340,8 @@ namespace XboxGamingBar
             analogTriggerPollTimer.Stop();
             analogTriggerPollTimer.Tick -= AnalogTriggerPoll_Tick;
             analogTriggerPollTimer = null;
+            xboxPadHaptics?.Stop();
+            isPadKeyLogged = false;
         }
 
         private void AnalogTriggerPoll_Tick(object sender, object e)
@@ -351,7 +353,9 @@ namespace XboxGamingBar
                 // widget would cycle tabs while the user is PLAYING the game.
                 var cw = Window.Current?.CoreWindow;
                 bool isActivated = cw != null && cw.ActivationMode == CoreWindowActivationMode.ActivatedInForeground;
-                SendWidgetHasInput(isActivated && isGameBarInFront);
+                bool hasInput = isGameBarInFront && (isActivated || isInputHere);
+                SendWidgetHasInput(hasInput);
+                PollXboxPadHaptics(hasInput);
                 if (!isActivated)
                 {
                     // A pull that started in-game must be let go before it counts here.
@@ -402,6 +406,8 @@ namespace XboxGamingBar
 
         private void GamingWidget_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
+            SetInputHere(true, "key");
+            LogFirstPadKey(e.Key);
             // KEYBOARD engagement model for value controls. Gamepad D-pad passes over
             // Sliders/ComboBoxes because UWP focus engagement requires A before the
             // control consumes directional input — but keyboard arrows hit the control
@@ -716,6 +722,7 @@ namespace XboxGamingBar
                     return;
                 }
 
+                if (args.NewFocusedElement != null) SetInputHere(true, "focus moved");
                 bool isEntry = args.OldFocusedElement == null || pendingEntryAnchor;
                 if (!isEntry) return; // in-window move
                 pendingEntryAnchor = false;
@@ -855,9 +862,12 @@ namespace XboxGamingBar
                 {
                     // Input went to Game Bar chrome (or elsewhere) — anchor on return.
                     pendingEntryAnchor = true;
+                    // While Game Bar closes it says nothing: the widget gets the input back.
+                    if (isGameBarInFront) SetInputHere(false, "deactivated");
                     return;
                 }
                 Logger.Info($"Window activated ({args.WindowActivationState}); anchoring focus to active nav item");
+                SetInputHere(true, "activated");
                 _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => FocusActiveNavItem());
             }
             catch (Exception ex)
@@ -885,6 +895,7 @@ namespace XboxGamingBar
                 if (args.NewFocusedElement == null)
                 {
                     pendingEntryAnchor = true;
+                    SetInputHere(false, "focus left");
                     Logger.Info("LosingFocus: focus leaving window; armed re-entry anchor");
                     return;
                 }

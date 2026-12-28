@@ -731,7 +731,6 @@
     <Compile Include="Labs\Haptics\OwnVirtualPads.cs" />
     <Compile Include="Labs\Haptics\SonyHapticPad.cs" />
     <Compile Include="Labs\Haptics\SonyReports.cs" />
-    <Compile Include="Labs\Haptics\XInputHapticPad.cs" />
     <Compile Include="Labs\HidHideProperties.cs" />
     <Compile Include="Icons\GameIconHelper.cs" />
   </ItemGroup>

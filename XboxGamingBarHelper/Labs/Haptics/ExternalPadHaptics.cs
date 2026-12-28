@@ -6,25 +6,23 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
-using XboxGamingBarHelper.ControllerEmulation.Viiper;
 
 namespace XboxGamingBarHelper.Labs.Haptics
 {
     /// <summary>
-    /// Reactive haptics for every connected controller that isn't the Legion's own: Xbox
-    /// controllers and compatible ones, DualShock 4 and DualSense. Each clicks for its own buttons.
+    /// Reactive haptics for connected DualShock 4 and DualSense controllers. Each clicks for its own
+    /// buttons. The widget does Xbox controllers itself: while it is open, Windows keeps them from
+    /// every other program.
     /// </summary>
     internal sealed class ExternalPadHaptics : IDisposable
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-        private const ushort LegionVendorId = 0x17EF;
         private const int PollMs = 5;
         private const int SearchMs = 3000;
 
         private readonly ClickRule rule;
         private readonly Func<bool> isNeeded;
-        private readonly XInputHapticPad[] xinputPads = new XInputHapticPad[4];
         private readonly List<SonyHapticPad> sonyPads = new List<SonyHapticPad>();
         private readonly AutoResetEvent wake = new AutoResetEvent(false);
         private readonly Thread thread;
@@ -66,22 +64,14 @@ namespace XboxGamingBarHelper.Labs.Haptics
                         if (Environment.TickCount - lastSearch >= SearchMs)
                         {
                             lastSearch = Environment.TickCount;
-                            SearchXInput();
                             SearchSony();
                         }
 
                         bool isBusy = false;
-                        for (int i = 0; i < xinputPads.Length; i++)
-                        {
-                            if (xinputPads[i] == null) continue;
-                            if (!xinputPads[i].Poll()) { Remove(i); continue; }
-                            xinputPads[i].Tick();
-                            isBusy = true;
-                        }
                         foreach (var pad in sonyPads) isBusy |= pad.Tick();
 
-                        // The others report by themselves, so with none to ask there is nothing to
-                        // do but look for new ones, or end a click.
+                        // They report by themselves, so there is nothing to do but look for new
+                        // ones, or end a click.
                         timer.Set(isBusy ? PollMs : SearchMs);
                         WaitHandle.WaitAny(handles);
                         failed = false;
@@ -100,40 +90,8 @@ namespace XboxGamingBarHelper.Labs.Haptics
 
         private void ReleaseAll()
         {
-            for (int i = 0; i < xinputPads.Length; i++)
-            {
-                xinputPads[i]?.Dispose();
-                xinputPads[i] = null;
-            }
             foreach (var pad in sonyPads) pad.Dispose();
             sonyPads.Clear();
-        }
-
-        private void SearchXInput()
-        {
-            for (uint slot = 0; slot < xinputPads.Length; slot++)
-            {
-                var type = new ViiperXInputCapabilitiesEx();
-                if (ViiperXInput.GetCapabilitiesEx(1, slot, 1, ref type) != ViiperXInput.ErrorSuccess) continue;
-
-                // Asked every time: a new virtual pad can show up here before Windows lists it.
-                bool isExternal = type.VendorId != LegionVendorId && !OwnVirtualPads.AreAll(type.VendorId, type.ProductId);
-                var pad = xinputPads[slot];
-                if (isExternal && pad != null && pad.VendorId == type.VendorId && pad.ProductId == type.ProductId) continue;
-                if (pad != null) Remove((int)slot);
-                if (!isExternal) continue;
-
-                pad = new XInputHapticPad(slot, type.VendorId, type.ProductId, rule);
-                xinputPads[slot] = pad;
-                Logger.Info($"Haptics: found {pad.Name}");
-            }
-        }
-
-        private void Remove(int slot)
-        {
-            Logger.Info($"Haptics: {xinputPads[slot].Name} is gone");
-            xinputPads[slot].Dispose();
-            xinputPads[slot] = null;
         }
 
         private void SearchSony()
