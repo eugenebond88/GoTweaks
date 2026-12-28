@@ -104,6 +104,24 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
         }
 
         /// <summary>
+        /// The same sweep as <see cref="CleanupAllKnownGhosts"/>, finished before it
+        /// returns. Use it right before a pad is plugged in: the new pad reuses the instance
+        /// ID of its ghost (USB\VID_045E&amp;PID_028E\296013F), so a sweep still running after
+        /// the attach removes the live pad. Seen on 2026-12-28: pnputil ran 5 s after the
+        /// attach and deleted the pad that had just started.
+        /// </summary>
+        public static void CleanupAllKnownGhostsBlocking()
+        {
+            var all = new HashSet<(ushort vid, ushort pid)>();
+            foreach (var kvp in TargetVidPids)
+            {
+                foreach (var pair in kvp.Value) all.Add(pair);
+            }
+            try { RunCleanup(all); }
+            catch (Exception ex) { Logger.Debug($"ViiperPnpCleanup blocking sweep threw: {ex.Message}"); }
+        }
+
+        /// <summary>
         /// Full sweep across every known VID/PID combination — used at helper
         /// startup to clear any ghost left over from a previous session.
         /// Also sweeps Present=True ViGEm-bus phantoms (Labs Xbox 360 pads

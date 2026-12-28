@@ -570,7 +570,7 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
             // CE master is off, so the user wants their real pad visible. The guide-only
             // virtual pad sits alongside it just to deliver Game-Bar guide presses.
 
-            ViiperPnpCleanup.CleanupAllKnownGhosts();
+            ViiperPnpCleanup.CleanupAllKnownGhostsBlocking();
 
             // A prior emulation session's pad may have been auto-reattached by usbip2_ude
             // after our DetachAll - force the next attach pass to sweep such zombies, else
@@ -825,7 +825,7 @@ namespace XboxGamingBarHelper.ControllerEmulation.Viiper
             // pin a game's rumble routing to one, so live rumble events stop
             // reaching the active device. Run this BEFORE AddDevice so the bus
             // is clean when the new device arrives.
-            ViiperPnpCleanup.CleanupAllKnownGhosts();
+            ViiperPnpCleanup.CleanupAllKnownGhostsBlocking();
 
             // joycon-pair publishes two separate USB devices (left + right
             // Joy-Cons) on the same bus. libviiper has no "joycon-pair"
