@@ -38,6 +38,9 @@ namespace XboxGamingBarHelper.RTSS.Styles
         private const int ObjectsOffset = 256 + 256 + 4096;
         private const int LongTextOffset = ObjectsOffset + 262144;
         private const int LongTextLength = 32768;
+        private const int TextLength = 256;
+        private const int MediumTextOffset = 256 + 256;
+        private const int MediumTextLength = 4096;
         private const uint LongTextVersion = 0x00020014;
 
         // RTSS_EMBEDDED_OBJECT_GRAPH
@@ -49,8 +52,10 @@ namespace XboxGamingBarHelper.RTSS.Styles
         /// <summary>Position of a graph for the OBJ tag.</summary>
         public static int GraphOffset(int index) => index * GraphSize;
 
-        public static void Show(string owner, string text, OverlayGraph[] graphs)
+        /// <returns>Another overlay that asks for a different font, null if there is none.</returns>
+        public static string Show(string owner, string text, OverlayGraph[] graphs)
         {
+            string otherFont = null;
             byte[] bytes = Encoding.Default.GetBytes(text + "\0");
             if (bytes.Length > LongTextLength) throw new ArgumentException($"The overlay text is too long ({bytes.Length} bytes)");
 
@@ -61,7 +66,9 @@ namespace XboxGamingBarHelper.RTSS.Styles
                 byte* entry = TakeLast(memory, owner);
                 for (int i = 0; i < graphs.Length; i++) Write(entry + ObjectsOffset + GraphOffset(i), graphs[i]);
                 Write(entry + LongTextOffset, bytes);
+                otherFont = FindOtherFont(memory, owner, FontTag(text));
             });
+            return otherFont;
         }
 
         public static void Release(string owner)
@@ -73,6 +80,35 @@ namespace XboxGamingBarHelper.RTSS.Styles
                     if (ReadOwner(Entry(memory, i)) == owner) Clear(memory, i);
                 }
             });
+        }
+
+        /// <summary>
+        /// RTSS keeps only one font. With two of them in use it makes both anew for every frame,
+        /// which took 7 ms of each frame when measured.
+        /// </summary>
+        private static string FindOtherFont(byte* memory, string owner, string font)
+        {
+            for (uint i = 0; i < Count(memory); i++)
+            {
+                byte* entry = Entry(memory, i);
+                string current = ReadOwner(entry);
+                if (current.Length == 0 || current == owner) continue;
+
+                string text = ReadText(entry + LongTextOffset, LongTextLength);
+                if (text.Length == 0) text = ReadText(entry + MediumTextOffset, MediumTextLength);
+                if (text.Length == 0) text = ReadText(entry, TextLength);
+
+                string other = FontTag(text);
+                if (other.Length > 0 && other != font) return current;
+            }
+            return null;
+        }
+
+        private static string FontTag(string text)
+        {
+            int start = text.IndexOf("<FNT=", StringComparison.Ordinal);
+            int end = start < 0 ? -1 : text.IndexOf('>', start);
+            return end < 0 ? "" : text.Substring(start, end - start + 1);
         }
 
         /// <summary>The last slot that is free or already ours. Slot 0 belongs to MSI Afterburner.</summary>
@@ -142,11 +178,13 @@ namespace XboxGamingBarHelper.RTSS.Styles
         private static byte* Entry(byte* memory, uint index) =>
             memory + *(uint*)(memory + EntryArrayOffset) + (long)index * *(uint*)(memory + EntrySizeOffset);
 
-        private static string ReadOwner(byte* entry)
+        private static string ReadOwner(byte* entry) => ReadText(entry + OwnerOffset, OwnerLength);
+
+        private static string ReadText(byte* start, int maxLength)
         {
             int length = 0;
-            while (length < OwnerLength && entry[OwnerOffset + length] != 0) length++;
-            return Encoding.Default.GetString(entry + OwnerOffset, length);
+            while (length < maxLength && start[length] != 0) length++;
+            return Encoding.Default.GetString(start, length);
         }
 
         private static void Clear(byte* memory, uint index)

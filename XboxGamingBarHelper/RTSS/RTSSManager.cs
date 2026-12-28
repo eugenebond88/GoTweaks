@@ -48,6 +48,9 @@ namespace XboxGamingBarHelper.RTSS
             get { return osdConfig; }
         }
 
+        /// <summary>Another overlay whose font slows games down together with ours.</summary>
+        public OverlayFontConflictProperty FontConflict { get; }
+
         private readonly FPSLimitProperty fpsLimit;
         public FPSLimitProperty FPSLimit
         {
@@ -154,6 +157,7 @@ namespace XboxGamingBarHelper.RTSS
         public RTSSManager(PerformanceManager performanceManager) : base()
         {
             rtssInstalled = new RTSSInstalledProperty(this);
+            FontConflict = new OverlayFontConflictProperty(this);
             osdConfig = new OSDConfigProperty(this);
             fpsLimit = new FPSLimitProperty(this);
 
@@ -561,6 +565,7 @@ namespace XboxGamingBarHelper.RTSS
 
             if (!isRTSSRunning)
             {
+                FontConflict.Report(null);
                 if (SettingsManager.GetInstance().AutoStartRTSS)
                 {
                     if (rtssState == RivatunerStatisticsServerState.Starting)
@@ -803,6 +808,7 @@ namespace XboxGamingBarHelper.RTSS
 
         private void ReleaseStyled()
         {
+            FontConflict.Report(null);
             if (!isStyledShown) return;
             try
             {
@@ -870,7 +876,8 @@ namespace XboxGamingBarHelper.RTSS
                 float scale = Math.Max(0.6f, overlayFrameHeight * 0.0007f) * size;
 
                 // The shift is in RTSS units, which are two pixels at its default zoom.
-                OverlayLayouts.Draw(osdStyle, content, (int)overlayFrameWidth, scale, osdPositionOffsetX * 2, osdPositionOffsetY * 2, osdOpacity).Show(OSDAppName);
+                var canvas = OverlayLayouts.Draw(osdStyle, content, (int)overlayFrameWidth, scale, osdPositionOffsetX * 2, osdPositionOffsetY * 2, osdOpacity);
+                FontConflict.Report(canvas.Show(OSDAppName));
                 isStyledShown = true;
                 overlayErrorLogged = false;
             }

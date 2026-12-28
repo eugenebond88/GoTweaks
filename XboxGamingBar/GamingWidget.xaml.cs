@@ -1651,6 +1651,7 @@ namespace XboxGamingBar
             legionControllerInputMode = new LegionControllerInputModeProperty();
             legionMcuFirmwareVersion = new LegionMcuFirmwareVersionProperty();
             egpuState = new WidgetProperty<string>("", null, Shared.Enums.Function.EgpuState);
+            overlayFontConflict = new WidgetProperty<string>("", null, Shared.Enums.Function.OverlayFontConflict);
             legionRgbActiveProfile = new LegionRgbActiveProfileProperty();
             legionGamepadModeSelect = new LegionGamepadModeSelectProperty();
             legionOsReportingDisabled = new LegionOsReportingDisabledProperty();
@@ -2082,6 +2083,7 @@ namespace XboxGamingBar
                 legionControllerInputMode,
                 legionMcuFirmwareVersion,
                 egpuState,
+                overlayFontConflict,
                 legionRgbActiveProfile,
                 legionGamepadModeSelect,
                 legionOsReportingDisabled,
@@ -2475,6 +2477,7 @@ namespace XboxGamingBar
                 legionControllerInputMode.PropertyChanged += (s2, e2) => UpdateLegionInputModePill();
             }
             egpuState.PropertyChanged += EgpuState_PropertyChanged;
+            overlayFontConflict.PropertyChanged += OverlayFontConflict_PropertyChanged;
             if (legionMcuFirmwareVersion != null)
             {
                 legionMcuFirmwareVersion.PropertyChanged += async (s2, e2) =>

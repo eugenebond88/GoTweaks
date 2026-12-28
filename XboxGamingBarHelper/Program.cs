@@ -1594,6 +1594,7 @@ namespace XboxGamingBarHelper
                 systemManager.TouchscreenEnabled,
                 systemManager.TrackedGame,
                 rtssManager.RTSSInstalled,
+                rtssManager.FontConflict,
                 rtssManager.OSDConfig,
                 rtssManager.FPSLimit,
                 rtssManager.DisplayOSDConfig,

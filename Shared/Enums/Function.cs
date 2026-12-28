@@ -614,5 +614,8 @@
 
         // External graphics card: "state|card name|notice", empty when none is plugged in.
         EgpuState,                  // string - read-only, the widget sends "EgpuAction" instead
+
+        // Another RTSS overlay whose font slows games down together with ours, empty if none.
+        OverlayFontConflict,        // string - read-only
     }
 }

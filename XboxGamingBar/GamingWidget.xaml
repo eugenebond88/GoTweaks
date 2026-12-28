@@ -690,6 +690,34 @@
                             </Grid>
                         </Button>
 
+                        <!-- Another RTSS overlay with its own font, see OverlayFontConflict_PropertyChanged -->
+                        <Border x:Name="QuickOverlayFontWarning"
+                                Visibility="Collapsed"
+                                Padding="14,10"
+                                Margin="0,0,0,8"
+                                Background="#2A2032"
+                                BorderBrush="#FFB060"
+                                BorderThickness="1"
+                                CornerRadius="12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE7BA;" FontSize="20" Foreground="#FFB060" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Overlay is slowing games down"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F0F0F0"/>
+                                    <TextBlock x:Name="QuickOverlayFontWarningText"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               Foreground="#A0A0A0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
                         <!-- Panel Brightness slider (#50). Hidden by default; revealed via the
                              "Show Brightness Slider" toggle in Customize. Disabled when the built-in
                              panel isn't controllable (e.g. docked, internal display off). -->
@@ -1163,6 +1191,14 @@
                                         Minimum="0" Maximum="3"
                                         Value="0"
                                         ValueChanged="PerformanceOverlaySlider_ValueChanged"/>
+
+                                <!-- Another RTSS overlay with its own font, see OverlayFontConflict_PropertyChanged -->
+                                <TextBlock x:Name="OverlayFontWarningText"
+                                           Visibility="Collapsed"
+                                           Foreground="#FFB060"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
 

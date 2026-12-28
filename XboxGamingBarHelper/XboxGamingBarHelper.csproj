@@ -579,6 +579,7 @@
     <Compile Include="RTSS\Styles\OverlayScreen.cs" />
     <Compile Include="RTSS\Styles\OverlaySlot.cs" />
     <Compile Include="OnScreenDisplay\OnScreenDisplayProperty.cs" />
+    <Compile Include="RTSS\OverlayFontConflictProperty.cs" />
     <Compile Include="RTSS\RTSSInstalledProperty.cs" />
     <Compile Include="RTSS\OSDConfigProperty.cs" />
     <Compile Include="RTSS\FPSLimitProperty.cs" />

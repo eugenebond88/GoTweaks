@@ -112,7 +112,8 @@ namespace XboxGamingBarHelper.RTSS.Styles
             return width;
         }
 
-        public void Show(string owner) => OverlaySlot.Show(owner, Markup, graphs.ToArray());
+        /// <returns>Another overlay that asks for a different font, null if there is none.</returns>
+        public string Show(string owner) => OverlaySlot.Show(owner, Markup, graphs.ToArray());
 
         private void AddGraph(float x, float y, float width, float height, float maxMs, string color, bool isFilled)
         {

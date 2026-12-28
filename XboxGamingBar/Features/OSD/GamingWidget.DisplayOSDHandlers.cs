@@ -43,6 +43,25 @@ namespace XboxGamingBar
 {
     public sealed partial class GamingWidget
     {
+        /// <summary>Name of another RTSS overlay whose font slows games down, empty if none.</summary>
+        private readonly WidgetProperty<string> overlayFontConflict;
+
+        private async void OverlayFontConflict_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                string other = overlayFontConflict.Value;
+                var visibility = string.IsNullOrEmpty(other) ? Visibility.Collapsed : Visibility.Visible;
+                string text = other == "RTSSOverlayEditor"
+                    ? "This overlay and RTSS's own Overlay Editor use different fonts, which slows games down. Turn off OverlayEditor.dll in RTSS (Setup, Plugins), or choose the Classic style."
+                    : $"This overlay and \"{other}\" use different fonts, which slows games down. Turn off the other overlay, or choose the Classic style.";
+                // The Quick tab opens first and has the Overlay tile, the Performance tab has the setting.
+                QuickOverlayFontWarningText.Text = OverlayFontWarningText.Text = text;
+                QuickOverlayFontWarning.Visibility = OverlayFontWarningText.Visibility = visibility;
+                Logger.Info($"Overlay font warning: {visibility} ('{other}')");
+            });
+        }
+
         private async void AdaptiveBrightnessToggle_Toggled(object sender, RoutedEventArgs e)
         {
             if (isLoadingOLEDSettings) return;
