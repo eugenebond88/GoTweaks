@@ -10,6 +10,7 @@ using XboxGamingBarHelper.AutoTDP;
 using XboxGamingBarHelper.Devices.Libraries.Legion;
 using XboxGamingBarHelper.OnScreenDisplay;
 using XboxGamingBarHelper.Performance;
+using XboxGamingBarHelper.PresentMon;
 using XboxGamingBarHelper.RTSS.OSDItems;
 using XboxGamingBarHelper.RTSS.Styles;
 using XboxGamingBarHelper.Settings;
@@ -35,6 +36,7 @@ namespace XboxGamingBarHelper.RTSS
         private readonly OSDItemVRAM osdItemVRAM;
         private readonly OSDItemControllerBattery osdItemControllerBattery;
         private readonly OSDItemFPS osdItemFPS = new OSDItemFPS();
+        private readonly OSDItemLowFPS osdItemLowFPS;
 
         private readonly RTSSInstalledProperty rtssInstalled;
         public RTSSInstalledProperty RTSSInstalled
@@ -76,6 +78,7 @@ namespace XboxGamingBarHelper.RTSS
         private float currentMinFt = 0f;
         private float currentAvgFt = 0f;
         private float currentMaxFt = 0f;
+        private int rtssLowFps;
 
         // Public frametime stats for stability detection (used by AutoTDPManager)
         public float FrametimeMin => currentMinFt;
@@ -91,8 +94,8 @@ namespace XboxGamingBarHelper.RTSS
         private Dictionary<int, HashSet<string>> osdLevelConfig = new Dictionary<int, HashSet<string>>
         {
             { 1, new HashSet<string> { "Time", "FPS", "Battery" } },
-            { 2, new HashSet<string> { "Time", "FPS", "Battery", "CPU", "GPU", "FrameBudget", "Fan", "FrametimeGraph" } },
-            { 3, new HashSet<string> { "FPS", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "TDPLimits", "FrametimeGraph" } }
+            { 2, new HashSet<string> { "Time", "FPS", "LowFPS", "Battery", "CPU", "GPU", "FrameBudget", "Fan", "FrametimeGraph" } },
+            { 3, new HashSet<string> { "FPS", "LowFPS", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "TDPLimits", "FrametimeGraph" } }
         };
         private Dictionary<int, string> osdCustomTags = new Dictionary<int, string>
         {
@@ -141,9 +144,9 @@ namespace XboxGamingBarHelper.RTSS
         // Per-level item order
         private Dictionary<int, List<string>> osdLevelOrder = new Dictionary<int, List<string>>
         {
-            { 1, new List<string> { "AppName", "Time", "FPS", "Battery", "ControllerBattery", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "Fan", "AutoTDP", "TDPLimits", "FrametimeGraph" } },
-            { 2, new List<string> { "AppName", "Time", "FPS", "Battery", "ControllerBattery", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "Fan", "AutoTDP", "TDPLimits", "FrametimeGraph" } },
-            { 3, new List<string> { "AppName", "Time", "FPS", "Battery", "ControllerBattery", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "Fan", "AutoTDP", "TDPLimits", "FrametimeGraph" } }
+            { 1, new List<string> { "AppName", "Time", "FPS", "LowFPS", "Battery", "ControllerBattery", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "Fan", "AutoTDP", "TDPLimits", "FrametimeGraph" } },
+            { 2, new List<string> { "AppName", "Time", "FPS", "LowFPS", "Battery", "ControllerBattery", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "Fan", "AutoTDP", "TDPLimits", "FrametimeGraph" } },
+            { 3, new List<string> { "AppName", "Time", "FPS", "LowFPS", "Battery", "ControllerBattery", "Memory", "VRAM", "CPU", "CPUClock", "GPU", "GPUClock", "FrameBudget", "Fan", "AutoTDP", "TDPLimits", "FrametimeGraph" } }
         };
 
         // Per-level, per-item label colors (e.g., osdItemLabelColors[1]["CPU"] = "FF0000")
@@ -170,11 +173,13 @@ namespace XboxGamingBarHelper.RTSS
             osdItemGPU = new OSDItemGPU(performanceManager);
             osdItemVRAM = new OSDItemVRAM(performanceManager);
             osdItemControllerBattery = new OSDItemControllerBattery(null, null, null, null);
+            osdItemLowFPS = new OSDItemLowFPS(() => rtssLowFps);
             osdItems = new OSDItem[]
             {
                 osdItemTime,
                 new OSDItemAppName(),
                 osdItemFPS,
+                osdItemLowFPS,
                 new OSDItemBattery(performanceManager.BatteryLevel, performanceManager.BatteryDischargeRate, performanceManager.BatteryChargeRate, performanceManager.BatteryRemainingTime, () => performanceManager.BatteryTimeToFull),
                 osdItemControllerBattery,
                 osdItemCPU,
@@ -625,6 +630,12 @@ namespace XboxGamingBarHelper.RTSS
             osdItemGPU.SetShowClock(IsItemEnabled("GPUClock"));
             osdItemTime.Use24Hour = clock24Hour;
 
+            // For the graph, and for the 1% low where PresentMon has no data. AutoTDP reads these too.
+            if (IsItemEnabled("FrametimeGraph") || (IsItemEnabled(osdItemLowFPS.Id) && !OSDItemLowFPS.HasPresentMon))
+            {
+                UpdateFrametimeStats();
+            }
+
             if (isStyled)
             {
                 UpdateStyled();
@@ -647,9 +658,6 @@ namespace XboxGamingBarHelper.RTSS
             {
                 try
                 {
-                    // Get frametime statistics from RTSS AppEntry
-                    UpdateFrametimeStats();
-
                     // Build graph using <G=<FT>> tag - processed by RTSSSharedMemoryNET.ProcessGraphTags
                     // Width/height are hardcoded in ProcessGraphTags (-32 chars, -2 lines)
                     string graphColor = (osdTextColor == "DYNAMIC" || string.IsNullOrEmpty(osdTextColor)) ? "00FFFF" : osdTextColor;
@@ -840,8 +848,6 @@ namespace XboxGamingBarHelper.RTSS
 
                 if (content.ShowGraph)
                 {
-                    // AutoTDP reads these too.
-                    UpdateFrametimeStats();
                     content.GraphMaxMs = new[] { 12f, 25f, 50f, 100f }.FirstOrDefault(max => max >= currentAvgFt * 2);
                     if (content.GraphMaxMs == 0) content.GraphMaxMs = 200;
                 }
@@ -853,6 +859,11 @@ namespace XboxGamingBarHelper.RTSS
                     if (itemId == osdItemFPS.Id)
                     {
                         osdItemFPS.Fill(content);
+                        continue;
+                    }
+                    if (itemId == osdItemLowFPS.Id && IsItemEnabled(osdItemFPS.Id))
+                    {
+                        content.LowFps = osdItemLowFPS.Text; // next to the FPS
                         continue;
                     }
                     var reading = osdItems.FirstOrDefault(i => i.Id == itemId)?.GetReading();
@@ -946,6 +957,7 @@ namespace XboxGamingBarHelper.RTSS
         /// </summary>
         private void UpdateFrametimeStats()
         {
+            rtssLowFps = 0;
             try
             {
                 var appEntries = OSD.GetAppEntries(AppFlags.MASK);
@@ -1015,6 +1027,16 @@ namespace XboxGamingBarHelper.RTSS
                         if (frametimeMs > maxFt) maxFt = frametimeMs;
                     }
                 }
+
+                // The 1% low needs all of them.
+                var allFrametimes = new double[bufSize];
+                int frames = 0;
+                foreach (var microseconds in selectedEntry.StatFrameTimeBuf)
+                {
+                    double ms = microseconds / 1000.0;
+                    if (ms > 0.1 && ms < OnePercentLow.MaxFrameMs) allFrametimes[frames++] = ms;
+                }
+                rtssLowFps = OnePercentLow.FromFrameTimes(allFrametimes, frames);
 
                 if (validSamples > 0)
                 {

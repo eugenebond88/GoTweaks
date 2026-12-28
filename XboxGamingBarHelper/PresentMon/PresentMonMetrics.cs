@@ -36,6 +36,8 @@ namespace XboxGamingBarHelper.PresentMon
         private static readonly long Second = Stopwatch.Frequency;
         // Generated frames come in clumps, a shorter window would cut through them.
         private static readonly long MinWindow = Second * 9 / 10;
+        // Long enough for several frames in the slowest 1%, short enough to follow the game.
+        private static readonly long LowWindow = Second * 30;
 
         /// <summary>The rows of one swap chain since the last flush.</summary>
         private sealed class Stream
@@ -50,6 +52,7 @@ namespace XboxGamingBarHelper.PresentMon
             public int GeneratedRows;
             public double CpuBusyMs;
             public double GpuBusyMs;
+            public readonly Queue<long> Times = new Queue<long>(); // of the rows in LowWindow
 
             public double Rate => RateOf(Rows, Start, Last);
             public double AppRate => RateOf(AppRows, AppStart, AppLast);
@@ -85,6 +88,7 @@ namespace XboxGamingBarHelper.PresentMon
 
         private volatile int _renderedFps;
         private volatile int _displayedFps;
+        private volatile int _lowFps;
         private volatile bool _frameGeneration;
         private volatile int _cpuBusyPct;
         private volatile int _gpuBusyPct;
@@ -101,6 +105,8 @@ namespace XboxGamingBarHelper.PresentMon
         public int RenderedFps => _renderedFps;
         /// <summary>Frames per second shown, generated ones included.</summary>
         public int DisplayedFps => _displayedFps;
+        /// <summary>1% low of the shown frames over the last 30 seconds, 0 if not known yet.</summary>
+        public int LowFps => _lowFps;
         /// <summary>True while frames are being generated between the game's own.</summary>
         public bool IsFrameGeneration => _frameGeneration;
         /// <summary>% of the time from one frame handed over to the next, waiting for the GPU included.</summary>
@@ -157,6 +163,9 @@ namespace XboxGamingBarHelper.PresentMon
                     stream.GpuBusyMs += gpuBusyMs;
                 }
 
+                stream.Times.Enqueue(time);
+                while (time - stream.Times.Peek() > LowWindow) stream.Times.Dequeue();
+
                 if (frameType == FrameType.Application)
                 {
                     if (stream.AppStart == 0) stream.AppStart = time;
@@ -204,6 +213,7 @@ namespace XboxGamingBarHelper.PresentMon
                 double displayed = game.Rate;
                 double rendered = displayed;
                 string source = "none";
+                Stream shown = game;
                 bool labelled = false;
                 if (game.GeneratedRows > 0 && game.AppRate > 0)
                 {
@@ -223,6 +233,7 @@ namespace XboxGamingBarHelper.PresentMon
                 if (scaler != null && scaler.Rate >= rendered * MinGeneratedRatio)
                 {
                     displayed = scaler.Rate;
+                    shown = scaler;
                     source = "Lossless Scaling";
                     labelled = false;
                 }
@@ -234,6 +245,8 @@ namespace XboxGamingBarHelper.PresentMon
                 {
                     _frameGeneration = generating;
                     _switchCount = 0;
+                    // The frames until now belong to another frame rate.
+                    foreach (var s in _streams.Values) s.Times.Clear();
                     Logger.Info($"PresentMonMetrics: frame generation {(generating ? "on" : "off")} " +
                                 $"(rendered {rendered:F1}, shown {displayed:F1} per second, from {source})");
                 }
@@ -242,6 +255,9 @@ namespace XboxGamingBarHelper.PresentMon
                 _displayed = Smooth(_displayed, displayed);
                 _displayedFps = (int)Math.Round(_displayed);
                 _renderedFps = (int)Math.Round(_frameGeneration ? _rendered : _displayed);
+
+                int groupSize = _frameGeneration ? Math.Max(1, (int)Math.Round(_displayed / _rendered)) : 1;
+                _lowFps = OnePercentLow.FromTimes(shown.Times.ToArray(), groupSize, Second);
 
                 double spanMs = (game.Last - game.Start) * 1000.0 / Second;
                 _cpuBusy = Smooth(_cpuBusy, Math.Min(100.0, game.CpuBusyMs / spanMs * 100.0));
@@ -279,7 +295,7 @@ namespace XboxGamingBarHelper.PresentMon
         {
             _rendered = _displayed = 0;
             _switchCount = 0;
-            _renderedFps = _displayedFps = 0;
+            _renderedFps = _displayedFps = _lowFps = 0;
             _frameGeneration = false;
             _cpuBusy = _gpuBusy = 0;
             _cpuBusyPct = _gpuBusyPct = 0;

@@ -166,6 +166,9 @@ namespace XboxGamingBarHelper.RTSS.Styles
         /// <summary>Frames the game itself renders per second, or null without frame generation.</summary>
         public string BaseFps;
 
+        /// <summary>1% low of Fps, or null to leave it out.</summary>
+        public string LowFps;
+
         /// <summary>What Fps counts: frames after frame generation (FG) or plain frames.</summary>
         public string FpsUnit => BaseFps != null ? "FG" : "FPS";
 

@@ -103,18 +103,26 @@ namespace XboxGamingBarHelper.RTSS.Styles
         private static void DrawPanelHeader(OverlayCanvas canvas, OverlayContent content, float y, float width)
         {
             float right = width - Pad;
+            float top = y + 17;
+            if (content.LowFps != null)
+            {
+                // Below the frame time, which moves up for it.
+                top = y + 7;
+                canvas.Run(right - 130, y + 34, 130, 22, OverlayAlign.Right, 80,
+                    canvas.Colored("1% low  ", OverlayColors.Muted) + canvas.Colored(content.LowFps, OverlayColors.Value));
+            }
             if (content.BaseFps != null)
             {
                 const float ChipWidth = 88;
                 right -= ChipWidth;
-                canvas.Box(right, y + 17, ChipWidth, 26, 12, OverlayColors.Chip);
-                canvas.Text(right, y + 17, ChipWidth, 26, OverlayAlign.Center, 75, OverlayColors.ChipText, content.BaseFps + " FPS");
+                canvas.Box(right, top, ChipWidth, 26, 12, OverlayColors.Chip);
+                canvas.Text(right, top, ChipWidth, 26, OverlayAlign.Center, 75, OverlayColors.ChipText, content.BaseFps + " FPS");
                 right -= 10;
             }
 
             canvas.Run(Pad, y + 5, 130, 50, OverlayAlign.Left, 200,
                 canvas.Colored(content.Fps, OverlayColors.Value) + "<S=-80>" + canvas.Colored(" " + content.FpsUnit, OverlayColors.Muted));
-            canvas.Text(right - 76, y + 13, 76, 34, OverlayAlign.Right, 80, OverlayColors.Muted, content.FrameTime);
+            canvas.Text(right - 76, top - 4, 76, 34, OverlayAlign.Right, 80, OverlayColors.Muted, content.FrameTime);
         }
 
         private static void DrawPanelMeter(OverlayCanvas canvas, OverlayReading meter, float y, float inner)
@@ -222,6 +230,11 @@ namespace XboxGamingBarHelper.RTSS.Styles
                 {
                     group.Add(Piece(content.BaseFps + " FPS", "00 FPS", OverlayColors.Memory, Size, OverlayAlign.Left));
                 }
+                if (content.LowFps != null)
+                {
+                    group.Add(Piece("1% low", "1% low", OverlayColors.Muted, 75, OverlayAlign.Left));
+                    group.Add(Piece(content.LowFps, content.FpsWidest, OverlayColors.Value, Size, OverlayAlign.Left));
+                }
                 groups.Add(group);
             }
             if (content.ShowGraph) groups.Add(new List<BarPiece> { new BarPiece { IsGraph = true, Width = 110 } });
@@ -291,6 +304,12 @@ namespace XboxGamingBarHelper.RTSS.Styles
                 canvas.Text(x, y + 6, 90, 24, OverlayAlign.Left, 80, Soft, content.FpsUnit);
                 canvas.Text(x, y + 28, 90, 24, OverlayAlign.Left, Size, content.BaseFps != null ? OverlayColors.Memory : Soft,
                     content.BaseFps != null ? content.BaseFps + " FPS" : content.FrameTime);
+                if (content.LowFps != null)
+                {
+                    x += canvas.Measure(content.BaseFps != null ? "000 FPS" : "00.0 ms", Size) + 22;
+                    canvas.Text(x, y + 6, 90, 24, OverlayAlign.Left, 80, Soft, "1% low");
+                    canvas.Text(x, y + 28, 90, 24, OverlayAlign.Left, Size, OverlayColors.Value, content.LowFps);
+                }
                 y += 66;
             }
 
