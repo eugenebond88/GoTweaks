@@ -657,6 +657,8 @@
     <Compile Include="Systems\AdaptiveBrightnessModeProperty.cs" />
     <Compile Include="Systems\PanelBrightnessProperty.cs" />
     <Compile Include="Systems\PanelBrightnessSupportedProperty.cs" />
+    <Compile Include="Systems\SystemVolumeProperty.cs" />
+    <Compile Include="Systems\VolumeControl.cs" />
     <Compile Include="Systems\TouchscreenEnabledProperty.cs" />
     <Compile Include="Systems\AdaptiveBrightnessManager.cs" />
     <Compile Include="Systems\BrightnessManager.cs" />

@@ -12,6 +12,7 @@ namespace XboxGamingBar.Data
         private int pendingValue;
         private bool hasPendingValue;
         private const int DEBOUNCE_DELAY_MS = 500; // Wait 500ms after last change before sending
+        private readonly bool live;
 
         /// <summary>
         /// Static counter tracking how many widget properties are currently updating their UI
@@ -26,8 +27,10 @@ namespace XboxGamingBar.Data
         /// </summary>
         public bool IsUpdatingUI { get; internal set; }
 
-        public WidgetSliderProperty(int inValue, Function inFunction, Slider inControl, Page inOwner) : base(inValue, inFunction, inControl, inOwner)
+        /// <param name="liveDelayMs">If set, changes are sent this often while dragging instead of once at the end.</param>
+        public WidgetSliderProperty(int inValue, Function inFunction, Slider inControl, Page inOwner, int? liveDelayMs = null) : base(inValue, inFunction, inControl, inOwner)
         {
+            live = liveDelayMs != null;
             if (UI != null)
             {
                 UI.ValueChanged += Slider_ValueChanged;
@@ -39,7 +42,7 @@ namespace XboxGamingBar.Data
 
                 // Initialize debounce timer
                 debounceTimer = new Windows.UI.Xaml.DispatcherTimer();
-                debounceTimer.Interval = TimeSpan.FromMilliseconds(DEBOUNCE_DELAY_MS);
+                debounceTimer.Interval = TimeSpan.FromMilliseconds(liveDelayMs ?? DEBOUNCE_DELAY_MS);
                 debounceTimer.Tick += DebounceTimer_Tick;
             }
         }
@@ -199,6 +202,9 @@ namespace XboxGamingBar.Data
                 // The timer will call SetValue() which updates the value and sends to helper
                 pendingValue = newValue;
                 hasPendingValue = true;
+
+                // Live: let a running timer finish, it sends where the slider is by then
+                if (live && debounceTimer.IsEnabled) return;
 
                 // Restart the debounce timer - this delays sending to helper
                 debounceTimer.Stop();

@@ -1590,6 +1590,8 @@ namespace XboxGamingBarHelper
                 systemManager.AdaptiveBrightnessMode,
                 systemManager.PanelBrightness,
                 systemManager.PanelBrightnessSupported,
+                systemManager.SystemVolume,
+                systemManager.SystemVolumeMuted,
                 systemManager.InternalPanelActive,
                 systemManager.TouchscreenEnabled,
                 systemManager.TrackedGame,

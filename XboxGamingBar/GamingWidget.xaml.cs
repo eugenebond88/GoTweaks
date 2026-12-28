@@ -762,6 +762,8 @@ namespace XboxGamingBar
         private readonly AdaptiveBrightnessModeProperty adaptiveBrightnessMode;
         private readonly WidgetSliderProperty panelBrightness;
         private readonly PanelBrightnessSupportedProperty panelBrightnessSupported;
+        private readonly WidgetSliderProperty systemVolume;
+        private readonly WidgetProperty<bool> systemVolumeMuted;
         private readonly TrackedGameProperty trackedGame;
         private readonly RTSSInstalledProperty rtssInstalled;
         private readonly IsForegroundProperty isForeground;
@@ -1462,21 +1464,13 @@ namespace XboxGamingBar
             adaptiveBrightnessMode = new AdaptiveBrightnessModeProperty(AdaptiveBrightnessModeComboBox, this);
             // Slider ValueChanged (PanelBrightnessSlider_ValueChanged) updates the % label on
             // both user drags and helper-pushed sync (the base sets UI.Value), so no extra hook.
-            panelBrightness = new WidgetSliderProperty(50, Shared.Enums.Function.PanelBrightness, PanelBrightnessSlider, this);
+            panelBrightness = new WidgetSliderProperty(50, Shared.Enums.Function.PanelBrightness, PanelBrightnessSlider, this, liveDelayMs: 100);
             panelBrightnessSupported = new PanelBrightnessSupportedProperty(PanelBrightnessSlider, this);
-            panelBrightnessSupported.SetAdditionalCallback(supported =>
-            {
-                // When docked to an external-only display, brightness isn't controllable —
-                // dim the row and swap the caption so the slider doesn't look interactive.
-                if (PanelBrightnessValueText != null)
-                    PanelBrightnessValueText.Opacity = supported ? 1.0 : 0.4;
-                if (PanelBrightnessRow != null)
-                    PanelBrightnessRow.Opacity = supported ? 1.0 : 0.5;
-                if (PanelBrightnessUnsupportedText != null)
-                    PanelBrightnessUnsupportedText.Text = supported
-                        ? "Adjusts the built-in display"
-                        : "Unavailable on an external display";
-            });
+            panelBrightnessSupported.SetAdditionalCallback(_ => UpdateQuickSliders());
+            systemVolume = new WidgetSliderProperty(-1, Shared.Enums.Function.SystemVolume, VolumeSlider, this, liveDelayMs: 50);
+            systemVolumeMuted = new WidgetProperty<bool>(false, null, Shared.Enums.Function.SystemVolumeMuted);
+            systemVolume.PropertyChanged += SystemVolume_PropertyChanged;
+            systemVolumeMuted.PropertyChanged += SystemVolume_PropertyChanged;
             trackedGame = new TrackedGameProperty(new TrackedGame());
             rtssInstalled = new RTSSInstalledProperty(PerformanceOverlaySlider, this);
             rtssInstalled.SetAdditionalCallback(UpdateFPSLimitControls);
@@ -1896,6 +1890,8 @@ namespace XboxGamingBar
                 adaptiveBrightnessMode,
                 panelBrightness,
                 panelBrightnessSupported,
+                systemVolume,
+                systemVolumeMuted,
                 trackedGame,
                 rtssInstalled,
                 isForeground,

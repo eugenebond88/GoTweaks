@@ -367,6 +367,26 @@ namespace XboxGamingBar
         }
 
         /// <summary>
+        /// Restyle the sliders and metrics rows for the active theme (these are static XAML
+        /// elements with hardcoded classic colors, untouched by the card walker because their
+        /// CornerRadius is 12).
+        /// </summary>
+        private void ApplyQuickRowTheme()
+        {
+            bool win11 = IsWin11Theme;
+            var rowBg = new SolidColorBrush(win11
+                ? Windows.UI.Color.FromArgb(255, 0x35, 0x39, 0x3F)   // #35393F flat neutral
+                : Windows.UI.Color.FromArgb(255, 0x1A, 0x1C, 0x1E)); // #1A1C1E classic
+            var rowBorder = new SolidColorBrush(win11
+                ? Windows.UI.Color.FromArgb(0x22, 255, 255, 255)     // #22FFFFFF hairline
+                : Windows.UI.Color.FromArgb(255, 0x50, 0x55, 0x5C)); // #50555C classic
+            QuickMetricsRow.Background = rowBg;
+            QuickMetricsRow.BorderBrush = rowBorder;
+            QuickSlidersCard.Background = rowBg;
+            QuickSlidersCard.BorderBrush = rowBorder;
+        }
+
+        /// <summary>
         /// Rebuild the metrics grid based on selected metrics
         /// </summary>
         private void RebuildMetricsGrid()
@@ -388,22 +408,7 @@ namespace XboxGamingBar
             // with the label underneath, no dividers.
             bool win11 = IsWin11Theme;
 
-            // Restyle the containing rows for the active theme (these are static
-            // XAML elements with hardcoded classic colors, untouched by the card
-            // walker because their CornerRadius is 12).
-            var rowBg = new SolidColorBrush(win11
-                ? Windows.UI.Color.FromArgb(255, 0x35, 0x39, 0x3F)   // #35393F flat neutral
-                : Windows.UI.Color.FromArgb(255, 0x1A, 0x1C, 0x1E)); // #1A1C1E classic
-            var rowBorder = new SolidColorBrush(win11
-                ? Windows.UI.Color.FromArgb(0x22, 255, 255, 255)     // #22FFFFFF hairline
-                : Windows.UI.Color.FromArgb(255, 0x50, 0x55, 0x5C)); // #50555C classic
-            QuickMetricsRow.Background = rowBg;
-            QuickMetricsRow.BorderBrush = rowBorder;
-            if (PanelBrightnessRow != null)
-            {
-                PanelBrightnessRow.Background = rowBg;
-                PanelBrightnessRow.BorderBrush = rowBorder;
-            }
+            ApplyQuickRowTheme();
 
             // Create columns: one star column per metric; in Win11 also a thin Auto
             // divider column between each pair of metrics.

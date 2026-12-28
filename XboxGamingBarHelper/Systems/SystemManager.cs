@@ -196,6 +196,10 @@ namespace XboxGamingBarHelper.Systems
             get { return panelBrightnessSupported; }
         }
 
+        private readonly VolumeControl volumeControl = new VolumeControl();
+        public SystemVolumeProperty SystemVolume { get; }
+        public SystemVolumeMutedProperty SystemVolumeMuted { get; }
+
         private readonly InternalPanelActiveProperty internalPanelActive;
         public InternalPanelActiveProperty InternalPanelActive
         {
@@ -271,6 +275,9 @@ namespace XboxGamingBarHelper.Systems
             adaptiveBrightnessMode = new AdaptiveBrightnessModeProperty(this);
             panelBrightness = new PanelBrightnessProperty(this);
             panelBrightnessSupported = new PanelBrightnessSupportedProperty(this);
+            SystemVolume = new SystemVolumeProperty(volumeControl, this);
+            SystemVolumeMuted = new SystemVolumeMutedProperty(volumeControl, this);
+            volumeControl.Start();
             internalPanelActive = new InternalPanelActiveProperty(this);
 
             // Touch screen: persist the user's last choice across helper restarts. Default true

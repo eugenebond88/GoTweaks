@@ -126,7 +126,9 @@ namespace XboxGamingBar
         private DispatcherTimer screenSaverCountdownTimer;
         private const string QuickMetricsEnabledKey = "QS_MetricsEnabled";
         private const string PanelBrightnessShowKey = "QS_ShowBrightness";
-        private bool panelBrightnessShow = false;  // hidden by default; revealed via Customize
+        private bool panelBrightnessShow = true;
+        private const string VolumeShowKey = "QS_ShowVolume";
+        private bool volumeShow = true;
         private const string QuickMetricsSelectionKey = "QS_MetricsSelection";
         private const int MaxSelectedMetrics = 6;
 
@@ -568,13 +570,18 @@ namespace XboxGamingBar
                     quickMetricsEnabled = metricsEnabled;
                 }
 
-                // Load panel brightness slider show preference (hidden by default)
+                // Load volume and brightness slider show preferences (shown by default)
                 if (settings.Values.TryGetValue(PanelBrightnessShowKey, out object pbShowVal) && pbShowVal is bool pbShow)
                 {
                     panelBrightnessShow = pbShow;
                 }
                 if (PanelBrightnessShowToggle != null) PanelBrightnessShowToggle.IsOn = panelBrightnessShow;
-                UpdatePanelBrightnessRowVisibility();
+                if (settings.Values.TryGetValue(VolumeShowKey, out object volumeShowVal) && volumeShowVal is bool savedVolumeShow)
+                {
+                    volumeShow = savedVolumeShow;
+                }
+                if (VolumeShowToggle != null) VolumeShowToggle.IsOn = volumeShow;
+                UpdateQuickSliders();
 
                 // Load Screen Saver toggle state
                 if (settings.Values.TryGetValue(ScreenSaverEnabledKey, out object ssVal) && ssVal is bool ssEnabled)
@@ -680,14 +687,64 @@ namespace XboxGamingBar
             if (PanelBrightnessShowToggle == null) return;
             panelBrightnessShow = PanelBrightnessShowToggle.IsOn;
             ApplicationData.Current.LocalSettings.Values[PanelBrightnessShowKey] = panelBrightnessShow;
-            UpdatePanelBrightnessRowVisibility();
+            UpdateQuickSliders();
             Logger.Info($"Panel brightness slider show: {panelBrightnessShow}");
         }
 
-        private void UpdatePanelBrightnessRowVisibility()
+        private void VolumeShowToggle_Toggled(object sender, RoutedEventArgs e)
         {
-            if (PanelBrightnessRow != null)
-                PanelBrightnessRow.Visibility = panelBrightnessShow ? Visibility.Visible : Visibility.Collapsed;
+            if (VolumeShowToggle == null) return;
+            volumeShow = VolumeShowToggle.IsOn;
+            ApplicationData.Current.LocalSettings.Values[VolumeShowKey] = volumeShow;
+            UpdateQuickSliders();
+            Logger.Info($"Volume slider show: {volumeShow}");
+        }
+
+        /// <summary>
+        /// Shows the volume and brightness sliders the user wants and that can work right now:
+        /// brightness only while the built-in display is on, volume only with a sound device.
+        /// </summary>
+        private void UpdateQuickSliders()
+        {
+            if (QuickSlidersCard == null) return;
+
+            // Not the slider's enabled state: that is on after every sync, supported or not.
+            bool brightnessSupported = panelBrightnessSupported?.Value == true;
+            bool showBrightness = panelBrightnessShow && brightnessSupported;
+            int volume = systemVolume?.Value ?? -1;
+            bool showVolume = volumeShow && volume >= 0;
+
+            PanelBrightnessRow.Visibility = showBrightness ? Visibility.Visible : Visibility.Collapsed;
+            VolumeRow.Visibility = showVolume ? Visibility.Visible : Visibility.Collapsed;
+            QuickSlidersCard.Visibility = showBrightness || showVolume ? Visibility.Visible : Visibility.Collapsed;
+            PanelBrightnessUnsupportedText.Text = brightnessSupported
+                ? "Adjusts the built-in display"
+                : "Unavailable on an external display";
+            ApplyQuickRowTheme();
+            UpdateVolumeLabel();
+        }
+
+        private void UpdateVolumeLabel()
+        {
+            bool muted = systemVolumeMuted?.Value == true;
+            VolumeIcon.Glyph = muted ? "\uE74F" : "\uE767";
+            VolumeValueText.Text = muted ? "Muted" : $"{(int)VolumeSlider.Value}%";
+        }
+
+        private async void SystemVolume_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            // The slider itself moves after this and then updates the label once more.
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, UpdateQuickSliders);
+        }
+
+        private void VolumeSlider_ValueChanged(object sender, Windows.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+        {
+            if (VolumeValueText != null) UpdateVolumeLabel();
+        }
+
+        private void VolumeMuteButton_Click(object sender, RoutedEventArgs e)
+        {
+            systemVolumeMuted.SetValue(!systemVolumeMuted.Value);
         }
 
         // Slider drag -> helper (panelBrightness WidgetSliderProperty debounces + pipes the Set).

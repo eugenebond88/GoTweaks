@@ -617,5 +617,9 @@
 
         // Another RTSS overlay whose font slows games down together with ours, empty if none.
         OverlayFontConflict,        // string - read-only
+
+        // Volume of the device Windows plays sound on.
+        SystemVolume,               // int 0-100, -1 = no device
+        SystemVolumeMuted,          // bool
     }
 }

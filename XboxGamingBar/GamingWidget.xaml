@@ -718,29 +718,67 @@
                             </Grid>
                         </Border>
 
-                        <!-- Panel Brightness slider (#50). Hidden by default; revealed via the
-                             "Show Brightness Slider" toggle in Customize. Disabled when the built-in
-                             panel isn't controllable (e.g. docked, internal display off). -->
-                        <Border x:Name="PanelBrightnessRow"
+                        <!-- Volume and panel brightness (#50) sliders. Each can be hidden in Customize
+                             and is only there while it can work, see UpdateQuickSliders. The mute button
+                             comes after the slider, so that entering the tab doesn't land on it. -->
+                        <Border x:Name="QuickSlidersCard"
                                 Background="#1A1C1E"
                                 CornerRadius="12"
-                                Padding="12,10"
+                                Padding="8,4,12,4"
                                 Margin="0,0,0,8"
                                 BorderBrush="#50555C"
                                 BorderThickness="1"
                                 Visibility="Collapsed">
                             <StackPanel>
-                                <Grid>
-                                    <TextBlock Text="Brightness" Foreground="#FFFFFF" FontSize="13" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="PanelBrightnessValueText" Text="--%" Foreground="#A0A0A0"
+                                <Grid x:Name="VolumeRow" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="44"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="VolumeSlider"
+                                            Grid.Column="1"
+                                            Style="{StaticResource ModernSliderStyle}"
+                                            Margin="8,0"
+                                            Minimum="0" Maximum="100"
+                                            TickFrequency="1" SnapsTo="Ticks"
+                                            AutomationProperties.Name="Volume"
+                                            ValueChanged="VolumeSlider_ValueChanged"/>
+                                    <Button x:Name="VolumeMuteButton"
+                                            Grid.Column="0"
+                                            Style="{StaticResource ModernButtonStyle}"
+                                            Width="36" Height="36"
+                                            Padding="0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="Mute"
+                                            Click="VolumeMuteButton_Click">
+                                        <FontIcon x:Name="VolumeIcon" Glyph="&#xE767;" FontSize="16" Foreground="#FFFFFF"/>
+                                    </Button>
+                                    <TextBlock x:Name="VolumeValueText" Grid.Column="2" Text="--%" Foreground="#A0A0A0"
                                                FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
-                                <Slider x:Name="PanelBrightnessSlider"
-                                        Style="{StaticResource ModernSliderStyle}"
-                                        Minimum="0" Maximum="100"
-                                        TickFrequency="1" SnapsTo="Ticks"
-                                        Value="50"
-                                        ValueChanged="PanelBrightnessSlider_ValueChanged"/>
+                                <Grid x:Name="PanelBrightnessRow" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="44"/>
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE706;" FontSize="16" Foreground="#FFFFFF"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Slider x:Name="PanelBrightnessSlider"
+                                            Grid.Column="1"
+                                            Style="{StaticResource ModernSliderStyle}"
+                                            Margin="8,0"
+                                            Minimum="0" Maximum="100"
+                                            TickFrequency="1" SnapsTo="Ticks"
+                                            Value="50"
+                                            AutomationProperties.Name="Brightness"
+                                            ValueChanged="PanelBrightnessSlider_ValueChanged"/>
+                                    <TextBlock x:Name="PanelBrightnessValueText" Grid.Column="2" Text="--%" Foreground="#A0A0A0"
+                                               FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
                             </StackPanel>
                         </Border>
 
@@ -809,7 +847,25 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <!-- Show Metrics Row Toggle -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="Show Volume Slider"
+                                                   Foreground="#FFFFFF"
+                                                   FontSize="13"/>
+                                        <TextBlock Text="Changes the device Windows plays sound on"
+                                                   Foreground="#666666"
+                                                   FontSize="11"/>
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="VolumeShowToggle"
+                                                  Grid.Column="1"
+                                                  OffContent="" OnContent=""
+                                                  Toggled="VolumeShowToggle_Toggled"/>
+                                </Grid>
+
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
