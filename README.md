@@ -63,7 +63,7 @@ That's it. To open GoTweaks later, press `Win + G` and pick it from the widget m
 
 Some features depend on the exact model. This fork is tested on a Legion Go 2.
 
-![Performance overlay in a game](Screenshots/osd.png)
+![Performance overlay in the Panel style, with sample values](Screenshots/osd.png)
 
 ## Requirements
 
