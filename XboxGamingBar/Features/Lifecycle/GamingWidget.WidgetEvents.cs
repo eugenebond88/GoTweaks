@@ -108,6 +108,7 @@ namespace XboxGamingBar
                 }
                 else
                 {
+                    SendWidgetHasInput(false);
                     // Hidden: stop the analog LT/RT poll so the widget doesn't touch
                     // Windows.Gaming.Input at all while a game has the controller.
                     var ignoreStop = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => StopAnalogTriggerPoll());
@@ -154,6 +155,8 @@ namespace XboxGamingBar
                 // - false when app is backgrounded or Game Bar is not in foreground mode
                 bool gameBarForeground = !appIsInBackground && displayMode == XboxGameBarDisplayMode.Foreground;
                 isForeground.ForceSetValue(gameBarForeground);
+                isGameBarInFront = gameBarForeground;
+                if (!gameBarForeground) SendWidgetHasInput(false);
 
                 Logger.Info($"GameBar foreground signal update ({source}): value={gameBarForeground}, displayMode={displayMode}, widgetVisible={widgetVisible}, appBackground={appIsInBackground}");
             }

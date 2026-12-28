@@ -7455,7 +7455,7 @@
                                                         Background="#2A4A66" CornerRadius="4"
                                                         Padding="6,1,6,2" Margin="8,2,0,0"
                                                         VerticalAlignment="Center"
-                                                        ToolTipService.ToolTip="Reactive Haptics is enabled - the controller motors click on inputs system-wide, even outside games.">
+                                                        ToolTipService.ToolTip="Reactive Haptics is enabled - button presses click while you navigate this widget.">
                                                     <TextBlock Text="Reactive" FontSize="11" Foreground="#9ED2FF"/>
                                                 </Border>
                                             </StackPanel>
@@ -7554,7 +7554,7 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Text="Reactive Haptics" Foreground="#DDDDDD" FontSize="14"/>
-                                            <TextBlock Text="Every button press clicks, in any app. Also on connected Xbox, DualSense and DualShock 4 controllers"
+                                            <TextBlock Text="Button presses click while you navigate this widget. Also on connected Xbox, DualSense and DualShock 4 controllers"
                                                        Foreground="#888888" FontSize="11" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ToggleSwitch x:Name="GoTweaksHapticsMasterToggle"

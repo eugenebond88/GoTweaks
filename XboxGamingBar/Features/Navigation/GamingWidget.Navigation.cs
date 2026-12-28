@@ -350,7 +350,9 @@ namespace XboxGamingBar
                 // Windows.Gaming.Input is process-global — without this gate, a pinned
                 // widget would cycle tabs while the user is PLAYING the game.
                 var cw = Window.Current?.CoreWindow;
-                if (cw == null || cw.ActivationMode != CoreWindowActivationMode.ActivatedInForeground)
+                bool isActivated = cw != null && cw.ActivationMode == CoreWindowActivationMode.ActivatedInForeground;
+                SendWidgetHasInput(isActivated && isGameBarInFront);
+                if (!isActivated)
                 {
                     // A pull that started in-game must be let go before it counts here.
                     ltPress.LoseAnalog();

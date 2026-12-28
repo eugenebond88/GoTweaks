@@ -12,6 +12,10 @@ namespace XboxGamingBar
         // load (otherwise every programmatic SelectedIndex/Value change echoes back).
         private bool _goTweaksSyncing;
 
+        // The controls show the helper's saved values. Until then they only hold their built-in
+        // ones, which must not be sent: that would reset the saved settings.
+        private bool areGoTweaksFeaturesLoaded;
+
         // The reactive-lighting flash color (separate from the static Light Color picker).
         private byte _reactiveFlashR = 255, _reactiveFlashG = 255, _reactiveFlashB = 255;
 
@@ -217,6 +221,7 @@ namespace XboxGamingBar
         /// </summary>
         private void SendLightingConfig()
         {
+            if (!areGoTweaksFeaturesLoaded) return;
             try
             {
                 string mode = (GoTweaksReactiveModeComboBox?.SelectedItem as ComboBoxItem)?.Tag as string ?? "disabled";
@@ -266,6 +271,7 @@ namespace XboxGamingBar
 
         private void SendHapticsConfig()
         {
+            if (!areGoTweaksFeaturesLoaded) return;
             try
             {
                 int master = (GoTweaksHapticsMasterToggle?.IsOn ?? false) ? 1 : 0;
@@ -281,6 +287,26 @@ namespace XboxGamingBar
                 SendConfigToHelper(Shared.Enums.Function.GoTweaksHapticsConfig, config);
             }
             catch (Exception ex) { Logger.Warn($"SendHapticsConfig failed: {ex.Message}"); }
+        }
+
+        // Game Bar is open, and not just showing pinned widgets.
+        private bool isGameBarInFront;
+        private bool sentWidgetHasInput;
+        private DateTime sentWidgetHasInputAt;
+
+        /// <summary>
+        /// Tells the helper whether the controller navigates this widget right now, as Reactive
+        /// Haptics only clicks then. True has to be renewed: the helper forgets it after 5 seconds,
+        /// so that a widget that crashed doesn't leave the clicks on in a game.
+        /// </summary>
+        private void SendWidgetHasInput(bool hasInput)
+        {
+            if (!hasInput && !sentWidgetHasInput) return;
+            if (hasInput && sentWidgetHasInput && (DateTime.UtcNow - sentWidgetHasInputAt).TotalSeconds < 2) return;
+            if (!App.IsConnected) return;
+            sentWidgetHasInput = hasInput;
+            sentWidgetHasInputAt = DateTime.UtcNow;
+            SendIntToHelper(Shared.Enums.Function.WidgetHasInput, hasInput ? 1 : 0);
         }
 
         private static string GroupSeg(string name, ToggleSwitch toggle, Slider slider)
@@ -320,7 +346,7 @@ namespace XboxGamingBar
 
         private void LegionControllerSleepComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_goTweaksSyncing) return;
+            if (_goTweaksSyncing || !areGoTweaksFeaturesLoaded) return;
             try
             {
                 string tag = (LegionControllerSleepComboBox?.SelectedItem as ComboBoxItem)?.Tag as string ?? "15";
@@ -352,7 +378,11 @@ namespace XboxGamingBar
                     if (!string.IsNullOrEmpty(haptics)) ApplyHapticsToUi(haptics);
                     if (!string.IsNullOrEmpty(sleep)) SelectComboByTag(LegionControllerSleepComboBox, sleep.Trim());
                 }
-                finally { _goTweaksSyncing = false; }
+                finally
+                {
+                    _goTweaksSyncing = false;
+                    areGoTweaksFeaturesLoaded = true;
+                }
 
                 UpdateReactiveCardVisibility();
             }

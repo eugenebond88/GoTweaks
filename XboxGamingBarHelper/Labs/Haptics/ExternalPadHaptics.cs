@@ -23,18 +23,26 @@ namespace XboxGamingBarHelper.Labs.Haptics
         private const int SearchMs = 3000;
 
         private readonly ClickRule rule;
+        private readonly Func<bool> isNeeded;
         private readonly XInputHapticPad[] xinputPads = new XInputHapticPad[4];
         private readonly List<SonyHapticPad> sonyPads = new List<SonyHapticPad>();
         private readonly AutoResetEvent wake = new AutoResetEvent(false);
         private readonly Thread thread;
         private volatile bool isStopping;
 
-        public ExternalPadHaptics(ClickRule rule)
+        /// <param name="isNeeded">
+        /// Whether anything can click right now. While not, the controllers are left alone. Call
+        /// <see cref="Wake"/> when it changes.
+        /// </param>
+        public ExternalPadHaptics(ClickRule rule, Func<bool> isNeeded)
         {
             this.rule = rule;
+            this.isNeeded = isNeeded;
             thread = new Thread(Run) { IsBackground = true, Name = "ExternalPadHaptics" };
             thread.Start();
         }
+
+        public void Wake() => wake.Set();
 
         private void Run()
         {
@@ -47,6 +55,14 @@ namespace XboxGamingBarHelper.Labs.Haptics
                 {
                     try
                     {
+                        if (!isNeeded())
+                        {
+                            ReleaseAll();
+                            wake.WaitOne();
+                            lastSearch = Environment.TickCount - SearchMs;
+                            continue;
+                        }
+
                         if (Environment.TickCount - lastSearch >= SearchMs)
                         {
                             lastSearch = Environment.TickCount;
@@ -79,8 +95,18 @@ namespace XboxGamingBarHelper.Labs.Haptics
                 }
             }
 
-            for (int i = 0; i < xinputPads.Length; i++) xinputPads[i]?.Dispose();
+            ReleaseAll();
+        }
+
+        private void ReleaseAll()
+        {
+            for (int i = 0; i < xinputPads.Length; i++)
+            {
+                xinputPads[i]?.Dispose();
+                xinputPads[i] = null;
+            }
             foreach (var pad in sonyPads) pad.Dispose();
+            sonyPads.Clear();
         }
 
         private void SearchXInput()

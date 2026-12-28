@@ -1015,6 +1015,14 @@ namespace XboxGamingBarHelper
                         Logger.Info($"Pipe: Screen Saver enabled set to: {enabled}");
                     }
                 }
+                // The widget has the controller's input: Reactive Haptics only clicks then
+                else if (functionValue == (int)Function.WidgetHasInput)
+                {
+                    if (request.Content != null)
+                    {
+                        goTweaksHapticManager?.SetWidgetHasInput(Convert.ToInt32(request.Content) == 1);
+                    }
+                }
                 // Sidebar Menu: Enable/disable sidebar overlay mode
                 else if (functionValue == (int)Function.SidebarMenuEnabled)
                 {

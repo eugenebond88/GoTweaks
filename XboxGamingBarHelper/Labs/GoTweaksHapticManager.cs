@@ -7,7 +7,8 @@ using XboxGamingBarHelper.Labs.Haptics;
 namespace XboxGamingBarHelper.Labs
 {
     /// <summary>
-    /// Standalone button haptics ("GoTweaks Haptics"). On each bound Legion button press
+    /// Standalone button haptics ("GoTweaks Haptics"), only while the controller navigates the
+    /// widget (see <see cref="SetWidgetHasInput"/>). On each bound Legion button press
     /// edge, plays a short crisp LRA click on the physical controller motors — the same
     /// envelope we tuned for the Steam Deck trigger haptic (~20ms on-time so the LRA spins
     /// up to a uniform click, then a hard stop). Works independent of VIIPER emulation by
@@ -33,6 +34,9 @@ namespace XboxGamingBarHelper.Labs
         private readonly object _stateLock = new object();
 
         private bool _enabled;
+        // The widget renews its input every 2 seconds.
+        private const long WidgetInputLeaseTicks = TimeSpan.TicksPerSecond * 5;
+        private long _widgetInputEndTicks;
         // Per-group enable + intensity (0..100). Index by (int)LegionButtonGroup.
         private readonly bool[] _groupEnabled = new bool[5];
         private readonly int[] _groupIntensity = { 0, 100, 100, 100, 100 };
@@ -123,7 +127,7 @@ namespace XboxGamingBarHelper.Labs
                 EnsureEdgeHooked();
                 StartTickThread();
                 ProbeSlot(force: true);
-                if (_externalPads == null) _externalPads = new ExternalPadHaptics(TryGetClick);
+                if (_externalPads == null) _externalPads = new ExternalPadHaptics(TryGetClick, WidgetHasInput);
             }
             else
             {
@@ -144,6 +148,21 @@ namespace XboxGamingBarHelper.Labs
                 _groupEnabled[idx] = enabled;
                 _groupIntensity[idx] = Math.Min(Math.Max(intensityPercent, 0), 100);
             }
+        }
+
+        /// <summary>
+        /// The widget says whether the controller's input goes to it. True only holds for 5 seconds
+        /// if it isn't renewed.
+        /// </summary>
+        public void SetWidgetHasInput(bool hasInput)
+        {
+            lock (_stateLock) { _widgetInputEndTicks = hasInput ? DateTime.UtcNow.Ticks + WidgetInputLeaseTicks : 0; }
+            _externalPads?.Wake();
+        }
+
+        private bool WidgetHasInput()
+        {
+            lock (_stateLock) { return DateTime.UtcNow.Ticks < _widgetInputEndTicks; }
         }
 
         private void EnsureEdgeHooked()
@@ -183,7 +202,7 @@ namespace XboxGamingBarHelper.Labs
             int idx = (int)group;
             lock (_stateLock)
             {
-                if (!_enabled) return false;
+                if (!_enabled || !WidgetHasInput()) return false;
                 // Press always clicks; release only when the user enabled on-release.
                 if (!pressed && !_clickOnRelease) return false;
                 if (idx < 0 || idx >= _groupEnabled.Length || !_groupEnabled[idx]) return false;

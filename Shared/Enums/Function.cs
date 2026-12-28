@@ -621,5 +621,8 @@
         // Volume of the device Windows plays sound on.
         SystemVolume,               // int 0-100, -1 = no device
         SystemVolumeMuted,          // bool
+
+        // The controller's input goes to the widget. The widget renews it while that is so.
+        WidgetHasInput,             // int 0/1 - widget to helper only
     }
 }

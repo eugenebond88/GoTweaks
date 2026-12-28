@@ -4753,6 +4753,7 @@ namespace XboxGamingBar
                     isInitialSync = false;
                     Logger.Info("Initial sync complete - profile saves are now enabled");
                     QuickSettingsProperty_Changed(null, null); // hides the unsupported tiles
+                    SyncGoTweaksFeaturesFromHelper();
 
                     // Setup tab visibility must be evaluated explicitly here: if every
                     // tool is missing, the *Installed properties sync false→false and
