@@ -19,6 +19,8 @@ namespace XboxGamingBarHelper.AutoTDP
         private readonly SystemManager systemManager;
         private RTSSManager rtssManager;  // For frametime stability detection
         private LearnedGameTDPStore learnedTDPStore;  // Per-game learned TDP storage
+        private readonly RealFrameRate realFrameRate = new RealFrameRate();
+        private int lastCountedPerFrame = 1;
 
         // Target FPS change tracking - reset state when target changes
         private int lastTargetFPS = 0;
@@ -42,7 +44,24 @@ namespace XboxGamingBarHelper.AutoTDP
         private readonly AutoTDPTargetFPSProperty targetFPS;
         public AutoTDPTargetFPSProperty TargetFPS => targetFPS;
 
+        /// <summary>
+        /// The FPS to hold, in the game's own frames. RTSS's limit applies to all frames it
+        /// counts: with frame generation the game can't get above its share of it.
+        /// </summary>
+        public int GoalFPS
+        {
+            get
+            {
+                int limit = CountedPerFrame > 1 ? RTSSFPSLimiter.WantedLimit / CountedPerFrame : 0;
+                return limit > 0 ? Math.Min(targetFPS.Value, limit) : targetFPS.Value;
+            }
+        }
+
+        /// <summary>Frames RTSS counts for each of the game's own, 1 without frame generation.</summary>
+        public int CountedPerFrame => realFrameRate.CountedPerFrame;
+
         private readonly AutoTDPCurrentFPSProperty currentFPS;
+        /// <summary>The game's own frames per second, without generated ones.</summary>
         public AutoTDPCurrentFPSProperty CurrentFPS => currentFPS;
 
         private readonly AutoTDPMinTDPProperty minTDPProperty;
@@ -674,8 +693,9 @@ namespace XboxGamingBarHelper.AutoTDP
             lastUpdateTime = now;
             samplesSinceLastDecision++;
 
-            // Get current FPS from RTSS
-            int measuredFPS = GetCurrentFPS(runningGame.ProcessId);
+            // Get current FPS from RTSS, without generated frames
+            int countedFPS = GetCurrentFPS(runningGame.ProcessId);
+            int measuredFPS = (int)Math.Round(realFrameRate.FromCounted(countedFPS, Program.PresentMonMetrics));
             if (measuredFPS <= 0)
             {
                 StatusText = "No FPS data";
@@ -688,13 +708,24 @@ namespace XboxGamingBarHelper.AutoTDP
                 currentFPS.SetValue(measuredFPS);
             }
 
-            // Detect target FPS changes and reset history to avoid stale data affecting decisions
-            if (targetFPS.Value != lastTargetFPS)
+            // Detect target FPS and frame generation changes and reset history to avoid stale data affecting decisions
+            int goalFPS = GoalFPS;
+            bool frameGenerationChanged = CountedPerFrame != lastCountedPerFrame;
+            if (goalFPS != lastTargetFPS || frameGenerationChanged)
             {
-                Logger.Info($"AutoTDP: Target FPS changed from {lastTargetFPS} to {targetFPS.Value}, resetting FPS history");
-                lastTargetFPS = targetFPS.Value;
+                if (frameGenerationChanged)
+                {
+                    Logger.Info($"AutoTDP: RTSS counts {CountedPerFrame} frame(s) for each of the game's own (was {lastCountedPerFrame}): {measuredFPS} real FPS of {countedFPS}, resetting FPS history");
+                    lastCountedPerFrame = CountedPerFrame;
+                    pendingTDPGainMeasurement = false;
+                }
+                if (goalFPS != lastTargetFPS)
+                {
+                    Logger.Info($"AutoTDP: Target FPS changed from {lastTargetFPS} to {goalFPS}, resetting FPS history");
+                    lastTargetFPS = goalFPS;
+                }
                 lastTargetChangeTime = DateTime.Now;
-                ResetCeilingDetectionState(log: true, reason: "target FPS changed");
+                ResetCeilingDetectionState(log: true, reason: frameGenerationChanged ? "frame generation changed" : "target FPS changed");
                 // Reset FPS history so we don't use stale data
                 fpsHistoryCount = 0;
                 fpsHistoryIndex = 0;
@@ -703,7 +734,7 @@ namespace XboxGamingBarHelper.AutoTDP
                 lastSmoothedFPS = 0;
                 consecutiveStableReadings = 0;
                 consecutiveAtTarget = 0;
-                StatusText = "Target changed";
+                StatusText = frameGenerationChanged ? "Frame generation changed" : "Target changed";
                 return;  // Skip this cycle to let things settle
             }
 
@@ -782,14 +813,14 @@ namespace XboxGamingBarHelper.AutoTDP
 
             // Check for ML fallback recovery (must be before routing decision)
             // Recovery happens in PID mode when FPS stabilizes
-            double fpsError = targetFPS.Value - smoothedFPS;
+            double fpsError = GoalFPS - smoothedFPS;
             if (isMLFallbackActive && controllerType.Value > 0)
             {
                 // Allow recovery if FPS is reasonably close to target
                 if (Math.Abs(fpsError) <= 10.0)
                 {
                     string controllerName = controllerType.Value == 2 ? "SARSA" : "Q-Learning";
-                    Logger.Info($"FPS stabilized ({smoothedFPS:F1}/{targetFPS.Value}) - resuming {controllerName} mode");
+                    Logger.Info($"FPS stabilized ({smoothedFPS:F1}/{GoalFPS}) - resuming {controllerName} mode");
                     isMLFallbackActive = false;
                     if (controllerType.Value == 2)
                         sarsaController?.ResetFallbackCounter();
@@ -821,13 +852,13 @@ namespace XboxGamingBarHelper.AutoTDP
             // immediately increase TDP to recover (don't wait for smoothed FPS to catch up)
             bool cliffDetected = false;
             string mlControllerName = controllerType.Value == 2 ? "SARSA" : "Q-Learning";
-            if (useML && EnableMLCliffDetection && measuredFPS < smoothedFPS - 15 && measuredFPS < targetFPS.Value - 10)
+            if (useML && EnableMLCliffDetection && measuredFPS < smoothedFPS - 15 && measuredFPS < GoalFPS - 10)
             {
                 // Actual FPS dropped more than 15 below smoothed and is below target
                 // This indicates we hit a cliff - TDP is too low
                 cliffDetected = true;
                 newTDP = Math.Min(maxTDP, currentTDP + 2);  // Emergency +2W
-                Logger.Info($"AutoTDP [{mlControllerName}]: Cliff detected! Actual={measuredFPS}, Smooth={smoothedFPS:F1}, Target={targetFPS.Value}. Emergency TDP: {currentTDP}W -> {newTDP}W");
+                Logger.Info($"AutoTDP [{mlControllerName}]: Cliff detected! Actual={measuredFPS}, Smooth={smoothedFPS:F1}, Target={GoalFPS}. Emergency TDP: {currentTDP}W -> {newTDP}W");
             }
             else if (useML)
             {
@@ -881,7 +912,7 @@ namespace XboxGamingBarHelper.AutoTDP
                 }
                 string ceilingInfo = isCeilingDetected ? $", Ceiling(eff={effectiveTarget}, achv≈{achievableFPS:F0})" : "";
                 string logModeStr = controllerType.Value == 2 ? " [SARSA]" : (controllerType.Value == 1 ? " [Q-Learning]" : "");
-                Logger.Info($"AutoTDP{logModeStr}: FPS={measuredFPS} (smooth={smoothedFPS:F1}, pred={predictedFPS:F1}), Trend={trend:F2}, Target={targetFPS.Value}, TDP: {currentTDP}W -> {newTDP}W{ceilingInfo}{(useML ? "" : $", SweetSpot={sweetSpotTDP}W@{sweetSpotConfidence}%")}");
+                Logger.Info($"AutoTDP{logModeStr}: FPS={measuredFPS}{(CountedPerFrame > 1 ? $" of {countedFPS}" : "")} (smooth={smoothedFPS:F1}, pred={predictedFPS:F1}), Trend={trend:F2}, Target={GoalFPS}, TDP: {currentTDP}W -> {newTDP}W{ceilingInfo}{(useML ? "" : $", SweetSpot={sweetSpotTDP}W@{sweetSpotConfidence}%")}");
                 performanceManager.SetTDP(newTDP);
                 // Note: Removed duplicate SetValue call that was causing double hardware apply
                 // SetTDP already applies to hardware; the widget will sync via IPC
@@ -892,7 +923,7 @@ namespace XboxGamingBarHelper.AutoTDP
             {
                 // Use effective target (ceiling-adjusted) for status
                 double error = effectiveTarget - smoothedFPS;
-                double userError = targetFPS.Value - smoothedFPS;
+                double userError = GoalFPS - smoothedFPS;
                 string modePrefix = useML ? "[ML] " : "";
                 string ceilingPrefix = isCeilingDetected ? "[Ceiling] " : "";
                 string powerOptPrefix = isPowerOptimizationMode ? "[PwrOpt] " : "";
@@ -952,7 +983,7 @@ namespace XboxGamingBarHelper.AutoTDP
                 // 3. FPS is within 2 of target
                 // 4. At least 30 seconds since game started (let things settle)
                 float ftVariance = GetFrametimeVariance();
-                double learningFpsError = targetFPS.Value - smoothedFPS;
+                double learningFpsError = GoalFPS - smoothedFPS;
                 bool sarsaStable = sarsaController.ConsecutiveStays >= 5;
                 bool frametimeStable = ftVariance > 0 && ftVariance < MaxFrametimeVarianceForLearning;
                 bool fpsOnTarget = Math.Abs(learningFpsError) <= 2.0;
@@ -966,7 +997,7 @@ namespace XboxGamingBarHelper.AutoTDP
                     if (frametimeStable && stableObservations >= MinStableObservationsToLearn)
                     {
                         // Record this as a stable TDP for this game
-                        learnedTDPStore.RecordStableTDP(currentGamePath, currentGameName, lastAppliedTDP, targetFPS.Value);
+                        learnedTDPStore.RecordStableTDP(currentGamePath, currentGameName, lastAppliedTDP, GoalFPS);
                         stableObservations = 0;  // Reset counter after recording
                         UpdateLearnedGameDataProperty();
 
@@ -1117,7 +1148,7 @@ namespace XboxGamingBarHelper.AutoTDP
         private int CalculateConservativeTDP(double smoothedFPS, double predictedFPS, double trend, int currentTDP, double gpuUtil)
         {
             // Use effective target when ceiling is detected, otherwise use user target
-            int target = isCeilingDetected ? effectiveTarget : targetFPS.Value;
+            int target = isCeilingDetected ? effectiveTarget : GoalFPS;
             double error = target - smoothedFPS;
             double predictedError = target - predictedFPS;
 
@@ -1326,11 +1357,11 @@ namespace XboxGamingBarHelper.AutoTDP
             }
 
             // Use effective target when ceiling is detected, otherwise use user target
-            int target = isCeilingDetected ? effectiveTarget : targetFPS.Value;
+            int target = isCeilingDetected ? effectiveTarget : GoalFPS;
             double fpsError = target - smoothedFPS;
 
             // Also track error from user's actual target for ceiling-aware decisions
-            double userTargetError = targetFPS.Value - smoothedFPS;
+            double userTargetError = GoalFPS - smoothedFPS;
             bool atMaxTDP = currentTDP >= maxTDP - 1;
             bool headroomExhausted = isCeilingDetected || (atMaxTDP && gpuUtil < CeilingGpuUtilThreshold && userTargetError > DeadZone);
 
@@ -1433,7 +1464,7 @@ namespace XboxGamingBarHelper.AutoTDP
             }
 
             // Use effective target when ceiling is detected, otherwise use user target
-            int target = isCeilingDetected ? effectiveTarget : targetFPS.Value;
+            int target = isCeilingDetected ? effectiveTarget : GoalFPS;
             double fpsError = target - smoothedFPS;
 
             // Emergency spike detection - use INSTANTANEOUS FPS for quick detection of large drops
@@ -1497,7 +1528,7 @@ namespace XboxGamingBarHelper.AutoTDP
             }
 
             // Also track error from user's actual target for ceiling-aware decisions
-            double userTargetError = targetFPS.Value - smoothedFPS;
+            double userTargetError = GoalFPS - smoothedFPS;
             bool atMaxTDP = currentTDP >= maxTDP - 1;
             bool headroomExhausted = isCeilingDetected || (atMaxTDP && gpuUtil < CeilingGpuUtilThreshold && userTargetError > DeadZone);
 
@@ -1544,7 +1575,7 @@ namespace XboxGamingBarHelper.AutoTDP
             //   (2) weighted-average smoothing lagging a spike from cold-start FPS readings
             // Both were seen in live logs (Diablo II 95 FPS @ 60 target still getting +1W).
             // Uses both raw instantaneous and smoothed FPS so a single noisy sample can't trip it.
-            double userTargetFPS = targetFPS.Value;
+            double userTargetFPS = GoalFPS;
             if (tdpDelta > 0 && userTargetFPS > 0 &&
                 instantFPS > userTargetFPS * 1.15 && smoothedFPS > userTargetFPS)
             {
@@ -1646,13 +1677,13 @@ namespace XboxGamingBarHelper.AutoTDP
             bool hadCeilingState =
                 isCeilingDetected ||
                 isPowerOptimizationMode ||
-                effectiveTarget != targetFPS.Value ||
+                effectiveTarget != GoalFPS ||
                 consecutiveCeilingFrames > 0 ||
                 consecutiveHardCeilingSignals > 0;
 
             achievableFPS = 0;
             lockedAchievableFPS = 0;
-            effectiveTarget = targetFPS.Value;
+            effectiveTarget = GoalFPS;
             isCeilingDetected = false;
             consecutiveCeilingFrames = 0;
             consecutiveHardCeilingSignals = 0;
@@ -1663,7 +1694,7 @@ namespace XboxGamingBarHelper.AutoTDP
             if (log && hadCeilingState)
             {
                 string suffix = string.IsNullOrEmpty(reason) ? string.Empty : $" ({reason})";
-                Logger.Info($"AutoTDP: Ceiling state reset{suffix}. User target={targetFPS.Value}");
+                Logger.Info($"AutoTDP: Ceiling state reset{suffix}. User target={GoalFPS}");
             }
         }
 
@@ -1692,7 +1723,7 @@ namespace XboxGamingBarHelper.AutoTDP
         /// </summary>
         private void UpdateCeilingDetection(double smoothedFPS, int currentTDP, double gpuUtil)
         {
-            int userTarget = targetFPS.Value;
+            int userTarget = GoalFPS;
             double fpsError = userTarget - smoothedFPS;
             bool atMaxTDP = currentTDP >= maxTDP - 1;
             bool gpuNotSaturated = gpuUtil < CeilingGpuUtilThreshold;

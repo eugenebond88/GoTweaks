@@ -90,7 +90,7 @@ namespace XboxGamingBarHelper.RTSS
         public float FrametimeMin => currentMinFt;
         public float FrametimeAvg => currentAvgFt;
         public float FrametimeMax => currentMaxFt;
-        public float FrametimeVariance => currentMaxFt - currentMinFt;  // Max-Min variance in ms
+        public float FrametimeVariance { get; private set; }  // Max-Min variance in ms, of the game's own frames
 
         // OSD configuration per level - stores which items are enabled
         // Level 1 (Basic): Time, FPS, Battery - 3 columns
@@ -979,6 +979,7 @@ namespace XboxGamingBarHelper.RTSS
         private void UpdateFrametimeStats()
         {
             rtssLowFps = 0;
+            FrametimeVariance = 0f;
             try
             {
                 var appEntries = OSD.GetAppEntries(AppFlags.MASK);
@@ -1034,6 +1035,14 @@ namespace XboxGamingBarHelper.RTSS
                 float sumFt = 0f;
                 int validSamples = 0;
 
+                // Generated frames are handed over in clumps, the gaps between them say nothing.
+                // A whole group, the game's own frame and those generated from it, does.
+                int groupSize = autoTDPManager?.CountedPerFrame ?? 1;
+                var frametimes = new float[sampleCount];
+                float groupFt = 0f;
+                float minGroupFt = float.MaxValue;
+                float maxGroupFt = 0f;
+
                 for (int i = 0; i < sampleCount; i++)
                 {
                     uint srcIndex = (bufPos - (uint)sampleCount + (uint)i + bufSize) % bufSize;
@@ -1042,10 +1051,18 @@ namespace XboxGamingBarHelper.RTSS
                     // Only count valid samples (non-zero, reasonable range)
                     if (frametimeMs > 0.1f && frametimeMs < 1000f)
                     {
-                        validSamples++;
+                        frametimes[validSamples++] = frametimeMs;
                         sumFt += frametimeMs;
                         if (frametimeMs < minFt) minFt = frametimeMs;
                         if (frametimeMs > maxFt) maxFt = frametimeMs;
+
+                        groupFt += frametimeMs;
+                        if (validSamples > groupSize) groupFt -= frametimes[validSamples - 1 - groupSize];
+                        if (validSamples >= groupSize)
+                        {
+                            minGroupFt = Math.Min(minGroupFt, groupFt);
+                            maxGroupFt = Math.Max(maxGroupFt, groupFt);
+                        }
                     }
                 }
 
@@ -1058,6 +1075,7 @@ namespace XboxGamingBarHelper.RTSS
                     if (ms > 0.1 && ms < OnePercentLow.MaxFrameMs) allFrametimes[frames++] = ms;
                 }
                 rtssLowFps = OnePercentLow.FromFrameTimes(allFrametimes, frames);
+                FrametimeVariance = maxGroupFt > 0 ? maxGroupFt - minGroupFt : 0f;
 
                 if (validSamples > 0)
                 {

@@ -1476,8 +1476,8 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                             <TextBlock Text="AutoTDP" FontSize="14" Foreground="#FFFFFF"/>
-                                            <TextBlock Text="Automatically adjust TDP to maintain target FPS"
-                                                       FontSize="11" Foreground="#888888"/>
+                                            <TextBlock Text="Automatically adjust TDP to maintain target FPS. Generated frames don't count."
+                                                       FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <ToggleSwitch x:Name="AutoTDPToggle"
                                                       Grid.Column="1"

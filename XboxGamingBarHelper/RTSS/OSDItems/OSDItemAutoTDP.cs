@@ -26,7 +26,7 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             }
 
             var statusText = autoTDPManager.StatusText;
-            var targetFPS = autoTDPManager.TargetFPS.Value;
+            var targetFPS = autoTDPManager.GoalFPS;
             var currentFPS = autoTDPManager.CurrentFPS.Value;
             var currentTDP = autoTDPManager.CurrentTDPValue;
             var newTDP = autoTDPManager.NewTDPValue;
