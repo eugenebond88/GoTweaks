@@ -542,6 +542,17 @@ namespace XboxGamingBarHelper
                     return;
                 }
 
+                // The startup check announces its result once. A widget that wasn't connected yet
+                // asks for it here. Without a result the check is still running and announces it.
+                if (pipeMsg.Extra.ContainsKey("GetDriverUpdatesAvailable"))
+                {
+                    var last = Services.LenovoDriverCheckService.LastResult;
+                    if (last != null)
+                        PushDriverUpdatesAvailable(last.Drivers.Count(d => d.UpdateStatus == Services.DriverUpdateStatus.UpdateAvailable));
+                    SendPipeAck(pipeMsg.RequestId);
+                    return;
+                }
+
                 // Persists the user's "Check for driver updates on start"
                 // preference on the helper side. Widget writes here whenever
                 // the checkbox flips; helper re-reads at next launch before
@@ -1396,8 +1407,7 @@ namespace XboxGamingBarHelper
         /// Pushes an unsolicited "DriverUpdatesAvailable" message to the widget
         /// after the startup driver probe completes. The widget uses this to
         /// light up the Quick tab tile without having to ask. If the widget
-        /// isn't connected yet (launch race), this is best-effort — we'll also
-        /// push again if the widget later sends CheckDriverUpdates.
+        /// isn't connected yet, it asks with GetDriverUpdatesAvailable later.
         /// </summary>
         public static bool PushDriverUpdatesAvailable(int count)
         {

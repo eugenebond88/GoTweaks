@@ -5183,6 +5183,7 @@ namespace XboxGamingBar
                 SyncGoTweaksFeaturesFromHelper();
 
                 if (GoTweaksCheckOnStart) _ = CheckGoTweaksUpdateAsync(userAsked: false);
+                if (DriverUpdatesCheckOnStart) _ = App.SendMessageAsync(new Windows.Foundation.Collections.ValueSet { { "GetDriverUpdatesAvailable", true } });
 
                 Logger.Info("[PIPE] About to hide connection banner and update profile display...");
                 await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
