@@ -82,6 +82,28 @@ namespace XboxGamingBarHelper.RTSS.Styles
             });
         }
 
+        /// <summary>Whether other programs, or RTSS's own Overlay Editor, show something with RTSS.</summary>
+        public static bool IsUsedByOthers(string owner)
+        {
+            bool isUsed = false;
+            try
+            {
+                WithMemory(memory =>
+                {
+                    for (uint i = 0; i < Count(memory) && !isUsed; i++)
+                    {
+                        string current = ReadOwner(Entry(memory, i));
+                        isUsed = current.Length > 0 && current != owner;
+                    }
+                });
+            }
+            catch (System.IO.FileNotFoundException)
+            {
+                // RTSS isn't ready yet
+            }
+            return isUsed;
+        }
+
         /// <summary>
         /// RTSS keeps only one font. With two of them in use it makes both anew for every frame,
         /// which took 7 ms of each frame when measured.

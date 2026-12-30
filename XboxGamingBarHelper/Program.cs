@@ -1541,6 +1541,8 @@ namespace XboxGamingBarHelper
                 return game != null && game.Value.IsValid() ? game.Value.ProcessId : Windows.User32.GetForegroundProcessId();
             });
 
+            rtssManager.SetRunningGameId(() => systemManager?.RunningGame.Value.ProcessId ?? 0);
+
             Logger.Info("Initialize properties.");
             onScreenDisplay = new OnScreenDisplayProperty(0, null, rtssManager);
             onScreenDisplayProviders = new List<OnScreenDisplayManager>() { rtssManager, amdManager };

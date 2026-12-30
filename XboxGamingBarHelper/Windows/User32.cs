@@ -1070,6 +1070,21 @@ namespace XboxGamingBarHelper.Windows
             }
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+
+        /// <summary>
+        /// Asks the windows of a program with this title to close, also hidden ones.
+        /// </summary>
+        public static void CloseWindow(string title, int processId)
+        {
+            IntPtr window = IntPtr.Zero;
+            while ((window = FindWindowEx(IntPtr.Zero, window, null, title)) != IntPtr.Zero)
+            {
+                if (GetWindowProcessId(window) == processId) PostMessage(window, WM_CLOSE, 0, 0);
+            }
+        }
+
         [DllImport("kernel32.dll")]
         private static extern void Sleep(uint dwMilliseconds);
 

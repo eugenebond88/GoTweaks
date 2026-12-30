@@ -65,7 +65,13 @@ namespace XboxGamingBarHelper.RTSS
             get { return displayOSDConfig; }
         }
 
-        private RivatunerStatisticsServerState rtssState;
+        /// <summary>Whether RTSS is started when something needs it.</summary>
+        public bool CanStartRTSS => rtssInstalled.Value && SettingsManager.GetInstance().AutoStartRTSS;
+
+        private readonly RTSSKeeper rtssKeeper = new RTSSKeeper(OSDAppName);
+        private AutoTDPManager autoTDPManager;
+        private Func<int> getRunningGameId = () => 0;
+        private int lastGameId;
 
         // Tracks the RTSS process running-state across Update() ticks so we can act
         // exactly once on a not-running→running transition (init the FPS limiter +
@@ -193,8 +199,6 @@ namespace XboxGamingBarHelper.RTSS
             };
 
             ParseOSDConfig(OSDConfigProperty.LoadSaved(), isSaved: true);
-
-            rtssState = RivatunerStatisticsServerState.NotInstalled;
         }
 
         /// <summary>
@@ -469,8 +473,17 @@ namespace XboxGamingBarHelper.RTSS
         /// </summary>
         public void SetAutoTDPManager(AutoTDPManager autoTDPManager)
         {
+            this.autoTDPManager = autoTDPManager;
             osdItemAutoTDP.SetAutoTDPManager(autoTDPManager);
             Logger.Info("AutoTDPManager reference set for RTSS OSD AutoTDP status");
+        }
+
+        /// <summary>
+        /// Sets where to get the process id of the running game from, 0 for none.
+        /// </summary>
+        public void SetRunningGameId(Func<int> getId)
+        {
+            getRunningGameId = getId;
         }
 
         /// <summary>
@@ -519,9 +532,6 @@ namespace XboxGamingBarHelper.RTSS
                 rtssOSD = null;
             }
 
-            // Reset state so OSD will be recreated
-            rtssState = RivatunerStatisticsServerState.NotRunning;
-
             Logger.Info("ResetRTSSConnection: RTSS connection reset complete, OSD will be recreated on next update");
         }
 
@@ -536,7 +546,6 @@ namespace XboxGamingBarHelper.RTSS
             if (!isRTSSInstalled)
             {
                 Logger.Debug("Rivatuner Statistics Server is not installed.");
-                rtssState = RivatunerStatisticsServerState.NotInstalled;
                 rtssWasRunning = false;
                 return;
             }
@@ -545,8 +554,8 @@ namespace XboxGamingBarHelper.RTSS
             // level). On that edge, (re)initialize the FPS limiter — this recovers the
             // case where RTSS was installed/started AFTER the helper (the ctor's one-shot
             // Initialize would otherwise leave the limiter disabled until a helper
-            // restart) — and re-apply the current FPS limit, which SetFPSLimit silently
-            // drops while RTSS is closed.
+            // restart) — and re-apply the current FPS limit, which has to wait while RTSS
+            // is closed.
             bool isRTSSRunning = RTSSHelper.IsRunning();
             if (isRTSSRunning && !rtssWasRunning)
             {
@@ -554,12 +563,19 @@ namespace XboxGamingBarHelper.RTSS
                 RTSSFPSLimiter.Initialize();
                 isRtssNewEnough = OverlayScreen.IsRtssNewEnough();
                 if (!isRtssNewEnough) Logger.Info("RTSS is older than 7.3.7: only the Classic overlay style works.");
-                if (fpsLimit.Value > 0)
-                {
-                    RTSSFPSLimiter.SetFPSLimit(fpsLimit.Value);
-                }
+                RTSSFPSLimiter.ReapplyFPSLimit();
             }
             rtssWasRunning = isRTSSRunning;
+
+            int gameId = getRunningGameId();
+            if (gameId != 0) lastGameId = gameId;
+            else fpsLimit.Save();
+
+            if (CanStartRTSS)
+            {
+                bool isNeeded = onScreenDisplayLevel > 0 || RTSSFPSLimiter.WantedLimit > 0 || autoTDPManager?.Enabled.Value == true;
+                rtssKeeper.Update(isNeeded, isRTSSRunning, IsInGame);
+            }
 
             if (onScreenDisplayLevel == 0)
             {
@@ -571,31 +587,8 @@ namespace XboxGamingBarHelper.RTSS
             if (!isRTSSRunning)
             {
                 FontConflict.Report(null);
-                if (SettingsManager.GetInstance().AutoStartRTSS)
-                {
-                    if (rtssState == RivatunerStatisticsServerState.Starting)
-                    {
-                        Logger.Info("Starting Rivatuner Statistics Server..");
-                    }
-                    else
-                    {
-                        rtssState = RivatunerStatisticsServerState.Starting;
-                        try
-                        {
-                            Logger.Info("Start Rivatuner Statistics Server.");
-                            Services.ProgramLauncher.StartElevated(RTSSHelper.ExecutablePath());
-                        }
-                        catch (Exception ex)
-                        {
-                            Logger.Error(ex, "Failed to start Rivatuner Statistics Server.");
-                            rtssState = RivatunerStatisticsServerState.NotRunning;
-                        }
-                    }
-                }
                 return;
             }
-
-            rtssState = RivatunerStatisticsServerState.Running;
 
             bool isStyled = osdStyle != OverlayStyle.Classic && isRtssNewEnough;
             if (isStyled)
@@ -620,7 +613,6 @@ namespace XboxGamingBarHelper.RTSS
                 catch (Exception ex)
                 {
                     Logger.Debug($"RTSS OSD unavailable (shared memory not ready): {ex.Message}");
-                    rtssState = RivatunerStatisticsServerState.NotRunning;
                     return;
                 }
             }
@@ -796,6 +788,35 @@ namespace XboxGamingBarHelper.RTSS
             catch (Exception ex)
             {
                 Logger.Debug($"Error updating OSD: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Whether a game that RTSS shows itself in is still open. Closing and starting RTSS under
+        /// a running game could leave it without the overlay until the game restarts.
+        /// </summary>
+        private bool IsInGame()
+        {
+            if (lastGameId == 0) return false;
+            try
+            {
+                // Also while it is minimized, when it no longer counts as the running game.
+                using (Process.GetProcessById(lastGameId)) { }
+            }
+            catch (ArgumentException)
+            {
+                lastGameId = 0;
+                return false;
+            }
+
+            try
+            {
+                // What the game detection finds can also be a normal program, which RTSS counts no frames for.
+                return OSD.GetAppEntries(AppFlags.MASK).Any(app => app.ProcessId == lastGameId && app.InstantaneousFrames > 0);
+            }
+            catch (System.IO.FileNotFoundException)
+            {
+                return false; // RTSS isn't ready yet
             }
         }
 

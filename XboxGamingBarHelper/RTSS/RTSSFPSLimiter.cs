@@ -19,6 +19,14 @@ namespace XboxGamingBarHelper.RTSS
 
         private const string GLOBAL_PROFILE = "";
 
+        // RTSS saves the limit, so taking it away has to wait until RTSS runs, too.
+        private static bool _isLimitPending = false;
+
+        /// <summary>
+        /// The FPS limit set last, 0 for none. Also known while RTSS isn't running.
+        /// </summary>
+        public static int WantedLimit { get; private set; }
+
         #region P/Invoke Declarations
 
         [DllImport("RTSSHooks64.dll", CharSet = CharSet.Ansi)]
@@ -115,12 +123,33 @@ namespace XboxGamingBarHelper.RTSS
         public static bool IsAvailable => _isAvailable;
 
         /// <summary>
-        /// Sets the global FPS limit.
+        /// Remembers the limit from the last time, for when RTSS runs.
+        /// </summary>
+        public static void RestoreFPSLimit(int fpsLimit)
+        {
+            WantedLimit = fpsLimit;
+            _isLimitPending = fpsLimit > 0;
+        }
+
+        /// <summary>
+        /// Sets the limit again after RTSS started.
+        /// </summary>
+        public static void ReapplyFPSLimit()
+        {
+            // Without a limit from here, one that the user set in RTSS stays.
+            if (WantedLimit > 0 || _isLimitPending) SetFPSLimit(WantedLimit);
+        }
+
+        /// <summary>
+        /// Sets the global FPS limit. While RTSS isn't running, it is remembered.
         /// </summary>
         /// <param name="fpsLimit">FPS limit value (0 = unlimited)</param>
         /// <returns>True if successful</returns>
         public static bool SetFPSLimit(int fpsLimit)
         {
+            if (fpsLimit > 0 || WantedLimit > 0) _isLimitPending = true;
+            WantedLimit = fpsLimit;
+
             if (!_isAvailable)
             {
                 Logger.Debug("RTSSFPSLimiter: Not available, cannot set FPS limit");
@@ -145,6 +174,7 @@ namespace XboxGamingBarHelper.RTSS
                     SaveProfile(GLOBAL_PROFILE);
                     UpdateProfiles();
 
+                    _isLimitPending = false;
                     Logger.Info($"RTSSFPSLimiter: Set FramerateLimit to {fpsLimit}");
                     return true;
                 }
