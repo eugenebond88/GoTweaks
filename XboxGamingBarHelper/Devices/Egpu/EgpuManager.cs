@@ -21,6 +21,11 @@ namespace XboxGamingBarHelper.Devices.Egpu
         private readonly SettingsManager settingsManager;
 
         public readonly EgpuStateProperty State;
+        public readonly EgpuFullPowerProperty FullPower;
+        public readonly EgpuFullPowerActiveProperty FullPowerActive;
+
+        /// <summary>A card is plugged in and Windows uses it.</summary>
+        public bool CardRunning { get; private set; }
 
         private int busy;              // 1 while an eject or connect runs
         private string notice = "";    // why the last request failed, shown on the tile for a while
@@ -31,6 +36,8 @@ namespace XboxGamingBarHelper.Devices.Egpu
             this.performanceManager = performanceManager;
             this.settingsManager = settingsManager;
             State = new EgpuStateProperty(this);
+            FullPower = new EgpuFullPowerProperty(this);
+            FullPowerActive = new EgpuFullPowerActiveProperty(this);
             Refresh();
         }
 
@@ -38,7 +45,9 @@ namespace XboxGamingBarHelper.Devices.Egpu
         public override void Update()
         {
             base.Update();
-            if (Volatile.Read(ref busy) == 0) Refresh();
+            if (Volatile.Read(ref busy) != 0) return;
+            Refresh();
+            Program.UpdateEgpuFullPower(CardRunning);
         }
 
         public void Request(string action, bool gameBarOpen)
@@ -137,7 +146,8 @@ namespace XboxGamingBarHelper.Devices.Egpu
         private void Refresh()
         {
             var card = EgpuDevice.Find();
-            WindowsGameMode.Update(card?.Running == true);
+            CardRunning = card?.Running == true;
+            WindowsGameMode.Update(CardRunning);
             if (notice.Length > 0 && Environment.TickCount - noticeSince > NoticeMs) notice = "";
             if (card == null) State.Publish("", "", "");
             else State.Publish(card.Running ? "Connected" : "Ejected", card.Name, notice);
@@ -160,6 +170,37 @@ namespace XboxGamingBarHelper.Devices.Egpu
             if (value == Value) return;
             Logger.Info($"eGPU state: '{value}'");
             SetValue(value); // also sends it to the widget
+        }
+    }
+
+    /// <summary>The switch for full power while an external graphics card is connected.</summary>
+    internal class EgpuFullPowerProperty : HelperProperty<bool, EgpuManager>
+    {
+        private const string SettingsKey = "EgpuFullPower";
+
+        public EgpuFullPowerProperty(EgpuManager inManager)
+            : base(!LocalSettingsHelper.TryGetValue<bool>(SettingsKey, out var on) || on, null, Function.EgpuFullPower, inManager)
+        {
+        }
+
+        protected override void NotifyPropertyChanged(string propertyName = "")
+        {
+            LocalSettingsHelper.SetValue(SettingsKey, Value);
+            Logger.Info($"Full power with eGPU switched {(Value ? "on" : "off")}");
+            base.NotifyPropertyChanged(propertyName);
+        }
+    }
+
+    /// <summary>Whether full power is in use now. Read-only for the widget.</summary>
+    internal class EgpuFullPowerActiveProperty : HelperProperty<bool, EgpuManager>
+    {
+        public EgpuFullPowerActiveProperty(EgpuManager inManager) : base(false, null, Function.EgpuFullPowerActive, inManager)
+        {
+        }
+
+        public void Publish(bool active)
+        {
+            if (active != Value) SetValue(active); // also sends it to the widget
         }
     }
 }

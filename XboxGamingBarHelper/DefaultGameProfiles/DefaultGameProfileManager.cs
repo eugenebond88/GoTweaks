@@ -252,12 +252,13 @@ namespace XboxGamingBarHelper.DefaultGameProfiles
                 // Determine if should auto-enable (skip if per-game profile is active)
                 var isOnBattery = IsOnBattery();
                 var userPref = GetUserPreference();
-                var shouldEnable = !hasActivePerGameProfile && _service.ShouldAutoEnable(userPref, isOnBattery);
+                bool fullPower = Program.IsEgpuFullPowerActive;
+                var shouldEnable = !hasActivePerGameProfile && !fullPower && _service.ShouldAutoEnable(userPref, isOnBattery);
 
-                Logger.Info($"DefaultGameProfileManager: Auto-enable decision: isOnBattery={isOnBattery}, userPref={userPref}, hasActivePerGameProfile={hasActivePerGameProfile}, shouldEnable={shouldEnable}");
+                Logger.Info($"DefaultGameProfileManager: Auto-enable decision: isOnBattery={isOnBattery}, userPref={userPref}, hasActivePerGameProfile={hasActivePerGameProfile}, eGPU full power={fullPower}, shouldEnable={shouldEnable}");
 
                 // Use ForceSetValue to ensure the value is always sent to widget, even if unchanged
-                ProfileEnabled.ForceSetValue(shouldEnable);
+                SetEnabledAutomatically(shouldEnable, savePreference: !fullPower);
 
                 if (shouldEnable)
                 {
@@ -269,6 +270,15 @@ namespace XboxGamingBarHelper.DefaultGameProfiles
                 Logger.Debug($"DefaultGameProfileManager: No profile found for {runningGame.GameId.Name}");
                 ClearCurrentProfile();
             }
+        }
+
+        private bool _savePreference = true;
+
+        private void SetEnabledAutomatically(bool enabled, bool savePreference)
+        {
+            _savePreference = savePreference;
+            try { ProfileEnabled.ForceSetValue(enabled); }
+            finally { _savePreference = true; }
         }
 
         /// <summary>
@@ -285,7 +295,7 @@ namespace XboxGamingBarHelper.DefaultGameProfiles
             }
 
             // Save user preference
-            SaveUserPreference(enabled);
+            if (_savePreference) SaveUserPreference(enabled);
 
             if (enabled)
             {
@@ -348,6 +358,9 @@ namespace XboxGamingBarHelper.DefaultGameProfiles
             _lastPowerStateChangeTime = now;
 
             var userPref = GetUserPreference();
+
+            // With an external graphics card the power source makes no difference
+            if (Program.IsEgpuFullPowerActive) return;
 
             // Use saved preference if available, otherwise use default auto-enable logic
             var shouldEnable = _service.ShouldAutoEnable(userPref, isOnBattery);

@@ -537,6 +537,7 @@
     <Compile Include="Services\WindowsDynamicLighting.cs" />
     <Compile Include="Services\WindowsGameMode.cs" />
     <Compile Include="Devices\Egpu\EgpuDevice.cs" />
+    <Compile Include="Devices\Egpu\EgpuFullPower.cs" />
     <Compile Include="Devices\Egpu\EgpuManager.cs" />
     <Compile Include="Devices\Egpu\EgpuUsage.cs" />
     <Compile Include="Services\ScheduledTaskService.cs" />
@@ -551,6 +552,7 @@
     <Compile Include="Startup\Program.HibernateTimeout.cs" />
     <Compile Include="Startup\Program.PropertyHandlers.cs" />
     <Compile Include="Startup\Program.LegionControllerHandlers.cs" />
+    <Compile Include="Startup\Program.EgpuFullPower.cs" />
     <Compile Include="Startup\Program.PowerSourceHandler.cs" />
     <Compile Include="Startup\Program.HotkeyHandlers.cs" />
     <Compile Include="Startup\Program.Labs.cs" />

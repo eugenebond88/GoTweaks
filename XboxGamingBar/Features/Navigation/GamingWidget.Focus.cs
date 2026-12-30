@@ -109,6 +109,8 @@ namespace XboxGamingBar
             // Profiles tab - Power Source Profile card
             PowerSourceProfileToggle.GotFocus += Control_GotFocus;
             PowerSourceProfileToggle.LostFocus += Control_LostFocus;
+            EgpuFullPowerToggle.GotFocus += Control_GotFocus;
+            EgpuFullPowerToggle.LostFocus += Control_LostFocus;
 
             // Graphics tab - Resolution card
             ResolutionComboBox.GotFocus += Control_GotFocus;

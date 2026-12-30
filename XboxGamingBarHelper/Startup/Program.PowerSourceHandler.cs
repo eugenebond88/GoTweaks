@@ -2,6 +2,7 @@
 using Shared.Enums;
 using System;
 using System.Collections.Generic;
+using XboxGamingBarHelper.Settings;
 
 namespace XboxGamingBarHelper
 {
@@ -45,6 +46,29 @@ namespace XboxGamingBarHelper
             public static bool? DcAutoTdp = null;
             public static int? AcAutoTdpFps = null;
             public static int? DcAutoTdpFps = null;
+
+            // "game" or "global" if that profile has separate settings for the charger and the
+            // battery, otherwise empty: both sides are the same then.
+            public static string Split = "";
+
+            // The user's limit for the TDP slider. Stored, because the helper needs it before
+            // the widget connects. null until the widget has sent its values for the first time.
+            private const string MaximumTdpSetting = "MaximumTdp";
+            private static int? maximumTdp;
+            public static int? MaximumTdp
+            {
+                get
+                {
+                    if (maximumTdp == null && LocalSettingsHelper.TryGetValue<int>(MaximumTdpSetting, out var stored)) maximumTdp = stored;
+                    return maximumTdp;
+                }
+                set
+                {
+                    if (value == null || value == MaximumTdp) return;
+                    maximumTdp = value;
+                    LocalSettingsHelper.SetValue(MaximumTdpSetting, value.Value);
+                }
+            }
         }
 
         // Tracks last observed isOnAC so we can skip the (relatively expensive) plan-switch
@@ -101,6 +125,8 @@ namespace XboxGamingBarHelper
                 PowerSourceProfileState.DcAutoTdp = ParseBool("DcAutoTdp");
                 PowerSourceProfileState.AcAutoTdpFps = ParseInt("AcAutoTdpFps");
                 PowerSourceProfileState.DcAutoTdpFps = ParseInt("DcAutoTdpFps");
+                PowerSourceProfileState.Split = cfg.TryGetValue("Split", out var split) ? split.GetString() ?? "" : "";
+                PowerSourceProfileState.MaximumTdp = ParseInt("MaximumTdp");
 
                 Logger.Info($"Applied PowerSourceProfileValues "
                     + $"(AC: tdp={PowerSourceProfileState.AcTdp?.ToString() ?? "-"}W, "
@@ -173,6 +199,15 @@ namespace XboxGamingBarHelper
                 if (dgpActive)
                 {
                     Logger.Debug("Helper-side AC/DC handler: skipping AC/DC apply — DGP is active");
+                    return;
+                }
+
+                // With an external graphics card the power source makes no difference, except
+                // for the settings that full power leaves alone.
+                if (egpuFullPower.Active)
+                {
+                    ApplyPowerSourceTdpBoost(isOnAC);
+                    ApplyPowerSourceFpsLimit(isOnAC);
                     return;
                 }
 
@@ -255,15 +290,7 @@ namespace XboxGamingBarHelper
                     // Apply per-state TDP Boost too. SetValue triggers the property's
                     // PropertyChanged handler which calls SetTDP again — that's fine, the
                     // debounce in PerformanceManager.SetTDP coalesces the calls.
-                    bool? perStateBoost = isOnAC ? PowerSourceProfileState.AcTdpBoost : PowerSourceProfileState.DcTdpBoost;
-                    if (perStateBoost.HasValue && performanceManager.TDPBoostEnabled != null)
-                    {
-                        if (perStateBoost.Value != performanceManager.TDPBoostEnabled.Value)
-                        {
-                            Logger.Info($"Helper-side AC/DC handler: applying TDPBoost={perStateBoost.Value} from per-state {(isOnAC ? "AC" : "DC")} profile");
-                            performanceManager.TDPBoostEnabled.SetValue(perStateBoost.Value);
-                        }
-                    }
+                    ApplyPowerSourceTdpBoost(isOnAC);
                 }
 
                 // Extended fields (build 2080+): CPUBoost / CPUEPP / OSPowerMode /
@@ -299,17 +326,35 @@ namespace XboxGamingBarHelper
                     powerManager.OSPowerMode.SetValue(perStateOsMode.Value);
                 }
 
-                int? perStateFpsLimit = isOnAC ? PowerSourceProfileState.AcFpsLimit : PowerSourceProfileState.DcFpsLimit;
-                if (perStateFpsLimit.HasValue && rtssManager?.FPSLimit != null
-                    && perStateFpsLimit.Value != rtssManager.FPSLimit.Value)
-                {
-                    Logger.Info($"Helper-side AC/DC handler: applying FPSLimit={perStateFpsLimit.Value} from per-state {state} profile");
-                    rtssManager.FPSLimit.SetValue(perStateFpsLimit.Value);
-                }
+                ApplyPowerSourceFpsLimit(isOnAC);
             }
             catch (Exception ex)
             {
                 Logger.Warn($"Helper-side AC/DC handler: reapply TDP threw: {ex.Message}");
+            }
+        }
+
+        private static void ApplyPowerSourceTdpBoost(bool isOnAC)
+        {
+            bool? perStateBoost = isOnAC ? PowerSourceProfileState.AcTdpBoost : PowerSourceProfileState.DcTdpBoost;
+            if (perStateBoost.HasValue && performanceManager.TDPBoostEnabled != null)
+            {
+                if (perStateBoost.Value != performanceManager.TDPBoostEnabled.Value)
+                {
+                    Logger.Info($"Helper-side AC/DC handler: applying TDPBoost={perStateBoost.Value} from per-state {(isOnAC ? "AC" : "DC")} profile");
+                    performanceManager.TDPBoostEnabled.SetValue(perStateBoost.Value);
+                }
+            }
+        }
+
+        private static void ApplyPowerSourceFpsLimit(bool isOnAC)
+        {
+            int? perStateFpsLimit = isOnAC ? PowerSourceProfileState.AcFpsLimit : PowerSourceProfileState.DcFpsLimit;
+            if (perStateFpsLimit.HasValue && rtssManager?.FPSLimit != null
+                && perStateFpsLimit.Value != rtssManager.FPSLimit.Value)
+            {
+                Logger.Info($"Helper-side AC/DC handler: applying FPSLimit={perStateFpsLimit.Value} from per-state {(isOnAC ? "AC" : "DC")} profile");
+                rtssManager.FPSLimit.SetValue(perStateFpsLimit.Value);
             }
         }
     }

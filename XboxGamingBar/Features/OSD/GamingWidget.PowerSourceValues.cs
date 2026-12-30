@@ -121,6 +121,11 @@ namespace XboxGamingBar
                 jsonObj["AcAutoTdpFps"] = Windows.Data.Json.JsonValue.CreateNumberValue(ac.AutoTDPTargetFPS);
                 jsonObj["DcAutoTdpFps"] = Windows.Data.Json.JsonValue.CreateNumberValue(dc.AutoTDPTargetFPS);
 
+                // For full power with an external graphics card: the TDP to use, and whether the
+                // values above differ, for the running game or for the global profile.
+                jsonObj["MaximumTdp"] = Windows.Data.Json.JsonValue.CreateNumberValue(deviceTDPMax);
+                jsonObj["Split"] = Windows.Data.Json.JsonValue.CreateStringValue(hasGameAcDc ? "game" : hasGlobalAcDc ? "global" : "");
+
                 var request = new Windows.Foundation.Collections.ValueSet
                 {
                     { "Command", (int)Shared.Enums.Command.Set },

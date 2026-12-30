@@ -832,7 +832,7 @@ namespace XboxGamingBar
 
                 // Save the change to profile
                 // Use direct save to bypass isApplyingHelperUpdate check - this is a user-initiated action
-                if (!isInitialSync && !isLoadingProfile && SaveCPUEPP && !string.IsNullOrEmpty(currentProfileName))
+                if (!isInitialSync && !isLoadingProfile && SaveCPUEPP && !App.EgpuFullPowerActive && !string.IsNullOrEmpty(currentProfileName))
                 {
                     try
                     {

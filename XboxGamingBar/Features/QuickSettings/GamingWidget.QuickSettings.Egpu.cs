@@ -38,6 +38,7 @@ namespace XboxGamingBar
                 try
                 {
                     if (GetEgpuStatePart(0) != "Connected") egpuConfirmTimer?.Stop();
+                    UpdateEgpuFullPowerVisibility();
                     if (!quickSettingsInitialized) return;
 
                     if (egpuTileShown != IsEgpuPluggedIn)

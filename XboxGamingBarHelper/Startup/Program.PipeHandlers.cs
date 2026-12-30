@@ -1280,6 +1280,14 @@ namespace XboxGamingBarHelper
                         response.Add("Content", $"Error: {ex.Message}");
                     }
                 }
+                else if (functionValue == (int)Function.EgpuFullPowerActive && request.Command == Shared.Enums.Command.Set)
+                {
+                    OnWidgetNoticedFullPower(string.Equals(request.Content?.ToString(), "true", StringComparison.OrdinalIgnoreCase));
+                }
+                else if (IsOutdatedPowerSetting(request) && properties != null)
+                {
+                    response = AnswerOutdatedPowerSetting(request);
+                }
                 else if (properties == null)
                 {
                     // The property registry never came up (a manager failed to initialize, or

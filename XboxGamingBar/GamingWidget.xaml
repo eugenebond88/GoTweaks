@@ -1214,6 +1214,29 @@
                                                TextWrapping="Wrap"
                                                Text="Scope: Global profiles. AC/DC split: Off. Enable Per-Game Profile to set this per game."/>
                                 </StackPanel>
+
+                                <!-- Only there while an external graphics card is plugged in -->
+                                <StackPanel x:Name="EgpuFullPowerPanel" Visibility="Collapsed">
+                                    <Border Height="1" Background="#33FFFFFF" Margin="0,10,0,10"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="Full Power with eGPU"
+                                                       FontSize="13"
+                                                       Foreground="#FFFFFF"/>
+                                            <TextBlock Text="CPU boost, highest TDP and best performance while the card is connected. Your own settings come back afterwards."
+                                                       FontSize="11"
+                                                       Foreground="#888888"
+                                                       TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <ToggleSwitch x:Name="EgpuFullPowerToggle"
+                                                      Grid.Column="1"
+                                                      Style="{StaticResource ModernToggleStyle}" Width="47"/>
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 

@@ -19,6 +19,13 @@ namespace XboxGamingBarHelper.Power
             _initialValue = inValue;
         }
 
+        /// <summary>Writes the value to Windows in any case, also one that it had at startup.</summary>
+        public void Apply(int newValue)
+        {
+            _hasUserModified = true;
+            ForceSetValue(newValue);
+        }
+
         protected override void NotifyPropertyChanged(string propertyName = "")
         {
             base.NotifyPropertyChanged(propertyName);

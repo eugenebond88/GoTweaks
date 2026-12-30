@@ -953,6 +953,7 @@ namespace XboxGamingBarHelper
                 pipeServer.Connected += (s, e) =>
                 {
                     Logger.Info("Widget connected via Named Pipe");
+                    OnWidgetConnectedForFullPower();
                     // Snapshot every saved per-mode fan curve + unlock state so the
                     // widget can populate its cache and let the user edit any mode
                     // without changing the running power mode.
@@ -1806,6 +1807,8 @@ namespace XboxGamingBarHelper
                 legionManager.LegionControllerInputMode,
                 legionManager.LegionMcuFirmwareVersion,
                 egpuManager.State,
+                egpuManager.FullPower,
+                egpuManager.FullPowerActive,
                 // Firmware-backed controls: MUST be in this registry or widget Sets are
                 // dropped with "Property X not found for pipe message" (field 2026-07-23).
                 legionManager.LegionRgbActiveProfile,
@@ -2150,6 +2153,9 @@ namespace XboxGamingBarHelper
                 // may not be connected yet, and Windows Dynamic Lighting may paint over it.
                 legionManager?.ScheduleLightingReapply("startup", 5, 20, 60);
             }
+
+            // After the profile, which would undo it
+            StartEgpuFullPower();
 
             // Legion L/R and scroll wheel mappings, after the profile so they can't delay it
             _ = Task.Run(LoadLegionRemapSettingsAsync);

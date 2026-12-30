@@ -116,8 +116,11 @@ namespace XboxGamingBar
             autoTDPEnabled?.SetValue(AutoTDPToggle.IsOn);
 
             // Save global setting
-            var settings = ApplicationData.Current.LocalSettings;
-            settings.Values["AutoTDPEnabled"] = AutoTDPToggle.IsOn;
+            if (!App.EgpuFullPowerActive)
+            {
+                var settings = ApplicationData.Current.LocalSettings;
+                settings.Values["AutoTDPEnabled"] = AutoTDPToggle.IsOn;
+            }
 
             // Save to profile if AutoTDP saving is enabled
             if (SaveAutoTDP && !isLoadingProfile && !isSwitchingProfile)

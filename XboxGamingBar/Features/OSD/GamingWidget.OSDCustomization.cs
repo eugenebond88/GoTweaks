@@ -1016,6 +1016,7 @@ namespace XboxGamingBar
             // Save and send to helper after debounce
             SaveTDPLimitsToStorage();
             SendTDPLimitsToHelper();
+            SendPowerSourceProfileValuesToHelper(); // holds the maximum too
         }
 
         private void UpdateTDPSliderBounds()

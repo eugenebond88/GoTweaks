@@ -1645,6 +1645,9 @@ namespace XboxGamingBar
             legionControllerInputMode = new LegionControllerInputModeProperty();
             legionMcuFirmwareVersion = new LegionMcuFirmwareVersionProperty();
             egpuState = new WidgetProperty<string>("", null, Shared.Enums.Function.EgpuState);
+            egpuFullPower = new WidgetToggleProperty(false, Shared.Enums.Function.EgpuFullPower, EgpuFullPowerToggle, this);
+            egpuFullPowerActive = new WidgetProperty<bool>(App.EgpuFullPowerActive, null, Shared.Enums.Function.EgpuFullPowerActive);
+            SendEgpuFullPowerNoticed(false); // the controls of a new page don't have the values yet
             overlayFontConflict = new WidgetProperty<string>("", null, Shared.Enums.Function.OverlayFontConflict);
             legionRgbActiveProfile = new LegionRgbActiveProfileProperty();
             legionGamepadModeSelect = new LegionGamepadModeSelectProperty();
@@ -2079,6 +2082,8 @@ namespace XboxGamingBar
                 legionControllerInputMode,
                 legionMcuFirmwareVersion,
                 egpuState,
+                egpuFullPower,
+                egpuFullPowerActive,
                 overlayFontConflict,
                 legionRgbActiveProfile,
                 legionGamepadModeSelect,
@@ -2475,6 +2480,7 @@ namespace XboxGamingBar
                 legionControllerInputMode.PropertyChanged += (s2, e2) => UpdateLegionInputModePill();
             }
             egpuState.PropertyChanged += EgpuState_PropertyChanged;
+            egpuFullPowerActive.PropertyChanged += EgpuFullPowerActive_PropertyChanged;
             overlayFontConflict.PropertyChanged += OverlayFontConflict_PropertyChanged;
             if (legionMcuFirmwareVersion != null)
             {
@@ -4359,6 +4365,8 @@ namespace XboxGamingBar
                 }
             }
 
+            if (App.EgpuFullPowerActive) ActiveProfileText.Text += " + eGPU";
+
             Logger.Info($"Active profile updated to: {ActiveProfileText.Text}");
 
             // Start scrolling animation if text is too long
@@ -4760,6 +4768,7 @@ namespace XboxGamingBar
                     // PropertyChanged (equality-skipped) never fires — without this
                     // call a fresh install would never see the Setup tab at all.
                     UpdateSetupTabStatus();
+                    await UpdateEgpuFullPowerAsync();
                 }
             }
 
@@ -5182,7 +5191,7 @@ namespace XboxGamingBar
 
                     // Update current profile's TDP and mode from helper's synced values
                     // This prevents stale profile values from being loaded in subsequent LoadProfileSettings calls
-                    if (tdp != null && !string.IsNullOrEmpty(currentProfileName))
+                    if (tdp != null && !App.EgpuFullPowerActive && !string.IsNullOrEmpty(currentProfileName))
                     {
                         var profile = GetProfile(currentProfileName);
                         if (profile != null && legionPerformanceMode != null)
@@ -5221,6 +5230,8 @@ namespace XboxGamingBar
                     // Right Stick section never appears. Call once explicitly so the section
                     // shows on first connect when applicable.
                     UpdateViiperStickGyroSectionVisibility();
+
+                    _ = UpdateEgpuFullPowerAsync();
 
                     Logger.Info("[PIPE] Inside dispatcher - post-sync UI updates complete");
                 });

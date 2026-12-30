@@ -139,6 +139,9 @@ namespace XboxGamingBar
                     return;
                 }
 
+                // The helper chooses the TDP then
+                if (App.EgpuFullPowerActive && tdp != null) targetTDPLimit = tdp.Value;
+
                 // Smart check: Only reapply if current hardware TDP differs from target
                 // Parse STAPM limit from currentTdp (format: "STAPM:21W FAST:21W SLOW:21W")
                 int currentStapmLimit = -1;

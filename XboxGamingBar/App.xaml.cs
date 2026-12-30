@@ -33,6 +33,9 @@ namespace XboxGamingBar
         /// </summary>
         public static bool HasEverConnectedToHelper { get; set; } = false;
 
+        /// <summary>Full power with an external graphics card is on. Outlives the widget's page.</summary>
+        public static bool EgpuFullPowerActive { get; set; } = false;
+
         // Track the active GamingWidget instance to prevent multiple instances from handling messages
         private static GamingWidget activeGamingWidget = null;
         private static readonly object activeWidgetLock = new object();

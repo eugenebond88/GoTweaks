@@ -109,6 +109,8 @@ namespace XboxGamingBarHelper
                 return;
             }
 
+            if (egpuFullPower.Keep(settings => settings.CpuBoost = powerManager.CPUBoost.Value)) return;
+
             // TEST [ProfileSaveFlags-CPUBoost]: With ProfileSaveCPUBoost unchecked, toggle
             // CPU Boost in-game. Verify the change goes to GlobalProfile, not the per-game
             // profile. Pre-flag baseline: always wrote to CurrentProfile.
@@ -132,6 +134,8 @@ namespace XboxGamingBarHelper
                 Logger.Debug($"Skipping CPUEPP_PropertyChanged - in profile switch cooldown");
                 return;
             }
+
+            if (egpuFullPower.Keep(settings => settings.CpuEpp = powerManager.CPUEPP.Value)) return;
 
             // TEST [ProfileSaveFlags-CPUEPP]: With ProfileSaveCPUEPP unchecked, change CPU EPP
             // in-game. Verify the change goes to GlobalProfile, not the per-game profile.

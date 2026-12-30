@@ -200,8 +200,11 @@ namespace XboxGamingBar
 
             var profile = GetProfile(profileName);
 
+            // Full power with an eGPU: these values aren't the user's normal settings
+            bool fullPower = App.EgpuFullPowerActive;
+
             // Save only enabled settings
-            if (SaveTDP && TDPSlider != null && TDPModeComboBox != null)
+            if (SaveTDP && !fullPower && TDPSlider != null && TDPModeComboBox != null)
             {
                 int selectedIndex = TDPModeComboBox.SelectedIndex;
                 if (selectedIndex >= 0)
@@ -224,11 +227,11 @@ namespace XboxGamingBar
                     // For preset modes (including user-made), keep the profile's existing TDP value
                 }
             }
-            if (SaveCPUBoost && CPUBoostToggle != null)
+            if (SaveCPUBoost && !fullPower && CPUBoostToggle != null)
             {
                 profile.CPUBoost = CPUBoostToggle.IsOn;
             }
-            if (SaveCPUEPP && CPUEPPSlider != null)
+            if (SaveCPUEPP && !fullPower && CPUEPPSlider != null)
             {
                 profile.CPUEPP = CPUEPPSlider.Value;
             }
@@ -253,7 +256,7 @@ namespace XboxGamingBar
             }
             if (SaveAutoTDP && AutoTDPToggle != null && AutoTDPTargetFPSSlider != null && AutoTDPMinSlider != null && AutoTDPMaxSlider != null)
             {
-                profile.AutoTDPEnabled = AutoTDPToggle.IsOn;
+                if (!fullPower) profile.AutoTDPEnabled = AutoTDPToggle.IsOn;
                 profile.AutoTDPTargetFPS = (int)AutoTDPTargetFPSSlider.Value;
                 profile.AutoTDPMinTDP = (int)AutoTDPMinSlider.Value;
                 profile.AutoTDPMaxTDP = (int)AutoTDPMaxSlider.Value;
@@ -262,7 +265,7 @@ namespace XboxGamingBar
                 // Also update deprecated field for backwards compatibility
                 profile.AutoTDPUseMLMode = AutoTDPControllerModeComboBox?.SelectedIndex > 0;
             }
-            if (SaveOSPowerMode && OSPowerModeComboBox != null)
+            if (SaveOSPowerMode && !fullPower && OSPowerModeComboBox != null)
             {
                 profile.OSPowerMode = OSPowerModeComboBox.SelectedIndex;
             }
@@ -364,7 +367,7 @@ namespace XboxGamingBar
             return (desiredIndex >= 0 && desiredIndex < count) ? desiredIndex : -1;
         }
 
-        private void LoadProfileSettings(string profileName, bool isExplicitSwitch = false)
+        private void LoadProfileSettings(string profileName, bool isExplicitSwitch = false, bool keepDisplay = false)
         {
             if (isLoadingProfile) return;
             isLoadingProfile = true;
@@ -374,11 +377,15 @@ namespace XboxGamingBar
             {
                 var profile = GetProfile(profileName);
 
+                // Full power with an eGPU: the helper chooses CPU boost, EPP, TDP, power mode and
+                // AutoTDP. The controls keep showing its values.
+                bool fullPower = App.EgpuFullPowerActive;
+
                 // For Legion devices: check if we need to switch to Custom mode BEFORE sending any TDP-related settings
                 // This prevents TDP/TDPBoost/EPP from being ignored when helper is still in preset mode
                 bool legionNeedsModeChange = false;
                 bool legionSwitchingToCustom = false;
-                if (legionGoDetected?.Value == true && defaultGameProfileEnabled?.Value != true && !isInitialSync)
+                if (legionGoDetected?.Value == true && defaultGameProfileEnabled?.Value != true && !isInitialSync && !fullPower)
                 {
                     int profileMode = profile.LegionPerformanceMode;
                     int modeIndex = GetProfileTDPModeIndex(profile);
@@ -396,18 +403,21 @@ namespace XboxGamingBar
                     // Set IsUpdatingUI to prevent the slider's ValueChanged from starting debounce timer.
                     // Without this, the slider fires ValueChanged → debounce timer → sends stale LocalSettings
                     // value back to helper, corrupting the per-game profile.
-                    if (tdp != null) tdp.IsUpdatingUI = true;
-                    try
+                    if (!fullPower)
                     {
-                        TDPSlider.Value = profile.TDP;
-                    }
-                    finally
-                    {
-                        if (tdp != null) tdp.IsUpdatingUI = false;
+                        if (tdp != null) tdp.IsUpdatingUI = true;
+                        try
+                        {
+                            TDPSlider.Value = profile.TDP;
+                        }
+                        finally
+                        {
+                            if (tdp != null) tdp.IsUpdatingUI = false;
+                        }
                     }
                     // Only initialize savedCustomTDP from profile's TDP value if the profile was saved in Custom mode
                     // Otherwise we'd be saving a preset's TDP value as the custom TDP value
-                    if (profile.LegionPerformanceMode == 255)
+                    if (profile.LegionPerformanceMode == 255 && !fullPower)
                     {
                         savedCustomTDP = profile.TDP;
                         Logger.Debug($"Initialized savedCustomTDP from profile (Custom mode): {savedCustomTDP}W");
@@ -425,7 +435,7 @@ namespace XboxGamingBar
                     // hardcoded 15 W default after every reboot because widget-owned TDP is skipped in
                     // batch sync, then this push overwrites helper's global.xml value before the user
                     // even touches the slider.
-                    if (legionGoDetected?.Value != true && !isApplyingHelperUpdate && !isInitialSync)
+                    if (legionGoDetected?.Value != true && !isApplyingHelperUpdate && !isInitialSync && !fullPower)
                     {
                         tdp?.ForceSetValue((int)profile.TDP);
                     }
@@ -466,7 +476,7 @@ namespace XboxGamingBar
                     }
                     finally { isLoadingTDPBoostSettings = false; }
                 }
-                if (SaveCPUBoost)
+                if (SaveCPUBoost && !fullPower)
                 {
                     CPUBoostToggle.IsOn = profile.CPUBoost;
                     // Send to helper explicitly — skip when helper triggered the switch
@@ -475,7 +485,7 @@ namespace XboxGamingBar
                         cpuBoost?.SetValue(profile.CPUBoost);
                     }
                 }
-                if (SaveCPUEPP)
+                if (SaveCPUEPP && !fullPower)
                 {
                     // Set IsUpdatingUI to prevent EPP slider debounce timer
                     if (cpuEPP != null) cpuEPP.IsUpdatingUI = true;
@@ -561,7 +571,7 @@ namespace XboxGamingBar
                         // For game profiles, use the helper's synced property value.
                         // The widget's profile may be stale (e.g., AutoTDP=false saved during game close
                         // when helper restored global values). The helper is the source of truth.
-                        bool autoTDPState = profileName.StartsWith("Game_") && autoTDPEnabled != null
+                        bool autoTDPState = (fullPower || profileName.StartsWith("Game_")) && autoTDPEnabled != null
                             ? autoTDPEnabled.Value
                             : profile.AutoTDPEnabled;
                         AutoTDPToggle.IsOn = autoTDPState;
@@ -595,7 +605,7 @@ namespace XboxGamingBar
                         isLoadingAutoTDPSettings = false;
                     }
                 }
-                if (SaveOSPowerMode)
+                if (SaveOSPowerMode && !fullPower)
                 {
                     isLoadingOSPowerMode = true;
                     try
@@ -618,7 +628,12 @@ namespace XboxGamingBar
                 // - Default Game Profile is active (DGP controls TDP)
                 // - Initial sync is in progress (let helper's value take precedence - DGP state not yet known)
                 Logger.Info($"LoadProfileSettings Legion check: legionGoDetected={legionGoDetected?.Value}, LegionPerformanceModeComboBox={LegionPerformanceModeComboBox != null}, TDPModeComboBox={TDPModeComboBox != null}, defaultGameProfileEnabled={defaultGameProfileEnabled?.Value}, isInitialSync={isInitialSync}");
-                if (legionGoDetected?.Value == true && LegionPerformanceModeComboBox != null && TDPModeComboBox != null && defaultGameProfileEnabled?.Value != true && !isInitialSync)
+                if (fullPower)
+                {
+                    // Back in a global profile there is no mode left to return to
+                    if (!profileName.StartsWith("Game_")) savedLegionPerformanceMode = -1;
+                }
+                else if (legionGoDetected?.Value == true && LegionPerformanceModeComboBox != null && TDPModeComboBox != null && defaultGameProfileEnabled?.Value != true && !isInitialSync)
                 {
                     int[] modeValues = { 1, 2, 3, 255 }; // Quiet, Balanced, Performance, Custom
 
@@ -826,7 +841,7 @@ namespace XboxGamingBar
                 }
 
                 // HDR
-                if (SaveHDR)
+                if (SaveHDR && !keepDisplay)
                 {
                     // Only apply HDR if:
                     // 1. This is an explicit profile switch (game detected/closed), OR
@@ -848,7 +863,7 @@ namespace XboxGamingBar
                 }
 
                 // Resolution
-                if (SaveResolution)
+                if (SaveResolution && !keepDisplay)
                 {
                     // Only apply Resolution if:
                     // 1. This is an explicit profile switch (game detected/closed), OR
@@ -878,7 +893,7 @@ namespace XboxGamingBar
                 }
 
                 // Refresh Rate
-                if (SaveRefreshRate)
+                if (SaveRefreshRate && !keepDisplay)
                 {
                     // Only apply Refresh Rate if:
                     // 1. This is an explicit profile switch (game detected/closed), OR

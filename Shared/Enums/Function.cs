@@ -624,5 +624,9 @@
 
         // The controller's input goes to the widget. The widget renews it while that is so.
         WidgetHasInput,             // int 0/1 - widget to helper only
+
+        // Full power while an external graphics card is connected.
+        EgpuFullPower,              // bool - the switch, persisted helper-side, default true
+        EgpuFullPowerActive,        // bool - read-only, the widget sends back whether it has noticed
     }
 }

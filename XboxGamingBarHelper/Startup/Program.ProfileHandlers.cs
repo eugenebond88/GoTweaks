@@ -161,6 +161,8 @@ namespace XboxGamingBarHelper
 
             if (sender == autoTDPManager.Enabled)
             {
+                if (egpuFullPower.Keep(settings => settings.AutoTdp = autoTDPManager.Enabled.Value)) return;
+
                 RouteProfileSave(saveToProfile, "AutoTDPEnabled",
                     cur => cur.AutoTDPEnabled = autoTDPManager.Enabled.Value,
                     glo => glo.AutoTDPEnabled = autoTDPManager.Enabled.Value);
@@ -514,6 +516,8 @@ namespace XboxGamingBarHelper
             {
                 ApplyLegionControllerSettingsFromProfile();
             }
+
+            egpuFullPower.Reapply("global profile applied");
         }
 
         private static void CurrentProfile_PropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -592,6 +596,8 @@ namespace XboxGamingBarHelper
                         {
                             ApplyLegionControllerSettingsFromProfile();
                         }
+
+                        egpuFullPower.Reapply("profile applied");
                     }
                     finally
                     {
@@ -684,6 +690,7 @@ namespace XboxGamingBarHelper
                     performanceManager.SetTDP(performanceManager.TDP.Value);
                     powerManager.CPUBoost.SetValue(gameProfile.CPUBoost);
                     powerManager.CPUEPP.SetValue(gameProfile.CPUEPP);
+                    egpuFullPower.Reapply("game profile applied");
                 }
                 else
                 {
@@ -761,6 +768,8 @@ namespace XboxGamingBarHelper
                 Logger.Debug($"Skipping TDP_PropertyChanged - Default Game Profile is active (TDP={performanceManager.TDP})");
                 return;
             }
+
+            if (egpuFullPower.Keep(settings => settings.Tdp = performanceManager.TDP.Value)) return;
 
             // TEST [ProfileSaveFlags-TDP]: With ProfileSaveTDP unchecked in the widget, change
             // TDP while a per-game profile is active. Expect the change to land in GlobalProfile
@@ -918,6 +927,8 @@ namespace XboxGamingBarHelper
                             {
                                 ApplyLegionControllerSettingsFromProfile();
                             }
+
+                            egpuFullPower.Reapply("game profile applied");
 
                             Logger.Info($"Applied per-game profile settings for {systemManager.RunningGame.Value.GameId.Name}: TDP={runningGameProfile.TDP}, AutoTDP={runningGameProfile.AutoTDPEnabled}");
                         }

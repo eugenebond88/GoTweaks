@@ -2333,7 +2333,12 @@ namespace XboxGamingBar
                         isLoadingAutoTDPSettings = true;
                         try
                         {
-                            if (SaveAutoTDP)
+                            if (App.EgpuFullPowerActive)
+                            {
+                                // The helper's value, not the profile's
+                                AutoTDPToggle.IsOn = autoTDPEnabled?.Value == true;
+                            }
+                            else if (SaveAutoTDP)
                             {
                                 var profile = GetProfile(currentProfileName);
                                 // When helper is syncing mode, use the helper's property value.
@@ -2392,7 +2397,9 @@ namespace XboxGamingBar
                 // Profile loads set TDPSlider.Value but not TDPProperty.Value.
                 // Without this sync, Slider_ValueChanged comparison (newValue != Value) fails
                 // because the property's Value doesn't match what the user sees on screen.
-                if (tdp != null)
+                // With full power for the eGPU only when the user chose Custom mode. Otherwise the
+                // slider can still show the TDP from before.
+                if (tdp != null && !(App.EgpuFullPowerActive && (isHelperModeSync || isInitialSync)))
                 {
                     int currentSliderValue = (int)TDPSlider.Value;
                     tdp.StopDebounceTimer(); // Cancel any pending debounce

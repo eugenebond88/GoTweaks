@@ -240,6 +240,8 @@ namespace XboxGamingBarHelper
             // Performance mode (for per-game TDP mode switching)
             else if (sender == legionManager?.LegionPerformanceMode)
             {
+                if (egpuFullPower.Keep(settings => settings.TdpMode = legionManager.LegionPerformanceMode.Value)) return;
+
                 Logger.Info($"Saving LegionPerformanceMode to profile {profileName}");
                 profileManager.CurrentProfile.LegionPerformanceMode = legionManager.LegionPerformanceMode.Value;
                 // Also save directly to GlobalProfile to ensure it's always in sync
