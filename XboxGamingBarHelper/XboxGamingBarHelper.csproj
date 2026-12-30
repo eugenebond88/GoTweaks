@@ -451,6 +451,7 @@
     <Compile Include="AMD\Properties\AMDRadeonChillProperties.cs" />
     <Compile Include="AMD\Properties\AMDRadeonSuperResolutionProperties.cs" />
     <Compile Include="AMD\Properties\AMDImageSharpeningProperties.cs" />
+    <Compile Include="AMD\Properties\AMDFsrOverrideProperties.cs" />
     <Compile Include="AMD\Properties\AMDDisplayColorProperties.cs" />
     <Compile Include="LosslessScaling\LosslessScalingManager.cs" />
     <Compile Include="LosslessScaling\Properties\LosslessScalingProperties.cs" />
@@ -462,6 +463,7 @@
     <Compile Include="AMD\Settings\AMDRadeonChillSetting.cs" />
     <Compile Include="AMD\Settings\AMDRadeonSuperResolutionSetting.cs" />
     <Compile Include="AMD\Settings\AMDImageSharpeningSetting.cs" />
+    <Compile Include="AMD\Settings\AMDFsrOverrideSetting.cs" />
     <Compile Include="AMD\Settings\AMDDisplayCustomColorSetting.cs" />
     <Compile Include="Core\HelperProperties.cs" />
     <Compile Include="Core\HelperProperty.cs" />
@@ -634,8 +636,10 @@
     <Compile Include="Settings\ProfileCustomGamePathProperty.cs" />
     <Compile Include="Settings\ProfileGamesOnlyProperty.cs" />
     <Compile Include="Settings\ProfileBlacklistPathsProperty.cs" />
+    <Compile Include="PresentMon\EventSession.cs" />
     <Compile Include="PresentMon\FrameLimitJudge.cs" />
     <Compile Include="PresentMon\FrameMarkerListener.cs" />
+    <Compile Include="PresentMon\Fsr4Watcher.cs" />
     <Compile Include="PresentMon\GameThreadLoad.cs" />
     <Compile Include="PresentMon\InputDelay.cs" />
     <Compile Include="PresentMon\OnePercentLow.cs" />

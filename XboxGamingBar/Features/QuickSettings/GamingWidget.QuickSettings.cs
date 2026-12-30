@@ -347,6 +347,7 @@ namespace XboxGamingBar
             AddTileDefinition("RIS", "RIS", "\uE71E", order: order++);
             AddTileDefinition("AFMF", "AFMF", "\uEB9D", order: order++);
             AddTileDefinition("AntiLag", "Anti-Lag", "\uF42F", order: order++);
+            AddTileDefinition(FsrTileId, "FSR Override", "\uE8A3", order: order++);
 
             // Row 5 - Scaling/Quality
             AddTileDefinition("LosslessScaling", "Lossless", "\uEA5F", order: order++);

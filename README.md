@@ -44,6 +44,7 @@ That's it. To open GoTweaks later, press `Win + G` and pick it from the widget m
 **With AMD Radeon graphics**
 
 - Radeon Super Resolution, Fluid Motion Frames, Anti-Lag, Boost, Chill and Image Sharpening
+- FSR Override tile: games with FSR 3.1 or newer can use the FSR 4 of the graphics driver. The overlay shows when FSR 4 is running, and whether it is the Lite model.
 
 **With an external graphics card (eGPU)**
 

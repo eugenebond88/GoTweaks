@@ -1614,6 +1614,8 @@ namespace XboxGamingBarHelper
                 amdManager.AMDImageSharpeningEnabled,
                 amdManager.AMDImageSharpeningSupported,
                 amdManager.AMDImageSharpeningSharpness,
+                amdManager.AMDFsrOverrideSupported,
+                amdManager.AMDFsrOverrideEnabled,
                 amdManager.AMDDisplayBrightnessSupported,
                 amdManager.AMDDisplayBrightness,
                 amdManager.AMDDisplayContrastSupported,

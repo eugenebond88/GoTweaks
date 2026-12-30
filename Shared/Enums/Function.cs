@@ -628,5 +628,9 @@
         // Full power while an external graphics card is connected.
         EgpuFullPower,              // bool - the switch, persisted helper-side, default true
         EgpuFullPowerActive,        // bool - read-only, the widget sends back whether it has noticed
+
+        // The AMD driver gives games its own FSR 4 in place of theirs. Counts from a game's next start.
+        AMDFsrOverrideSupported,    // bool - read-only
+        AMDFsrOverrideEnabled,      // bool
     }
 }

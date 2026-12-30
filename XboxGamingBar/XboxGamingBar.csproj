@@ -519,6 +519,9 @@
     <Compile Include="Features\Profile\GamingWidget.EgpuFullPower.cs">
       <DependentUpon>GamingWidget.xaml.cs</DependentUpon>
     </Compile>
+    <Compile Include="Features\QuickSettings\GamingWidget.QuickSettings.Fsr.cs">
+      <DependentUpon>GamingWidget.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Features\QuickSettings\GamingWidget.QuickSettings.Egpu.cs">
       <DependentUpon>GamingWidget.xaml.cs</DependentUpon>
     </Compile>

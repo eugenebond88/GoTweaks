@@ -188,6 +188,9 @@ namespace XboxGamingBar
                             case "ActionHibernate":
                                 ExecuteHibernate();
                                 break;
+                            case FsrTileId:
+                                ToggleFsrOverride();
+                                break;
                             case EgpuTileId:
                                 HandleEgpuTile();
                                 break;

@@ -26,6 +26,7 @@ namespace XboxGamingBarHelper.AMD
         private DateTime lastAntiLagChange = DateTime.MinValue;
         private DateTime lastChillChange = DateTime.MinValue;
         private DateTime lastBoostChange = DateTime.MinValue;
+        private DateTime lastFsrOverrideChange = DateTime.MinValue;
         private const int CHANGE_COOLDOWN_MS = 2000; // 2 second cooldown
 
         internal AMD3DSettingsChangedListener(AMDManager inAMDManager) : base()
@@ -67,6 +68,11 @@ namespace XboxGamingBarHelper.AMD
         {
             lastBoostChange = DateTime.Now;
             Logger.Debug("Boost change notified - cooldown started");
+        }
+
+        public void NotifyFsrOverrideChanged()
+        {
+            lastFsrOverrideChange = DateTime.Now;
         }
 
         public override bool On3DSettingsChanged(IADLX3DSettingsChangedEvent p3DSettingsChangedEvent)
@@ -175,6 +181,18 @@ namespace XboxGamingBarHelper.AMD
                         Logger.Info($"RIS state changed externally to {isEnabled}");
                         amdManager.AMDImageSharpeningEnabled.SetValue(isEnabled);
                     }
+                }
+            }
+
+            // The event passed here is too old a version to tell whether it is this one.
+            if (amdManager.AMDFsrOverrideSetting != null
+                && (DateTime.Now - lastFsrOverrideChange).TotalMilliseconds >= CHANGE_COOLDOWN_MS)
+            {
+                var isEnabled = amdManager.AMDFsrOverrideSetting.IsEnabled();
+                if (amdManager.AMDFsrOverrideEnabled != isEnabled)
+                {
+                    Logger.Info($"FSR override changed externally to {isEnabled}");
+                    amdManager.AMDFsrOverrideEnabled.SetValue(isEnabled);
                 }
             }
 

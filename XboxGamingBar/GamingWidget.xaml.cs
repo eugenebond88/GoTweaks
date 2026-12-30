@@ -1500,6 +1500,8 @@ namespace XboxGamingBar
             amdRadeonChillMaxFPSProperty = new AMDRadeonChillMaxFPSProperty(AMDRadeonChillMaxFPSSlider, this);
             amdImageSharpeningEnabled = new AMDImageSharpeningEnabledProperty(AMDImageSharpeningToggle, this);
             amdImageSharpeningSupported = new AMDImageSharpeningSupportedProperty(AMDImageSharpeningToggle, this);
+            amdFsrOverrideSupported = new WidgetProperty<bool>(false, null, Shared.Enums.Function.AMDFsrOverrideSupported);
+            amdFsrOverrideEnabled = new WidgetProperty<bool>(false, null, Shared.Enums.Function.AMDFsrOverrideEnabled);
             amdImageSharpeningSharpness = new AMDImageSharpeningSharpnessProperty(AMDImageSharpeningSlider, this);
             amdDisplayBrightnessSupported = new AMDDisplayBrightnessSupportedProperty(AMDDisplayBrightnessSlider, this);
             amdDisplayBrightness = new AMDDisplayBrightnessProperty(AMDDisplayBrightnessSlider, this);
@@ -1919,6 +1921,8 @@ namespace XboxGamingBar
                 amdRadeonChillMaxFPSProperty,
                 amdImageSharpeningEnabled,
                 amdImageSharpeningSupported,
+                amdFsrOverrideSupported,
+                amdFsrOverrideEnabled,
                 amdImageSharpeningSharpness,
                 amdDisplayBrightnessSupported,
                 amdDisplayBrightness,
@@ -2376,6 +2380,8 @@ namespace XboxGamingBar
             amdRadeonAntiLagSupported.PropertyChanged += QuickSettingsProperty_Changed;
             amdRadeonChillSupported.PropertyChanged += QuickSettingsProperty_Changed;
             amdImageSharpeningSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdFsrOverrideSupported.PropertyChanged += QuickSettingsProperty_Changed;
+            amdFsrOverrideEnabled.PropertyChanged += QuickSettingsProperty_Changed;
             if (displayOrientation != null)
                 displayOrientation.PropertyChanged += QuickSettingsProperty_Changed;
             if (losslessScalingEnabled != null)

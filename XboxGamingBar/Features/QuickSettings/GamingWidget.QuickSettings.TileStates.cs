@@ -1238,6 +1238,7 @@ namespace XboxGamingBar
                     }
                 }
 
+                UpdateFsrTile(accentForeground, offForeground);
                 UpdateEgpuTile(accentForeground, offForeground);
 
                 // Re-evaluate scrolling for every tile whose state text may have

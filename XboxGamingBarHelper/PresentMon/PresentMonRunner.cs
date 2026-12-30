@@ -117,7 +117,11 @@ namespace XboxGamingBarHelper.PresentMon
                 ResetColumns();
                 _metrics.Reset();
                 SpawnUnlocked();
-                if (_active) _markers.Start(processId);
+                if (_active)
+                {
+                    _markers.Start(processId);
+                    _signs.Start(processId, _targetExe);
+                }
             }
         }
 
@@ -137,6 +141,7 @@ namespace XboxGamingBarHelper.PresentMon
             try { _heartbeatTimer?.Dispose(); } catch { }
             _heartbeatTimer = null;
             _markers.Stop();
+            _signs.Stop();
 
             if (_process != null)
             {

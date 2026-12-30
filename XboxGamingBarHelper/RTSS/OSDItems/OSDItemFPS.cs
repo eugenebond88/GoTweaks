@@ -80,6 +80,8 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             {
                 case UpscalerKind.DLSS: return "DLSS Upscaling";
                 case UpscalerKind.DLSSRayReconstruction: return "DLSS RR";
+                case UpscalerKind.FSR4: return "FSR 4 Upscaling";
+                case UpscalerKind.FSR4Lite: return "FSR 4 Lite Upscaling";
                 default: return null;
             }
         }

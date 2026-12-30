@@ -471,6 +471,7 @@ namespace XboxGamingBar
                 case "RSR": return amdRadeonSuperResolutionSupported?.Value != true;
                 case "AntiLag": return amdRadeonAntiLagSupported?.Value != true;
                 case "RadeonChill": return amdRadeonChillSupported?.Value != true;
+                case FsrTileId: return amdFsrOverrideSupported?.Value != true;
                 default: return false;
             }
         }

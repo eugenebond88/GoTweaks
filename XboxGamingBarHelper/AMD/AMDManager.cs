@@ -229,6 +229,11 @@ namespace XboxGamingBarHelper.AMD
             get { return amdImageSharpeningSharpness; }
         }
 
+        // Null if the driver doesn't have it.
+        internal AMDFsrOverrideSetting AMDFsrOverrideSetting { get; private set; }
+        public AMDFsrOverrideSupportedProperty AMDFsrOverrideSupported { get; private set; }
+        public AMDFsrOverrideEnabledProperty AMDFsrOverrideEnabled { get; private set; }
+
         // Display Color Properties
         private AMDDisplayBrightnessSupportedProperty amdDisplayBrightnessSupported;
         public AMDDisplayBrightnessSupportedProperty AMDDisplayBrightnessSupported
@@ -582,6 +587,8 @@ namespace XboxGamingBarHelper.AMD
                 amdImageSharpeningSharpness = new AMDImageSharpeningSharpnessProperty(0, this);
             }
 
+            InitializeFsrOverride();
+
             Logger.Info("Get AMD Display Custom Color.");
             // Get display list and find a display that supports custom color
             var displayListPointer = ADLX.new_displayListP_Ptr();
@@ -733,6 +740,35 @@ namespace XboxGamingBarHelper.AMD
             threeDSettingsChangedHandling.Add3DSettingsEventListener(amd3DSettingsChangedListener);
         }
 
+        /// <summary>The driver's FSR override, known to ADLX since 1.5.</summary>
+        private void InitializeFsrOverride()
+        {
+            if (adlxInternalGPU == null) return;
+            try
+            {
+                Logger.Info("Get AMD FSR override.");
+                var services = AMDUtilities.GetInterface(p => adlx3DSettingsServices.QueryInterface(
+                    IADLX3DSettingsServices3.IID(), new SWIGTYPE_p_p_void(p, false)));
+                if (services == IntPtr.Zero) return;
+
+                var fsr = AMDUtilities.GetInterface(p => new IADLX3DSettingsServices3(services, false).GetFidelityFXSuperResolution(
+                    adlxInternalGPU, new SWIGTYPE_p_p_adlx__IADLX3DFidelityFXSuperResolution(p, false)));
+                if (fsr == IntPtr.Zero) return;
+
+                var setting = new AMDFsrOverrideSetting(new IADLX3DFidelityFXSuperResolution(fsr, false));
+                bool isSupported = setting.IsSupported();
+                bool isEnabled = isSupported && setting.IsEnabled();
+                Logger.Info($"FSR override: supported={isSupported}, enabled={isEnabled}");
+                if (isSupported) AMDFsrOverrideSetting = setting;
+                AMDFsrOverrideSupported = new AMDFsrOverrideSupportedProperty(isSupported, this);
+                AMDFsrOverrideEnabled = new AMDFsrOverrideEnabledProperty(isEnabled, this);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"FSR override unavailable: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
         /// <summary>
         /// Runs InitializeAdlxCore on a background thread with a hard timeout so
         /// a native ADLX probe hang (issue #90) can't wedge the manager-init
@@ -818,6 +854,8 @@ namespace XboxGamingBarHelper.AMD
                 amdImageSharpeningSupported = amdImageSharpeningSupported ?? new AMDImageSharpeningSupportedProperty(false, this);
                 amdImageSharpeningEnabled = amdImageSharpeningEnabled ?? new AMDImageSharpeningEnabledProperty(false, this);
                 amdImageSharpeningSharpness = amdImageSharpeningSharpness ?? new AMDImageSharpeningSharpnessProperty(0, this);
+                AMDFsrOverrideSupported = AMDFsrOverrideSupported ?? new AMDFsrOverrideSupportedProperty(false, this);
+                AMDFsrOverrideEnabled = AMDFsrOverrideEnabled ?? new AMDFsrOverrideEnabledProperty(false, this);
                 amdDisplayBrightnessSupported = amdDisplayBrightnessSupported ?? new AMDDisplayBrightnessSupportedProperty(false, this);
                 amdDisplayBrightness = amdDisplayBrightness ?? new AMDDisplayBrightnessProperty(0, this);
                 amdDisplayContrastSupported = amdDisplayContrastSupported ?? new AMDDisplayContrastSupportedProperty(false, this);
@@ -928,6 +966,7 @@ namespace XboxGamingBarHelper.AMD
                 amdRadeonSuperResolutionSetting?.Dispose();
                 amdFluidMotionFrameSetting?.Dispose();
                 amdImageSharpeningSetting?.Dispose();
+                AMDFsrOverrideSetting?.Dispose();
                 amdDisplayCustomColorSetting?.Dispose();
                 adlxHelper?.Dispose();
                 Logger.Info("AMDManager: ADLX resources disposed");

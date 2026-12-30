@@ -1,11 +1,33 @@
 ﻿using NLog;
 using System;
+using System.Runtime.InteropServices;
 
 namespace XboxGamingBarHelper.AMD
 {
     internal static class AMDUtilities
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+
+        /// <summary>
+        /// Calls an ADLX function that hands out an interface through a pointer.
+        /// </summary>
+        /// <returns>Zero if it failed.</returns>
+        internal static IntPtr GetInterface(Func<IntPtr, ADLX_RESULT> func)
+        {
+            IntPtr pointer = Marshal.AllocHGlobal(IntPtr.Size);
+            try
+            {
+                Marshal.WriteIntPtr(pointer, IntPtr.Zero);
+                var result = func(pointer);
+                if (result == ADLX_RESULT.ADLX_OK) return Marshal.ReadIntPtr(pointer);
+                Logger.Info($"No AMD interface: {result}");
+                return IntPtr.Zero;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(pointer);
+            }
+        }
 
         internal static bool GetBoolValue(GetBool func)
         {

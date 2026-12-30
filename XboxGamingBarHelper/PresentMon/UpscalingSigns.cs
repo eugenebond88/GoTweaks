@@ -10,13 +10,14 @@ namespace XboxGamingBarHelper.PresentMon
     /// <summary>Where the frames between the game's own come from.</summary>
     internal enum FrameGenerationKind { Unknown, DLSS, FSR, XeSS, AFMF, LosslessScaling }
 
-    /// <summary>What enlarges the game's picture. FSR and XeSS can't be told from no upscaling.</summary>
-    internal enum UpscalerKind { Unknown, DLSS, DLSSRayReconstruction }
+    /// <summary>What enlarges the game's picture. Older FSR and XeSS can't be told from no upscaling.</summary>
+    internal enum UpscalerKind { Unknown, DLSS, DLSSRayReconstruction, FSR4, FSR4Lite }
 
     /// <summary>
-    /// Finds out what a game uses to upscale and to generate frames, from two signs that can be
+    /// Finds out what a game uses to upscale and to generate frames, from signs that can be
     /// seen without changing the game:
     ///   - NVIDIA's driver tells for each program which parts of DLSS are being computed;
+    ///   - for FSR 4 see <see cref="Fsr4Watcher"/>;
     ///   - the frame generation libraries give their threads names.
     /// The libraries a game has loaded say nothing: many load all of them at start.
     /// </summary>
@@ -31,10 +32,16 @@ namespace XboxGamingBarHelper.PresentMon
         private long nextDriverTry;
         private int processId;
         private ICollection<long> threadIds;
-        private long upscalingSeen, rayReconstructionSeen;
+        private long upscalingSeen, rayReconstructionSeen, fsr4Seen;
+        private UpscalerKind fsr4Model;
         private bool isDlssGenerating;
+        private readonly Fsr4Watcher fsr4 = new Fsr4Watcher();
 
         public UpscalerKind Upscaler { get; private set; }
+
+        public void Start(int gameProcessId, string gameExeName) => fsr4.Start(gameProcessId, gameExeName);
+
+        public void Stop() => fsr4.Stop();
 
         /// <summary>Looks at the game. Call about once a second.</summary>
         /// <param name="gameThreadIds">Its threads, null if unknown.</param>
@@ -43,7 +50,7 @@ namespace XboxGamingBarHelper.PresentMon
             if (gameProcessId != processId)
             {
                 processId = gameProcessId;
-                upscalingSeen = rayReconstructionSeen = 0;
+                upscalingSeen = rayReconstructionSeen = fsr4Seen = 0;
             }
             threadIds = gameThreadIds;
 
@@ -56,9 +63,17 @@ namespace XboxGamingBarHelper.PresentMon
                 isDlssGenerating = (frameGeneration & IsEvaluated) != 0;
             }
 
+            var model = fsr4.Sample();
+            if (model != UpscalerKind.Unknown)
+            {
+                fsr4Model = model;
+                fsr4Seen = now;
+            }
+
             // Ray reconstruction upscales too, in place of the normal upscaler.
             var upscaler = IsRecent(rayReconstructionSeen, now) ? UpscalerKind.DLSSRayReconstruction
                 : IsRecent(upscalingSeen, now) ? UpscalerKind.DLSS
+                : IsRecent(fsr4Seen, now) ? fsr4Model
                 : UpscalerKind.Unknown;
             if (upscaler != Upscaler) Logger.Info($"UpscalingSigns: upscaler {upscaler} in {gameProcessId}");
             Upscaler = upscaler;
