@@ -905,6 +905,9 @@ namespace XboxGamingBarHelper.Labs
         [DllImport("hid.dll", SetLastError = true)]
         private static extern int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities);
 
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_FlushQueue(SafeFileHandle hidDeviceObject);
+
         [StructLayout(LayoutKind.Sequential)]
         private struct HIDP_CAPS
         {
@@ -2731,6 +2734,24 @@ namespace XboxGamingBarHelper.Labs
         }
 
         /// <summary>
+        /// True for the interface of the controller that takes commands and sends the button data.
+        /// The others are its gamepad, touchpad, mouse and lighting.
+        /// </summary>
+        private static bool IsCommandInterface(SafeFileHandle handle)
+        {
+            if (!HidD_GetPreparsedData(handle, out IntPtr preparsedData)) return false;
+            try
+            {
+                return HidP_GetCaps(preparsedData, out HIDP_CAPS caps) == HIDP_STATUS_SUCCESS
+                    && caps.UsagePage == 0xFFA0 && caps.InputReportByteLength == 64 && caps.OutputReportByteLength == 64;
+            }
+            finally
+            {
+                HidD_FreePreparsedData(preparsedData);
+            }
+        }
+
+        /// <summary>
         /// Probes a HID device to verify it sends the correct Legion format reports.
         /// If the controller is uninitialized (04:3C:74), sends initialization command.
         /// After initialization, controller should send 04:00:A1 format.
@@ -2760,6 +2781,23 @@ namespace XboxGamingBarHelper.Labs
                 // Reduced from 10 to 5 attempts (still enough for initialization)
                 for (int attempt = 0; attempt < 5; attempt++)
                 {
+                    // A controller that sends its button data has answered by now. The data can be
+                    // switched off, seen after an uninstall and reinstall. Then there is
+                    // only a status report (04:00:B0) every 5 s, until someone switches it on.
+                    if (attempt == 2 && !initializationAttempted && hasWriteAccess && !isGoSController && IsCommandInterface(handle))
+                    {
+                        Logger.Info("LegionButtonMonitor: Controller sends no button data, switching it on");
+                        // As for a new connection, or InitializeController sends only a part
+                        _hasWriteAccess = true;
+                        _highQualityGyroConfigured = false;
+                        _reportStreamWoken = false;
+                        if (InitializeController(handle))
+                        {
+                            Thread.Sleep(300);
+                            HidD_FlushQueue(handle); // the replies to the commands
+                        }
+                    }
+
                     // Reset event before each overlapped operation
                     ResetEvent(eventHandle);
                     var overlapped = new NativeOverlapped { EventHandle = eventHandle };
