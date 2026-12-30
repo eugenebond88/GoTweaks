@@ -215,6 +215,43 @@ namespace XboxGamingBarHelper
 
             Logger.Info($"Applying Legion controller settings from profile: {profileName}");
 
+            // Desktop Controls has a layout of its own, the profile's comes back after it
+            if (desktopControls?.Active != true) ApplyControllerLayoutFromProfile();
+
+            // Lighting settings - apply color, brightness, and speed BEFORE mode
+            // to prevent flash to white when mode is applied with old/default color
+            if (!string.IsNullOrEmpty(profile.LegionLightColor))
+            {
+                Logger.Debug($"Applying LegionLightColor: {profile.LegionLightColor}");
+                legionManager.LegionLightColor.SetValue(profile.LegionLightColor);
+            }
+            if (profile.LegionLightBrightness.HasValue)
+            {
+                Logger.Debug($"Applying LegionLightBrightness: {profile.LegionLightBrightness.Value}");
+                legionManager.LegionLightBrightness.SetValue(profile.LegionLightBrightness.Value);
+            }
+            if (profile.LegionLightSpeed.HasValue)
+            {
+                Logger.Debug($"Applying LegionLightSpeed: {profile.LegionLightSpeed.Value}");
+                legionManager.LegionLightSpeed.SetValue(profile.LegionLightSpeed.Value);
+            }
+            // Apply mode last so it uses the updated color/brightness/speed
+            if (profile.LegionLightMode.HasValue)
+            {
+                Logger.Debug($"Applying LegionLightMode: {profile.LegionLightMode.Value}");
+                legionManager.LegionLightMode.SetValue(profile.LegionLightMode.Value);
+            }
+            if (profile.LegionPowerLight.HasValue)
+            {
+                Logger.Debug($"Applying LegionPowerLight: {profile.LegionPowerLight.Value}");
+                legionManager.LegionPowerLight.SetValue(profile.LegionPowerLight.Value);
+            }
+        }
+
+        private static void ApplyControllerLayoutFromProfile()
+        {
+            var profile = profileManager.CurrentProfile;
+
             // Button mappings - skip empty/null fields (not configured in profile).
             // An explicit disabled mapping like {"Type":0,"GamepadAction":0,...} MUST be
             // applied so the hardware clear command is sent; otherwise buttons like Desktop
@@ -373,35 +410,6 @@ namespace XboxGamingBarHelper
             {
                 Logger.Debug($"Applying LegionVibrationMode: {profile.LegionVibrationMode.Value}");
                 legionManager.LegionVibrationMode.SetValue(profile.LegionVibrationMode.Value);
-            }
-
-            // Lighting settings - apply color, brightness, and speed BEFORE mode
-            // to prevent flash to white when mode is applied with old/default color
-            if (!string.IsNullOrEmpty(profile.LegionLightColor))
-            {
-                Logger.Debug($"Applying LegionLightColor: {profile.LegionLightColor}");
-                legionManager.LegionLightColor.SetValue(profile.LegionLightColor);
-            }
-            if (profile.LegionLightBrightness.HasValue)
-            {
-                Logger.Debug($"Applying LegionLightBrightness: {profile.LegionLightBrightness.Value}");
-                legionManager.LegionLightBrightness.SetValue(profile.LegionLightBrightness.Value);
-            }
-            if (profile.LegionLightSpeed.HasValue)
-            {
-                Logger.Debug($"Applying LegionLightSpeed: {profile.LegionLightSpeed.Value}");
-                legionManager.LegionLightSpeed.SetValue(profile.LegionLightSpeed.Value);
-            }
-            // Apply mode last so it uses the updated color/brightness/speed
-            if (profile.LegionLightMode.HasValue)
-            {
-                Logger.Debug($"Applying LegionLightMode: {profile.LegionLightMode.Value}");
-                legionManager.LegionLightMode.SetValue(profile.LegionLightMode.Value);
-            }
-            if (profile.LegionPowerLight.HasValue)
-            {
-                Logger.Debug($"Applying LegionPowerLight: {profile.LegionPowerLight.Value}");
-                legionManager.LegionPowerLight.SetValue(profile.LegionPowerLight.Value);
             }
         }
 
@@ -868,6 +876,9 @@ namespace XboxGamingBarHelper
             // #66: drive PresentMon subprocess lifecycle from the same RunningGame signal.
             // Wrap in try/catch in the caller so PresentMon faults never break profile flow.
             OnRunningGameChangedForPresentMon();
+
+            // First, so that the game's profile finds the normal controller layout
+            UpdateDesktopControls();
 
             // Prevent reentrant profile handling
             if (isApplyingProfile)

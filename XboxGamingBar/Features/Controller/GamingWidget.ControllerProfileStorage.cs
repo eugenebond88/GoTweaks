@@ -1491,9 +1491,7 @@ namespace XboxGamingBar
                 UpdateGamepadMappingSummary();
 
                 // Desktop Mode is now a global overlay (see DesktopControlsPreset.cs), not a
-                // per-profile preset merge. Just reflect its live state on the toggle here; if
-                // active, the overlay is re-applied on top of this profile at the end of the
-                // method via ReapplyDesktopOverlayAfterProfileLoad().
+                // per-profile preset merge. Just reflect its live state on the toggle here.
                 if (LegionDesktopControlsToggle != null)
                 {
                     LegionDesktopControlsToggle.Toggled -= LegionDesktopControls_Toggled;
@@ -1647,6 +1645,9 @@ namespace XboxGamingBar
 
         private void LegionControllerProfileToggle_Toggled(object sender, RoutedEventArgs e)
         {
+            // Before the profile's values, so that the helper knows whose they are
+            legionControllerProfile.SetValue(LegionControllerProfileToggle.IsOn);
+
             // Protect entire toggle change sequence
             isSwitchingControllerProfile = true;
 
@@ -1672,7 +1673,16 @@ namespace XboxGamingBar
                         if (!settings.Containers.ContainsKey(profileKey))
                         {
                             // Initialize new game controller profile from current UI state (global)
-                            gameControllerProfile = GetCurrentControllerProfileFromUI();
+                            if (isDesktopModeActive)
+                            {
+                                // The UI has the desktop layout
+                                gameControllerProfile = new ControllerProfile();
+                                LoadControllerProfileFromStorage("Global", gameControllerProfile);
+                            }
+                            else
+                            {
+                                gameControllerProfile = GetCurrentControllerProfileFromUI();
+                            }
                             SaveControllerProfileToStorage($"Game_{currentGameName}", gameControllerProfile);
                             Logger.Info($"Initialized game controller profile for {currentGameName} from current settings");
 
@@ -1686,7 +1696,7 @@ namespace XboxGamingBar
                         {
                             // Load existing game controller profile
                             LoadControllerProfileFromStorage($"Game_{currentGameName}", gameControllerProfile);
-                            ApplyControllerProfile(gameControllerProfile);
+                            ApplyUnderlyingControllerProfile(gameControllerProfile);
                             Logger.Info($"Loaded existing controller profile for {currentGameName}");
                         }
                     }
@@ -1711,7 +1721,7 @@ namespace XboxGamingBar
 
                     // Switch back to global controller profile
                     LoadControllerProfileFromStorage("Global", globalControllerProfile);
-                    ApplyControllerProfile(globalControllerProfile);
+                    ApplyUnderlyingControllerProfile(globalControllerProfile);
                     Logger.Info("Switched to global controller profile");
                 }
             }
@@ -1893,12 +1903,14 @@ namespace XboxGamingBar
         {
             try
             {
-                var profile = (LegionControllerProfileToggle?.IsOn == true && HasValidGame(currentGameName))
+                var profile = isDesktopModeActive ? desktopControllerProfile
+                    : (LegionControllerProfileToggle?.IsOn == true && HasValidGame(currentGameName))
                     ? gameControllerProfile
                     : globalControllerProfile;
                 if (profile == null) return;
 
                 Logger.Info("Re-pushing active controller profile to helper after pipe connect (recovery from cold-start race)");
+                legionControllerProfile.ForceSetValue(LegionControllerProfileToggle.IsOn);
                 SendButtonMappingsToHelper(profile, force: true);
                 // force: the widget's cached values equal the profile's, so plain
                 // SetValue would equality-skip and nothing would reach a restarted
@@ -1994,6 +2006,10 @@ namespace XboxGamingBar
                     if (force) prop.ForceSetValue(value);
                     else prop.SetValue(value);
                 }
+
+                Send(legionJoystickAsMouseMode, isDesktopModeActive ? profile.JoystickAsMouseMode : 0);
+                Send(legionJoystickMouseSens, profile.JoystickMouseSens);
+                Send(legionNintendoLayout, profile.NintendoLayout);
 
                 // Vibration settings
                 Send(legionVibration, profile.VibrationLevel);

@@ -55,7 +55,7 @@ That's it. To open GoTweaks later, press `Win + G` and pick it from the widget m
 **On Legion Go, Legion Go S and Legion Go 2**
 
 - Performance modes, fan curve and battery charge limit
-- Button remapping, stick deadzones, gyro, joystick as mouse and desktop controls
+- Button remapping, stick deadzones, gyro, joystick as mouse and desktop controls (the controller as mouse and keyboard, paused while a game runs)
 - Controller emulation: Xbox, DualSense, Switch or Steam controller (needs extra drivers, offered in the app)
 - Stick lighting, vibration and touchpad settings
 

@@ -48,16 +48,17 @@ namespace XboxGamingBar
         // name "Desktop". While it's on, EVERY button-remap edit (gamepad face/dpad/stick AND the
         // Y/M/Desktop/Page paddles) plus joystick-as-mouse routes to the Desktop profile, not the
         // underlying Global/Per-Game profile. Toggling off re-applies the underlying profile, so
-        // the underlying bindings are never touched. State is a global flag, remembered across
-        // profile switches and app restarts.
+        // the underlying bindings are never touched. The helper remembers the switch and turns it
+        // off while a game runs, also without the widget; the widget follows.
 
         private const string DesktopProfileName = "Desktop";
         private bool isDesktopModeActive;
-        private string _desktopUnderlyingProfileName = "Global";
         private ControllerProfile desktopControllerProfile = new ControllerProfile();
 
-        private const string DesktopModeActiveKey = "DesktopMode_Active";
         private const string DesktopModeSeededKey = "DesktopMode_Seeded";
+
+        // Up to 0.3.2851 the widget remembered the switch itself.
+        private const string OldDesktopModeActiveKey = "DesktopMode_Active";
 
         private void LegionDesktopControls_Toggled(object sender, RoutedEventArgs e)
         {
@@ -72,7 +73,7 @@ namespace XboxGamingBar
             // are already harmless: ApplyDesktopModeState no-ops when the requested state
             // matches isDesktopModeActive.
             bool enabled = LegionDesktopControlsToggle?.IsOn ?? false;
-            ApplyDesktopModeState(enabled, persistActive: true);
+            ApplyDesktopModeState(enabled);
         }
 
         /// <summary>
@@ -80,7 +81,7 @@ namespace XboxGamingBar
         /// and applies it; disable saves the current edits to Desktop and re-applies the underlying
         /// profile so all its bindings are restored.
         /// </summary>
-        private void ApplyDesktopModeState(bool enabled, bool persistActive)
+        private void ApplyDesktopModeState(bool enabled)
         {
             try
             {
@@ -91,11 +92,6 @@ namespace XboxGamingBar
 
                 if (enabled && !isDesktopModeActive)
                 {
-                    // Remember which profile is underneath so we can restore it on disable.
-                    _desktopUnderlyingProfileName =
-                        (LegionControllerProfileToggle?.IsOn == true && HasValidGame(currentGameName))
-                            ? $"Game_{currentGameName}" : "Global";
-
                     // Load the user's Desktop profile, or seed it (current remaps + desktop preset).
                     if (DesktopModeSeeded())
                     {
@@ -116,9 +112,8 @@ namespace XboxGamingBar
                     InjectGamepadResetsForRemovedButtons(desktopControllerProfile);
                     ApplyControllerProfile(desktopControllerProfile);
 
-                    if (persistActive) settings.Values[DesktopModeActiveKey] = true;
                     UpdateButtonRemappingOverlayHint();
-                    Logger.Info($"Desktop Mode enabled (overlay applied, underlying={_desktopUnderlyingProfileName})");
+                    Logger.Info("Desktop Mode enabled (overlay applied)");
                 }
                 else if (!enabled && isDesktopModeActive)
                 {
@@ -126,22 +121,44 @@ namespace XboxGamingBar
                     SaveCurrentToDesktopProfile();
                     isDesktopModeActive = false;
 
+                    // The game may have changed since it was switched on
+                    bool ofGame = LegionControllerProfileToggle?.IsOn == true && HasValidGame(currentGameName);
+                    string underlyingName = ofGame ? $"Game_{currentGameName}" : "Global";
                     var underlying = new ControllerProfile();
-                    LoadControllerProfileFromStorage(_desktopUnderlyingProfileName, underlying);
-                    if (_desktopUnderlyingProfileName == "Global") globalControllerProfile = underlying;
-                    else gameControllerProfile = underlying;
+                    LoadControllerProfileFromStorage(underlyingName, underlying);
+                    if (ofGame) gameControllerProfile = underlying;
+                    else globalControllerProfile = underlying;
                     InjectGamepadResetsForRemovedButtons(underlying);
                     ApplyControllerProfile(underlying);
 
-                    if (persistActive) settings.Values[DesktopModeActiveKey] = false;
                     UpdateButtonRemappingOverlayHint();
-                    Logger.Info($"Desktop Mode disabled (restored {_desktopUnderlyingProfileName})");
+                    Logger.Info($"Desktop Mode disabled (restored {underlyingName})");
                 }
             }
             catch (Exception ex)
             {
                 Logger.Error($"ApplyDesktopModeState error: {ex.Message}");
             }
+        }
+
+        /// <summary>Hands a switch left on in an earlier version over to the helper, once.</summary>
+        private void MoveDesktopModeToHelper()
+        {
+            var settings = Windows.Storage.ApplicationData.Current.LocalSettings;
+            if (!settings.Values.TryGetValue(OldDesktopModeActiveKey, out var wasActive)) return;
+
+            settings.Values.Remove(OldDesktopModeActiveKey);
+            if (wasActive is true) LegionDesktopControlsToggle.IsOn = true;
+        }
+
+        /// <summary>
+        /// Applies the profile of the game, or the global one. While Desktop Mode is on, its layout
+        /// stays, and the profile is applied once it is switched off.
+        /// </summary>
+        private void ApplyUnderlyingControllerProfile(ControllerProfile profile)
+        {
+            if (isDesktopModeActive) UpdateButtonRemappingOverlayHint();
+            else ApplyControllerProfile(profile);
         }
 
         /// <summary>
@@ -260,30 +277,5 @@ namespace XboxGamingBar
                 ["LT"] = new ButtonMapping { Type = 2, MouseButton = 1 },
             };
         }
-
-        /// <summary>Restore Desktop Mode active state on startup (global flag), if it was left on.</summary>
-        private void RestoreDesktopModeIfActive()
-        {
-            try
-            {
-                var settings = Windows.Storage.ApplicationData.Current.LocalSettings;
-                bool wasActive = settings.Values.TryGetValue(DesktopModeActiveKey, out var v) && v is bool b && b;
-                if (!wasActive || isDesktopModeActive) return;
-
-                if (LegionDesktopControlsToggle != null)
-                {
-                    LegionDesktopControlsToggle.Toggled -= LegionDesktopControls_Toggled;
-                    try { LegionDesktopControlsToggle.IsOn = true; }
-                    finally { LegionDesktopControlsToggle.Toggled += LegionDesktopControls_Toggled; }
-                }
-                ApplyDesktopModeState(true, persistActive: false);
-                Logger.Info("Desktop Mode restored on startup (was left active)");
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"RestoreDesktopModeIfActive error: {ex.Message}");
-            }
-        }
-
     }
 }

@@ -913,6 +913,7 @@ namespace XboxGamingBar
 
         // Desktop controls preset (synced from helper for hotkey support)
         private readonly LegionDesktopControlsProperty legionDesktopControls;
+        private readonly WidgetProperty<bool> legionDesktopControlsPaused;
 
         // Controller battery properties (from HID input reports)
         private readonly ControllerBatteryLeftProperty controllerBatteryLeft;
@@ -1634,6 +1635,7 @@ namespace XboxGamingBar
 
             // Desktop controls preset (synced from helper for hotkey)
             legionDesktopControls = new LegionDesktopControlsProperty(LegionDesktopControlsToggle, this);
+            legionDesktopControlsPaused = new WidgetProperty<bool>(false, null, Shared.Enums.Function.LegionDesktopControlsPaused);
 
             // Controller battery properties (read-only)
             controllerBatteryLeft = new ControllerBatteryLeftProperty();
@@ -2073,6 +2075,7 @@ namespace XboxGamingBar
                 tdpBoostSPPT,
                 tdpBoostFPPT,
                 legionDesktopControls,
+                legionDesktopControlsPaused,
                 legionJoystickAsMouseMode,
                 legionJoystickMouseSens,
                 controllerBatteryLeft,
@@ -2238,9 +2241,6 @@ namespace XboxGamingBar
             // Apply global controller profile to UI controls
             // (ApplyControllerProfile will clear isLoadingControllerProfile when done)
             ApplyControllerProfile(globalControllerProfile);
-
-            // If Desktop Mode was left on, restore the overlay on top of the loaded profile.
-            RestoreDesktopModeIfActive();
 
             // Subscribe to power source profile toggle changes to update game profile card
             PowerSourceProfileToggle.Toggled += PowerSourceToggle_Changed;
@@ -2443,6 +2443,7 @@ namespace XboxGamingBar
                 legionPowerLight.PropertyChanged += QuickSettingsProperty_Changed;
             if (legionDesktopControls != null)
                 legionDesktopControls.PropertyChanged += QuickSettingsProperty_Changed;
+            legionDesktopControlsPaused.PropertyChanged += QuickSettingsProperty_Changed;
             if (legionControllerProfile != null)
                 legionControllerProfile.PropertyChanged += QuickSettingsProperty_Changed;
             if (legionFanFullSpeed != null)
@@ -4233,7 +4234,7 @@ namespace XboxGamingBar
                         {
                             LegionControllerProfileToggle.IsOn = false;
                             LoadControllerProfileFromStorage("Global", globalControllerProfile);
-                            ApplyControllerProfile(globalControllerProfile);
+                            ApplyUnderlyingControllerProfile(globalControllerProfile);
                             Logger.Info("Game closed - switched to global controller profile");
                         }
                         finally
@@ -4269,7 +4270,7 @@ namespace XboxGamingBar
                             try
                             {
                                 LoadControllerProfileFromStorage($"Game_{newGameName}", gameControllerProfile);
-                                ApplyControllerProfile(gameControllerProfile);
+                                ApplyUnderlyingControllerProfile(gameControllerProfile);
                                 Logger.Info($"Switched to controller profile for {newGameName}");
                             }
                             finally
@@ -4296,7 +4297,7 @@ namespace XboxGamingBar
                             try
                             {
                                 LoadControllerProfileFromStorage($"Game_{newGameName}", gameControllerProfile);
-                                ApplyControllerProfile(gameControllerProfile);
+                                ApplyUnderlyingControllerProfile(gameControllerProfile);
                                 Logger.Info($"Switched to controller profile for {newGameName}");
                             }
                             finally
@@ -5224,6 +5225,7 @@ namespace XboxGamingBar
                     // widget constructor before App.IsConnected, so its Send* calls drop
                     // into a not-yet-connected pipe. Re-push now that the pipe is up.
                     ResendActiveControllerProfileToHelper();
+                    MoveDesktopModeToHelper();
 
                     // Refresh USBIP prereq status line. PropertyChanged-driven refresh misses
                     // the case where the helper's value matches the widget's default (false),

@@ -654,9 +654,16 @@ namespace XboxGamingBarHelper.Systems
         private const int DIAGNOSTIC_LOG_INTERVAL_SECONDS = 30;
         private int _gameDetectionCallCount = 0;
 
+        // With "Games only" off, any app in front counts as a game.
+        private int foregroundAppId;
+
+        /// <summary>True if nothing but being in front made this a game.</summary>
+        public bool IsForegroundApp(RunningGame game) => game.ProcessId == foregroundAppId;
+
         private RunningGame GetRunningGame()
         {
             _gameDetectionCallCount++;
+            foregroundAppId = 0;
 
             // Get profile detection settings
             var settings = SettingsManager.GetInstance();
@@ -1043,6 +1050,7 @@ namespace XboxGamingBarHelper.Systems
 
                     if (!gamesOnly && (processWindow.Value.IsForeground || useLastFocused))
                     {
+                        foregroundAppId = processWindow.Value.ProcessId;
                         var gameName = GetGameName(processWindow.Value.Path, processWindow.Value.Title);
                         if (useLastFocused && !processWindow.Value.IsForeground)
                         {

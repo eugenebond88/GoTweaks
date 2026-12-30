@@ -608,66 +608,9 @@ namespace XboxGamingBarHelper
                     return;
                 }
 
-                // Widget not connected (Game Bar closed): minimal helper-side fallback so the
-                // hotkey still works on the desktop. Applies the built-in preset only — the
-                // user's customized Desktop profile lives widget-side and reconciles when the
-                // widget reconnects (the LegionDesktopControls property sync flips its toggle
-                // and runs the real overlay apply). Deliberately does NOT touch
-                // LegionJoystickMouseSens so the user's sensitivity survives the fallback.
-                bool newState = !legionManager.LegionDesktopControls.Value;
-                Logger.Info($"ToggleDesktopControls: Hotkey pressed (widget offline), toggling from {!newState} to {newState}");
-
-                if (newState)
-                {
-                    // Enable Desktop Controls:
-                    // 1. Set Right Stick as Mouse (mode 2)
-                    legionManager.LegionJoystickAsMouseMode.ForceSetValue(2);
-
-                    // 2. Apply desktop button mappings JSON
-                    // Format: {"ButtonName":{"Type":X,"GamepadAction":Y,"KeyboardKeys":[...],"MouseButton":Z},...}
-                    // Desktop Controls preset: DPAD/LS→Arrows, LSClick→Win, A→Enter, B→Esc, LB→LClick, LT→RClick
-                    string desktopMappingsJson = @"{
-                        ""DPadUp"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[82],""MouseButton"":0},
-                        ""DPadDown"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[81],""MouseButton"":0},
-                        ""DPadLeft"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[80],""MouseButton"":0},
-                        ""DPadRight"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[79],""MouseButton"":0},
-                        ""LSUp"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[82],""MouseButton"":0},
-                        ""LSDown"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[81],""MouseButton"":0},
-                        ""LSClick"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[227],""MouseButton"":0},
-                        ""A"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[40],""MouseButton"":0},
-                        ""B"":{""Type"":1,""GamepadAction"":0,""KeyboardKeys"":[41],""MouseButton"":0},
-                        ""LB"":{""Type"":2,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""LT"":{""Type"":2,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":1}
-                    }";
-                    legionManager.LegionGamepadMapping.ForceSetValue(desktopMappingsJson);
-                }
-                else
-                {
-                    // Disable Desktop Controls:
-                    // 1. Disable Joystick as Mouse (mode 0)
-                    legionManager.LegionJoystickAsMouseMode.ForceSetValue(0);
-
-                    // 2. Clear button mappings (empty JSON resets to defaults)
-                    string resetMappingsJson = @"{
-                        ""DPadUp"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""DPadDown"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""DPadLeft"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""DPadRight"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""LSUp"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""LSDown"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""LSClick"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""A"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""B"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""LB"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0},
-                        ""LT"":{""Type"":0,""GamepadAction"":0,""KeyboardKeys"":[],""MouseButton"":0}
-                    }";
-                    legionManager.LegionGamepadMapping.ForceSetValue(resetMappingsJson);
-                }
-
-                // Update the Desktop Controls property (syncs to widget UI)
-                legionManager.LegionDesktopControls.ForceSetValue(newState);
-
-                Logger.Info($"ToggleDesktopControls: Desktop Controls now {(newState ? "ENABLED" : "DISABLED")}");
+                // Widget not connected (Game Bar closed)
+                Logger.Info("ToggleDesktopControls: Hotkey pressed (widget offline)");
+                desktopControls?.Toggle(DateTime.UtcNow);
             }
             catch (Exception ex)
             {

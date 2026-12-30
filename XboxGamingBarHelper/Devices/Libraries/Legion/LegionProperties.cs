@@ -1493,6 +1493,14 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
         }
     }
 
+    // Desktop Controls is off only because a game runs, see DesktopControls
+    internal class LegionDesktopControlsPausedProperty : HelperProperty<bool, LegionManager>
+    {
+        public LegionDesktopControlsPausedProperty(LegionManager inManager) : base(false, null, Function.LegionDesktopControlsPaused, inManager)
+        {
+        }
+    }
+
     // Controller Battery Left (read-only, 1-100 or -1 if unavailable)
     internal class ControllerBatteryLeftProperty : HelperProperty<int, LegionManager>
     {

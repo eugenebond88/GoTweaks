@@ -8082,7 +8082,7 @@
                                             <TextBlock Text="Desktop Controls"
                                                        FontSize="13"
                                                        Foreground="#FFFFFF"/>
-                                            <TextBlock Text="A separate mouse/keyboard layout for desktop use. Remaps you make while it's on are saved to Desktop Controls and restored next time (Ctrl+Shift+D)."
+                                            <TextBlock Text="A separate mouse/keyboard layout for desktop use, paused while a game runs. Remaps you make while it's on are saved to Desktop Controls and restored next time (Ctrl+Shift+D)."
                                                        FontSize="11"
                                                        Foreground="#888888"
                                                        TextWrapping="Wrap"/>

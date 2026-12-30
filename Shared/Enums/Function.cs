@@ -632,5 +632,8 @@
         // The AMD driver gives games its own FSR 4 in place of theirs. Counts from a game's next start.
         AMDFsrOverrideSupported,    // bool - read-only
         AMDFsrOverrideEnabled,      // bool
+
+        // Desktop Controls is off only because a game runs, and comes back after it.
+        LegionDesktopControlsPaused, // bool - read-only
     }
 }

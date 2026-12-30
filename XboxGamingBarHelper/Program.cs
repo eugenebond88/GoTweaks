@@ -1795,6 +1795,7 @@ namespace XboxGamingBarHelper
                 legionManager.LegionGamepadMapping,
                 // Desktop controls preset (state tracking for UI sync)
                 legionManager.LegionDesktopControls,
+                legionManager.LegionDesktopControlsPaused,
                 // Controller battery properties (read-only, from HID)
                 legionManager.ControllerBatteryLeft,
                 legionManager.ControllerBatteryRight,
@@ -1956,6 +1957,8 @@ namespace XboxGamingBarHelper
             // Subscribe to Legion controller property changes to save to profile
             if (legionManager != null)
             {
+                PrepareDesktopControls();
+
                 // Button mappings
                 legionManager.LegionButtonY1.PropertyChanged += LegionControllerSetting_PropertyChanged;
                 legionManager.LegionButtonY2.PropertyChanged += LegionControllerSetting_PropertyChanged;
@@ -2156,8 +2159,9 @@ namespace XboxGamingBarHelper
                 legionManager?.ScheduleLightingReapply("startup", 5, 20, 60);
             }
 
-            // After the profile, which would undo it
+            // After the profile, which would undo them
             StartEgpuFullPower();
+            desktopControls?.Start();
 
             // Legion L/R and scroll wheel mappings, after the profile so they can't delay it
             _ = Task.Run(LoadLegionRemapSettingsAsync);
@@ -2239,6 +2243,9 @@ namespace XboxGamingBarHelper
                         Logger.Warn($"Manager {manager?.GetType().Name} Update() threw: {ex.Message}");
                     }
                 }
+
+                try { UpdateDesktopControls(); }
+                catch (Exception ex) { Logger.Warn($"Desktop Controls update threw: {ex.Message}"); }
             }
 
             // Clean up heartbeat file before exiting

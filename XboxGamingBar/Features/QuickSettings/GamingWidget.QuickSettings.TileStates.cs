@@ -956,8 +956,9 @@ namespace XboxGamingBar
                 {
                     if (legionGoDetected?.Value == true)
                     {
-                        bool enabled = LegionDesktopControlsToggle?.IsOn ?? false;
-                        desktopTile.StateText.Text = enabled ? "On" : "Off";
+                        // Not the switch, which changes only after this
+                        bool enabled = legionDesktopControls.Value;
+                        desktopTile.StateText.Text = enabled ? "On" : legionDesktopControlsPaused.Value ? "Paused" : "Off";
                         desktopTile.StateText.Foreground = enabled ? accentForeground : offForeground;
                         SetTileAccentBar(desktopTile, enabled);
                         desktopTile.TileButton.Background = enabled ? tileOnBrush : tileOffBrush;

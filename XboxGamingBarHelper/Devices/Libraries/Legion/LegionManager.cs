@@ -289,6 +289,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
 
         // Desktop controls preset (per-game profile state tracking)
         public readonly LegionDesktopControlsProperty LegionDesktopControls;
+        public readonly LegionDesktopControlsPausedProperty LegionDesktopControlsPaused;
 
         // Controller battery properties
         public readonly ControllerBatteryLeftProperty ControllerBatteryLeft;
@@ -601,6 +602,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
 
             // Initialize desktop controls property (per-game profile state tracking)
             LegionDesktopControls = new LegionDesktopControlsProperty(false, this);
+            LegionDesktopControlsPaused = new LegionDesktopControlsPausedProperty(this);
 
             // Initialize controller battery properties
             ControllerBatteryLeft = new ControllerBatteryLeftProperty(-1, this);
