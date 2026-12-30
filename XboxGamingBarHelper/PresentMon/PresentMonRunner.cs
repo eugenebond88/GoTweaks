@@ -86,6 +86,7 @@ namespace XboxGamingBarHelper.PresentMon
         private int _colSwapChain   = -1;
         private int _colCpuBusy     = -1;
         private int _colGpuBusy     = -1;
+        private int _colUntilShown  = -1;
         private bool _headerLogged;
 
         public PresentMonRunner(string exePath, PresentMonMetrics metrics, FrameMarkerListener markers)
@@ -165,7 +166,7 @@ namespace XboxGamingBarHelper.PresentMon
         private void ResetColumns()
         {
             _colApplication = _colProcessId = _colFrameType = _colTime = _colSwapChain = -1;
-            _colCpuBusy = _colGpuBusy = -1;
+            _colCpuBusy = _colGpuBusy = _colUntilShown = -1;
             _headerLogged = false;
         }
 
@@ -298,7 +299,7 @@ namespace XboxGamingBarHelper.PresentMon
         {
             var parts = line.Split(',');
             if (parts.Length < 5) return false;
-            int app = -1, pid = -1, ft = -1, time = -1, chain = -1, cpu = -1, gpu = -1;
+            int app = -1, pid = -1, ft = -1, time = -1, chain = -1, cpu = -1, gpu = -1, shown = -1;
             for (int i = 0; i < parts.Length; i++)
             {
                 string p = parts[i].Trim();
@@ -307,6 +308,7 @@ namespace XboxGamingBarHelper.PresentMon
                 else if (p.Equals("FrameType", StringComparison.OrdinalIgnoreCase)) ft = i;
                 else if (p.Equals("TimeInQPC", StringComparison.OrdinalIgnoreCase)) time = i;
                 else if (p.Equals("SwapChainAddress", StringComparison.OrdinalIgnoreCase)) chain = i;
+                else if (p.Equals("MsUntilDisplayed", StringComparison.OrdinalIgnoreCase)) shown = i;
                 // PresentMon 2.x uses "MsCPUBusy"/"MsGPUBusy"; accept legacy "CPUBusy"/"GPUBusy" too
                 else if (p.Equals("MsCPUBusy", StringComparison.OrdinalIgnoreCase)
                       || p.Equals("CPUBusy",   StringComparison.OrdinalIgnoreCase)) cpu = i;
@@ -322,6 +324,7 @@ namespace XboxGamingBarHelper.PresentMon
             _colSwapChain = chain;
             _colCpuBusy = cpu;
             _colGpuBusy = gpu;
+            _colUntilShown = shown;
             return true;
         }
 
@@ -343,8 +346,11 @@ namespace XboxGamingBarHelper.PresentMon
             double cpu = 0, gpu = 0;
             if (_colCpuBusy >= 0 && _colCpuBusy < parts.Length) TryParseDouble(parts[_colCpuBusy], out cpu);
             if (_colGpuBusy >= 0 && _colGpuBusy < parts.Length) TryParseDouble(parts[_colGpuBusy], out gpu);
+            // "NA" when the frame was dropped.
+            double untilShown = -1;
+            if (_colUntilShown >= 0 && _colUntilShown < parts.Length && !TryParseDouble(parts[_colUntilShown], out untilShown)) untilShown = -1;
 
-            _metrics.Push(pid, chain, ft, time, cpu, gpu);
+            _metrics.Push(pid, chain, ft, time, cpu, gpu, untilShown);
             long n = Interlocked.Increment(ref _linesParsed);
             switch (ft)
             {
@@ -368,7 +374,7 @@ namespace XboxGamingBarHelper.PresentMon
                 int app = Interlocked.CompareExchange(ref _applicationRows, 0, 0);
                 int generated = Interlocked.CompareExchange(ref _generatedRows, 0, 0);
                 int rep = Interlocked.CompareExchange(ref _repeatedRows, 0, 0);
-                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, Generated={generated}, Repeated={rep}, FPS={_metrics.RenderedFps}/{_metrics.DisplayedFps}, GPU busy={_metrics.GpuBusyPct}%, busiest thread={_metrics.BusiestThreadPct}%, all threads={_metrics.AllThreadsPct}%, until present={_metrics.CpuBusyPct}%");
+                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, Generated={generated}, Repeated={rep}, FPS={_metrics.RenderedFps}/{_metrics.DisplayedFps}, GPU busy={_metrics.GpuBusyPct}%, busiest thread={_metrics.BusiestThreadPct}%, all threads={_metrics.AllThreadsPct}%, until present={_metrics.CpuBusyPct}%, input delay={_metrics.MeasuredDelayMs} ms");
 
                 // Auto-recover from same-exe game restart. When the user closes
                 // Forza and reopens it, the widget's RunningGame property

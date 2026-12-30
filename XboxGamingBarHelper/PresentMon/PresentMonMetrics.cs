@@ -55,6 +55,7 @@ namespace XboxGamingBarHelper.PresentMon
             public double CpuBusyMs;
             public double GpuBusyMs;
             public readonly Queue<long> Times = new Queue<long>(); // of the rows in LowWindow
+            public readonly List<InputDelay.ShownFrame> Shown = new List<InputDelay.ShownFrame>();
 
             public double Rate => RateOf(Rows, Start, Last);
             public double AppRate => RateOf(AppRows, AppStart, AppLast);
@@ -75,6 +76,7 @@ namespace XboxGamingBarHelper.PresentMon
                 AppStart = AppLast;
                 Rows = AppRows = GeneratedRows = 0;
                 CpuBusyMs = GpuBusyMs = 0;
+                Shown.Clear();
             }
         }
 
@@ -86,6 +88,7 @@ namespace XboxGamingBarHelper.PresentMon
         private double _displayed;
         private double _cpuBusy;
         private double _gpuBusy;
+        private double _inputDelay;
         private int _switchCount;
 
         private volatile int _renderedFps;
@@ -97,6 +100,8 @@ namespace XboxGamingBarHelper.PresentMon
         private volatile UpscalerKind _upscaler;
         private volatile int _cpuBusyPct;
         private volatile int _gpuBusyPct;
+        private volatile int _inputDelayMs;
+        private volatile int _measuredDelayMs;
         private volatile int _busiestThreadPct = -1;
         private volatile int _allThreadsPct = -1;
         private volatile int _updateCount;
@@ -128,6 +133,14 @@ namespace XboxGamingBarHelper.PresentMon
         public int BusiestThreadPct => _busiestThreadPct;
         /// <summary>The same for all its threads together, can be more than 100.</summary>
         public int AllThreadsPct => _allThreadsPct;
+        /// <summary>
+        /// Time from input reaching the PC until it can be seen, 0 if unknown. Also 0 with frame
+        /// generation other than DLSS: those frames don't say which of the game's frames they
+        /// belong to, or are added outside the game.
+        /// </summary>
+        public int InputDelayMs => _inputDelayMs;
+        /// <summary>The same, but with all generated frames. For the log.</summary>
+        public int MeasuredDelayMs => _measuredDelayMs;
         /// <summary>Goes up with every new set of values, about once a second.</summary>
         public int UpdateCount => _updateCount;
         /// <summary>RenderedFps and DisplayedFps, not rounded.</summary>
@@ -148,7 +161,8 @@ namespace XboxGamingBarHelper.PresentMon
         }
 
         /// <summary>Called by PresentMonRunner for each CSV frame line. Time is in QPC ticks.</summary>
-        public void Push(int processId, string swapChain, FrameType frameType, long time, double cpuBusyMs, double gpuBusyMs)
+        /// <param name="untilShownMs">From then until the frame was on the display, below 0 if it never was.</param>
+        public void Push(int processId, string swapChain, FrameType frameType, long time, double cpuBusyMs, double gpuBusyMs, double untilShownMs)
         {
             lock (_gate)
             {
@@ -172,6 +186,8 @@ namespace XboxGamingBarHelper.PresentMon
                     stream.Rows++;
                     stream.CpuBusyMs += cpuBusyMs;
                     stream.GpuBusyMs += gpuBusyMs;
+                    if (untilShownMs >= 0)
+                        stream.Shown.Add(new InputDelay.ShownFrame { Present = time, Shown = time + (long)(untilShownMs * Second / 1000) });
                 }
 
                 stream.Times.Enqueue(time);
@@ -289,6 +305,13 @@ namespace XboxGamingBarHelper.PresentMon
                 _gpuBusy = Smooth(_gpuBusy, Math.Min(100.0, game.GpuBusyMs / spanMs * 100.0));
                 _cpuBusyPct = (int)Math.Round(_cpuBusy);
                 _gpuBusyPct = (int)Math.Round(_gpuBusy);
+
+                bool isEachAnnounced = false;
+                double delay = _markers?.GetInputDelay(game.Shown, out isEachAnnounced) ?? 0;
+                _inputDelay = delay > 0 ? Smooth(_inputDelay, delay) : 0;
+                _measuredDelayMs = (int)Math.Round(_inputDelay);
+                bool isDelayCertain = !generating && !_frameGeneration || isEachAnnounced && !labelled && shown == game;
+                _inputDelayMs = isDelayCertain ? _measuredDelayMs : 0;
                 _updateCount++;
 
                 long newest = game.Last;
@@ -340,6 +363,8 @@ namespace XboxGamingBarHelper.PresentMon
             _upscaler = UpscalerKind.Unknown;
             _cpuBusy = _gpuBusy = 0;
             _cpuBusyPct = _gpuBusyPct = 0;
+            _inputDelay = 0;
+            _inputDelayMs = _measuredDelayMs = 0;
             _busiestThreadPct = _allThreadsPct = -1;
         }
     }

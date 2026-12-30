@@ -12,6 +12,8 @@ namespace XboxGamingBarHelper.PresentMon
     /// tracing (sl.pcl.dll, on any graphics card), once per rendered frame and never
     /// for a generated one. PresentMon can't tell the two apart for DLSS.
     ///
+    /// They also tell the game's input delay, see <see cref="InputDelay"/>.
+    ///
     /// Only listens to the one game it is given; nothing is loaded into the game.
     /// Times are raw QPC ticks, the same clock as PresentMon's --qpc_time.
     /// </summary>
@@ -30,6 +32,7 @@ namespace XboxGamingBarHelper.PresentMon
         private readonly object _gate = new object();
         private readonly List<long>[] _times = { new List<long>(), new List<long>(), new List<long>() };
         private readonly ulong[] _lastFrameIds = new ulong[3];
+        private readonly InputDelay _delay = new InputDelay();
         private readonly EventRecordCallback _callback; // kept so it isn't collected while Windows calls it
 
         private int _processId;
@@ -115,6 +118,7 @@ namespace XboxGamingBarHelper.PresentMon
             {
                 foreach (var times in _times) times.Clear();
             }
+            _delay.Clear();
         }
 
         /// <summary>Asks Windows for the markers it still holds; they arrive within milliseconds.</summary>
@@ -155,6 +159,10 @@ namespace XboxGamingBarHelper.PresentMon
             return 0;
         }
 
+        /// <summary>Average input delay of these frames in ms, 0 when unknown.</summary>
+        /// <param name="isEachAnnounced">True if it is certain which of the game's frames each generated one belongs to.</param>
+        public double GetInputDelay(List<InputDelay.ShownFrame> frames, out bool isEachAnnounced) => _delay.Get(frames, out isEachAnnounced);
+
         private static int LastAtOrBefore(List<long> times, long time)
         {
             int i = times.BinarySearch(time);
@@ -166,15 +174,29 @@ namespace XboxGamingBarHelper.PresentMon
             try
             {
                 if (Marshal.ReadInt32(record, 12) != _processId) return;
-                if (!IsFrameEvent(record)) return;
+                string name = GetEventName(record);
+                if (name == null) return;
+                long time = Marshal.ReadInt64(record, 16);
+
+                // "ReflexStats" is the same thing in older games.
+                if (name.StartsWith("PCLStatsInput", StringComparison.Ordinal)
+                    || name.StartsWith("ReflexStatsInput", StringComparison.Ordinal))
+                {
+                    _delay.OnInputSent(time);
+                    return;
+                }
+                if (!name.StartsWith("PCLStatsEvent", StringComparison.Ordinal)
+                    && !name.StartsWith("ReflexStatsEvent", StringComparison.Ordinal)) return;
 
                 // Payload: Marker (UInt32), FrameID (UInt64); later versions append more.
                 if ((ushort)Marshal.ReadInt16(record, 86) < 12) return;
                 IntPtr data = Marshal.ReadIntPtr(record, 96);
-                int slot = Array.IndexOf(FrameMarkers, (uint)Marshal.ReadInt32(data));
-                if (slot < 0) return;
+                uint marker = (uint)Marshal.ReadInt32(data);
                 ulong frameId = (ulong)Marshal.ReadInt64(data, 4);
-                long time = Marshal.ReadInt64(record, 16);
+                _delay.OnMarker(marker, frameId, time);
+
+                int slot = Array.IndexOf(FrameMarkers, marker);
+                if (slot < 0) return;
 
                 lock (_gate)
                 {
@@ -194,7 +216,7 @@ namespace XboxGamingBarHelper.PresentMon
         /// The event's name is in its schema: size (UInt16), tag bytes up to one
         /// without the high bit, then the name.
         /// </summary>
-        private static bool IsFrameEvent(IntPtr record)
+        private static string GetEventName(IntPtr record)
         {
             int count = (ushort)Marshal.ReadInt16(record, 84);
             IntPtr items = Marshal.ReadIntPtr(record, 88);
@@ -207,13 +229,9 @@ namespace XboxGamingBarHelper.PresentMon
                 int pos = 2;
                 while (pos < size && (Marshal.ReadByte(schema, pos) & 0x80) != 0) pos++;
                 pos++;
-                if (pos >= size) return false;
-                string name = Marshal.PtrToStringAnsi(schema + pos);
-                // "ReflexStats" is the same thing in older games.
-                return name.StartsWith("PCLStatsEvent", StringComparison.Ordinal)
-                    || name.StartsWith("ReflexStatsEvent", StringComparison.Ordinal);
+                return pos < size ? Marshal.PtrToStringAnsi(schema + pos) : null;
             }
-            return false;
+            return null;
         }
 
         #region Windows event tracing
