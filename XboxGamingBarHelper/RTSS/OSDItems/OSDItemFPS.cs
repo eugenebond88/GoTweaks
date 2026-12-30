@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using XboxGamingBarHelper.PresentMon;
@@ -24,8 +25,8 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             // generated, RTSS fills in its own <FR> and <FT>.
             // The 3 s match PresentMonMetrics' hold window: frames arrive in bursts, a
             // shorter gate would flap to the RTSS fallback in between.
-            string display = GetRefreshRate();
-            if (display != null) display = " " + display;
+            ReadDisplay();
+            string display = (resolution != null ? " " + resolution : "") + (refreshRate != null ? " " + refreshRate : "");
             var pm = Program.PresentMonMetrics;
             if (pm != null && pm.IsLive(3000))
             {
@@ -48,20 +49,24 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
             return $"<C={tc}><FR> FPS <C={yellow}><FT> ms<C={tc}>{display}";
         }
 
-        private int refreshRate;
-        private long refreshRateReadAt;
+        // Of the display the game is on, null if unknown.
+        private string resolution;
+        private string refreshRate;
+        private long displayReadAt;
 
-        /// <summary>Refresh rate of the display the game is on, null if unknown. Read once a second.</summary>
-        private string GetRefreshRate()
+        /// <summary>Reads resolution and refresh rate, at most once a second.</summary>
+        private void ReadDisplay()
         {
             long now = Stopwatch.GetTimestamp();
-            if (refreshRateReadAt == 0 || now - refreshRateReadAt >= Stopwatch.Frequency)
-            {
-                refreshRate = Windows.User32.GetActiveDisplayRefreshRate();
-                refreshRateReadAt = now;
-            }
+            if (displayReadAt != 0 && now - displayReadAt < Stopwatch.Frequency) return;
+            displayReadAt = now;
+
+            Windows.User32.TryGetActiveDisplayMode(out int width, out int height, out int rate);
+            // The number of lines, like "1440p". On an upright display that is the shorter side.
+            int lines = Math.Min(width, height);
+            resolution = lines > 0 ? lines.ToString(CultureInfo.InvariantCulture) + "p" : null;
             // Windows answers 0 or 1 for "the display's default".
-            return refreshRate > 1 ? refreshRate.ToString(CultureInfo.InvariantCulture) + " Hz" : null;
+            refreshRate = rate > 1 ? rate.ToString(CultureInfo.InvariantCulture) + " Hz" : null;
         }
 
         /// <summary>What generates the frames and how many it makes of one, "FG" if unknown.</summary>
@@ -91,7 +96,9 @@ namespace XboxGamingBarHelper.RTSS.OSDItems
         {
             content.Fps = "<FR>";
             content.FrameTime = "<FT> ms";
-            content.RefreshRate = GetRefreshRate();
+            ReadDisplay();
+            content.Resolution = resolution;
+            content.RefreshRate = refreshRate;
 
             var pm = Program.PresentMonMetrics;
             if (pm == null || !pm.IsLive(3000) || pm.RenderedFps <= 0) return;

@@ -178,6 +178,9 @@ namespace XboxGamingBarHelper.RTSS.Styles
         /// <summary>Time per frame with its unit. May hold an RTSS tag.</summary>
         public string FrameTime;
 
+        /// <summary>Lines of the display, like "1440p", or null if unknown.</summary>
+        public string Resolution;
+
         /// <summary>Refresh rate of the display with its unit, or null if unknown.</summary>
         public string RefreshRate;
 

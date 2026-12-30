@@ -590,16 +590,20 @@ namespace XboxGamingBarHelper.Windows
         }
 
         /// <summary>
-        /// The refresh rate set for the display with the active window, 0 if unknown. With variable
-        /// refresh rate the display follows the game below that.
+        /// Resolution and refresh rate set for the display with the active window, false if unknown.
+        /// With variable refresh rate the display follows the game below that rate.
         /// </summary>
-        public static int GetActiveDisplayRefreshRate()
+        public static bool TryGetActiveDisplayMode(out int width, out int height, out int refreshRate)
         {
             var info = new MONITORINFOEX { cbSize = Marshal.SizeOf(typeof(MONITORINFOEX)) };
             var mode = new DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)) };
             IntPtr monitor = MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
-            return monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info)
-                && EnumDisplaySettings(info.szDevice, ENUM_CURRENT_SETTINGS, ref mode) ? mode.dmDisplayFrequency : 0;
+            bool isKnown = monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info)
+                && EnumDisplaySettings(info.szDevice, ENUM_CURRENT_SETTINGS, ref mode);
+            width = isKnown ? mode.dmPelsWidth : 0;
+            height = isKnown ? mode.dmPelsHeight : 0;
+            refreshRate = isKnown ? mode.dmDisplayFrequency : 0;
+            return isKnown;
         }
 
         private const uint MONITOR_DEFAULTTOPRIMARY = 1;
