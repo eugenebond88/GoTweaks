@@ -168,7 +168,7 @@ namespace XboxGamingBarHelper.Services
                     await downloadSemaphore.WaitAsync();
                     try
                     {
-                        var (path, err) = await DownloadToTempAsync(url);
+                        var (path, err) = await DownloadAsync(url);
                         localPaths[idx] = path;
                         downloadErrors[idx] = err;
                     }
@@ -190,12 +190,7 @@ namespace XboxGamingBarHelper.Services
                 if (ext != ".exe" && ext != ".msi") continue;
                 try
                 {
-                    var psi = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = path,
-                        UseShellExecute = true,
-                    };
-                    System.Diagnostics.Process.Start(psi);
+                    StartInstaller(path);
                     launched++;
                     // Brief delay so successive installers don't race on the
                     // Windows Installer service mutex.
@@ -215,33 +210,44 @@ namespace XboxGamingBarHelper.Services
                    ",\"message\":\"Launched " + launched + " of " + urls.Count + " installers.\"}";
         }
 
+        private static void StartInstaller(string path)
+        {
+            if (path.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
+                ProgramLauncher.StartElevated(System.IO.Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/i \"{path}\"")?.Dispose();
+            else
+                ProgramLauncher.StartElevated(path)?.Dispose();
+        }
+
+        private static bool IsLenovoHost(string host)
+        {
+            // With the dot, so that "notlenovo.com" doesn't count.
+            return host.Equals("lenovo.com", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith(".lenovo.com", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
         /// Shared download helper used by both single-install and batch-install
         /// paths. Returns (absolute file path, null) on success or (null, error
         /// message) on failure. Host/scheme validation matches single install.
         /// </summary>
-        private static async Task<(string path, string error)> DownloadToTempAsync(string url)
+        private static async Task<(string path, string error)> DownloadAsync(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return (null, "Missing URL");
             Uri uri;
             try { uri = new Uri(url); }
             catch { return (null, "Invalid URL"); }
             if (uri.Scheme != "https") return (null, "Not https");
-            var host = uri.Host.ToLowerInvariant();
-            if (!host.EndsWith("lenovo.com")) return (null, "Host not allowed: " + host);
+            if (!IsLenovoHost(uri.Host)) return (null, "Host not allowed: " + uri.Host);
 
             string fileName = System.IO.Path.GetFileName(uri.LocalPath);
             if (string.IsNullOrWhiteSpace(fileName)) fileName = "lenovo_installer";
             foreach (var bad in System.IO.Path.GetInvalidFileNameChars())
                 fileName = fileName.Replace(bad, '_');
 
-            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GoTweaksLenovoInstallers");
-            try { System.IO.Directory.CreateDirectory(dir); }
-            catch (Exception ex) { return (null, "Temp dir: " + ex.Message); }
-
-            string target = System.IO.Path.Combine(dir, fileName);
+            string target;
             try
             {
+                target = AppFolders.GetDownloadPath(fileName);
                 using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
                 if (!response.IsSuccessStatusCode)
                     return (null, "HTTP " + (int)response.StatusCode);
@@ -257,7 +263,7 @@ namespace XboxGamingBarHelper.Services
         }
 
         /// <summary>
-        /// Downloads a Lenovo driver installer to a temp folder and launches
+        /// Downloads a Lenovo driver installer to a protected folder and launches
         /// it. Returns a small JSON blob the widget can inspect (the caller
         /// wraps it in a pipe response). The helper is elevated so launching
         /// a Lenovo EXE here avoids a second UAC prompt for the user.
@@ -269,7 +275,7 @@ namespace XboxGamingBarHelper.Services
         ///   "download + run" primitive.
         /// - The filename comes from the URL path only — no server-provided
         ///   Content-Disposition is used. We sanitise it to disallow path
-        ///   separators before writing to the temp directory.
+        ///   separators before writing to the download folder.
         /// - Non-EXE payloads (readmes, zips, etc.) are still downloaded but
         ///   only .exe / .msi files are launched automatically.
         /// </summary>
@@ -284,10 +290,8 @@ namespace XboxGamingBarHelper.Services
 
             if (uri.Scheme != "https")
                 return "{\"success\":false,\"message\":\"Only https URLs are accepted.\"}";
-            var host = uri.Host.ToLowerInvariant();
-            bool trusted = host.EndsWith("lenovo.com") || host.EndsWith("download.lenovo.com");
-            if (!trusted)
-                return "{\"success\":false,\"message\":\"Host not allowed: " + host + "\"}";
+            if (!IsLenovoHost(uri.Host))
+                return "{\"success\":false,\"message\":\"Host not allowed: " + uri.Host + "\"}";
 
             string fileName = System.IO.Path.GetFileName(uri.LocalPath);
             if (string.IsNullOrWhiteSpace(fileName)) fileName = "lenovo_installer";
@@ -298,14 +302,13 @@ namespace XboxGamingBarHelper.Services
                 fileName = fileName.Replace(bad, '_');
             }
 
-            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GoTweaksLenovoInstallers");
-            try { System.IO.Directory.CreateDirectory(dir); }
+            string targetPath;
+            try { targetPath = AppFolders.GetDownloadPath(fileName); }
             catch (Exception ex)
             {
-                return "{\"success\":false,\"message\":\"Couldn't create temp dir: " + ex.Message.Replace("\"", "'") + "\"}";
+                return "{\"success\":false,\"message\":\"Couldn't create the download folder: " + ex.Message.Replace("\"", "'") + "\"}";
             }
 
-            string targetPath = System.IO.Path.Combine(dir, fileName);
             Logger.Info($"InstallDriverAsync: downloading {url} -> {targetPath}");
             try
             {
@@ -337,15 +340,7 @@ namespace XboxGamingBarHelper.Services
 
             try
             {
-                // UseShellExecute lets the OS handle .msi via msiexec and .exe
-                // with its embedded manifest (which often requires admin — the
-                // helper already runs elevated, so the child inherits that).
-                var psi = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = targetPath,
-                    UseShellExecute = true,
-                };
-                System.Diagnostics.Process.Start(psi);
+                StartInstaller(targetPath);
             }
             catch (Exception ex)
             {

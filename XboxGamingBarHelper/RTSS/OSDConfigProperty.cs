@@ -1,6 +1,6 @@
-using System;
 using Shared.Enums;
 using XboxGamingBarHelper.Core;
+using XboxGamingBarHelper.Settings;
 
 namespace XboxGamingBarHelper.RTSS
 {
@@ -27,28 +27,12 @@ namespace XboxGamingBarHelper.RTSS
         /// </summary>
         public static string LoadSaved()
         {
-            try
-            {
-                return Properties.Settings.Default.OSDConfig;
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Failed to load the OSD config from settings: {ex.Message}");
-                return "";
-            }
+            return LocalSettingsHelper.TryGetValue(OldUserSettings.OverlayConfig, out string config) ? config ?? "" : "";
         }
 
         private static void Save(string configString)
         {
-            try
-            {
-                Properties.Settings.Default.OSDConfig = configString;
-                Properties.Settings.Default.Save();
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Failed to save the OSD config to settings: {ex.Message}");
-            }
+            LocalSettingsHelper.SetValue(OldUserSettings.OverlayConfig, configString);
         }
     }
 }

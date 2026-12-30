@@ -87,6 +87,10 @@ namespace XboxGamingBar
                     ConnectionStatusBanner.Background = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 51, 153, 102)); // #339966 Green
                     ConnectionStatusText.Text = "Upgrading helper...";
                     break;
+                case BannerState.SetupNeeded:
+                    ConnectionStatusBanner.Background = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 204, 51, 51)); // #CC3333
+                    ConnectionStatusText.Text = "The GoTweaks helper is missing or outdated. Please run the GoTweaks setup again.";
+                    break;
             }
             ConnectionStatusBanner.Visibility = Visibility.Visible;
 
@@ -94,6 +98,7 @@ namespace XboxGamingBar
             switch (state)
             {
                 case BannerState.Disconnected:
+                case BannerState.SetupNeeded:
                     UpdateHelperStatusIndicator(HelperStatus.Disconnected);
                     break;
                 case BannerState.Syncing:

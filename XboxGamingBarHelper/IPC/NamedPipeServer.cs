@@ -18,6 +18,9 @@ namespace XboxGamingBarHelper.IPC
     /// Named Pipe server for IPC with the widget(s).
     /// Uses proper ACLs to allow UWP apps to connect (even when helper is elevated).
     ///
+    /// The helper has admin rights and does what it is asked here, so only the widget may ask:
+    /// a new connection is closed unless <see cref="WidgetIdentity"/> recognizes it.
+    ///
     /// Multi-client (task #12): with the desktop app and the Game Bar widget
     /// split into separate processes, BOTH connect here. Property pushes are
     /// broadcast to every client (which keeps the two UIs in sync for free);
@@ -44,6 +47,12 @@ namespace XboxGamingBarHelper.IPC
         /// Widget + desktop app + one spare for reconnect churn.
         /// </summary>
         private const int MaxClients = 4;
+
+        /// <summary>
+        /// The widget sends its first request right after connecting. Who the client is can't be
+        /// checked before that, and a silent one must not keep one of the few connections.
+        /// </summary>
+        private const int FirstMessageTimeoutMs = 30000;
 
         private sealed class ClientConnection
         {
@@ -270,17 +279,7 @@ namespace XboxGamingBarHelper.IPC
                         Writer = new StreamWriter(pipe, Encoding.UTF8) { AutoFlush = false },
                     };
 
-                    int clientCount;
-                    lock (_clientsLock)
-                    {
-                        _clients.Add(client);
-                        clientCount = _clients.Count;
-                    }
-
-                    Logger.Info($"Widget connected via named pipe (client {client.Id}, {clientCount} connected)");
-                    Connected?.Invoke(this, EventArgs.Empty);
-
-                    Task.Run(() => ReadMessages(client, cancellationToken));
+                    Task.Run(() => ServeClient(client, cancellationToken));
                 }
                 catch (OperationCanceledException)
                 {
@@ -371,38 +370,17 @@ namespace XboxGamingBarHelper.IPC
         /// </summary>
         private NamedPipeServerStream CreatePipeWithSecurity()
         {
-            // Create security that allows:
-            // 1. Current user (full control)
-            // 2. ALL APPLICATION PACKAGES (S-1-15-2-1) - allows UWP apps to connect
             var pipeSecurity = new PipeSecurity();
-
-            // Allow current user full control
-            pipeSecurity.AddAccessRule(new PipeAccessRule(
-                WindowsIdentity.GetCurrent().User,
-                PipeAccessRights.FullControl,
-                AccessControlType.Allow));
-
-            // Allow ALL APPLICATION PACKAGES (this is the key for UWP access)
-            // SID S-1-15-2-1 = ALL_APPLICATION_PACKAGES
-            var allAppPackagesSid = new SecurityIdentifier("S-1-15-2-1");
-            pipeSecurity.AddAccessRule(new PipeAccessRule(
-                allAppPackagesSid,
-                PipeAccessRights.ReadWrite,
-                AccessControlType.Allow));
-
-            // Also allow ALL RESTRICTED APPLICATION PACKAGES for extra compatibility
-            // SID S-1-15-2-2 = ALL_RESTRICTED_APPLICATION_PACKAGES
-            try
+            using (var identity = WindowsIdentity.GetCurrent())
             {
-                var allRestrictedAppPackagesSid = new SecurityIdentifier("S-1-15-2-2");
-                pipeSecurity.AddAccessRule(new PipeAccessRule(
-                    allRestrictedAppPackagesSid,
-                    PipeAccessRights.ReadWrite,
-                    AccessControlType.Allow));
-            }
-            catch
-            {
-                // S-1-15-2-2 may not exist on older Windows versions
+                // Full control includes offering this pipe to clients. The owner is the
+                // Administrators group while the helper has admin rights.
+                pipeSecurity.AddAccessRule(new PipeAccessRule(identity.Owner, PipeAccessRights.FullControl, AccessControlType.Allow));
+
+                // The widget runs in a sandbox. It needs both: the user's right to connect, and
+                // that of its own sandbox. This doesn't let other sandboxed apps in.
+                pipeSecurity.AddAccessRule(new PipeAccessRule(identity.User, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+                pipeSecurity.AddAccessRule(new PipeAccessRule(WidgetIdentity.GetAccount(), PipeAccessRights.ReadWrite, AccessControlType.Allow));
             }
 
             return new NamedPipeServerStream(
@@ -417,22 +395,68 @@ namespace XboxGamingBarHelper.IPC
         }
 
         /// <summary>
-        /// Reads messages from one connected client
+        /// Checks who connected and then handles the messages, if it is the widget.
         /// </summary>
-        private void ReadMessages(ClientConnection client, CancellationToken cancellationToken)
+        private void ServeClient(ClientConnection client, CancellationToken cancellationToken)
+        {
+            string firstLine;
+            try
+            {
+                firstLine = ReadFirstLine(client);
+                if (firstLine == null)
+                {
+                    // Another helper only looks whether this one still answers (IncumbentPipeResponds).
+                    Logger.Debug($"Client {client.Id} disconnected without a request");
+                    DisposeStreams(client);
+                    return;
+                }
+                if (!WidgetIdentity.IsWidget(client.Stream))
+                {
+                    Logger.Warn($"Client {client.Id} is not the GoTweaks widget, its request is ignored");
+                    DisposeStreams(client);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Client {client.Id} could not be checked, connection closed: {ex.Message}");
+                DisposeStreams(client);
+                return;
+            }
+
+            int clientCount;
+            lock (_clientsLock)
+            {
+                _clients.Add(client);
+                clientCount = _clients.Count;
+            }
+            Logger.Info($"Widget connected via named pipe (client {client.Id}, {clientCount} connected)");
+
+            try { Connected?.Invoke(this, EventArgs.Empty); }
+            catch (Exception ex) { Logger.Error($"Connected handler failed: {ex.Message}"); }
+
+            ReadMessages(client, firstLine, cancellationToken);
+        }
+
+        private static string ReadFirstLine(ClientConnection client)
+        {
+            // Closing the pipe is the only way to end a read that waits.
+            using (new Timer(_ => DisposeStreams(client), null, FirstMessageTimeoutMs, Timeout.Infinite))
+            {
+                return client.Reader.ReadLine();
+            }
+        }
+
+        /// <summary>
+        /// Handles the messages of one connected client, starting with the one already read
+        /// </summary>
+        private void ReadMessages(ClientConnection client, string line, CancellationToken cancellationToken)
         {
             try
             {
-                while (!cancellationToken.IsCancellationRequested && client.Stream.IsConnected)
+                // Not "while connected": a request sent right before disconnecting counts too.
+                for (; line != null && !cancellationToken.IsCancellationRequested; line = client.Reader.ReadLine())
                 {
-                    var line = client.Reader.ReadLine();
-                    if (line == null)
-                    {
-                        // Client disconnected
-                        Logger.Info($"Widget client {client.Id} disconnected (end of stream)");
-                        break;
-                    }
-
                     if (!string.IsNullOrWhiteSpace(line))
                     {
                         Logger.Debug($"Received from client {client.Id}: {line.Substring(0, Math.Min(100, line.Length))}...");
@@ -500,15 +524,19 @@ namespace XboxGamingBarHelper.IPC
         private void CloseClient(ClientConnection client, bool notify)
         {
             Logger.Info($"Widget client {client.Id} disconnected");
-
-            try { client.Reader?.Dispose(); } catch { }
-            try { client.Writer?.Dispose(); } catch { }
-            try { client.Stream?.Dispose(); } catch { }
+            DisposeStreams(client);
 
             if (notify)
             {
                 Disconnected?.Invoke(this, EventArgs.Empty);
             }
+        }
+
+        private static void DisposeStreams(ClientConnection client)
+        {
+            try { client.Reader?.Dispose(); } catch { }
+            try { client.Writer?.Dispose(); } catch { }
+            try { client.Stream?.Dispose(); } catch { }
         }
 
         public void Dispose()

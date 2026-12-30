@@ -13,10 +13,11 @@ namespace XboxGamingBarHelper
     /// Handles self-elevation via scheduled task to avoid repeated UAC prompts.
     ///
     /// Architecture:
-    /// - Helper files are deployed to %LocalAppData%\GoTweaks\Helper\ (stable location)
-    /// - Scheduled task points to the deployed location (survives MSIX updates)
-    /// - First run or update: UAC prompt once to deploy and create task
-    /// - Subsequent launches: task runs without UAC
+    /// - The setup puts the helper into Program Files, where only administrators can change it
+    /// - The scheduled task starts that copy with admin rights, without a UAC prompt
+    /// - The widget can only start the copy inside the app package. That one runs the task and
+    ///   exits. It never copies files: with admin rights it could be used to swap the helper,
+    ///   and without them it can't.
     /// </summary>
     public static class ElevationBootstrapper
     {
@@ -43,10 +44,10 @@ namespace XboxGamingBarHelper
         // acquired the setup mutex and never logged, so nothing deduped it, and the
         // widget's 15s force-launch escalation piled up ~25 such zombies. The marker
         // file records when we last fired a UAC setup; within the cooldown we refuse
-        // to fire another. Lives in the deploy folder so uninstall sweeps it.
+        // to fire another. Lives in the app's folder so uninstall sweeps it.
         private const int SetupLaunchCooldownSeconds = 120;
         private static readonly string SetupLaunchMarkerPath =
-            Path.Combine(HelperDeploymentService.HelperFolder, ".setup_launch");
+            Path.Combine(AppFolders.LocalCache, ".setup_launch");
 
         /// <summary>
         /// Ensures the helper is running with admin privileges.
@@ -75,23 +76,13 @@ namespace XboxGamingBarHelper
                 if (IsRunningAsAdmin())
                 {
                     Logger.Info("Already running as administrator");
-
-                    // If running from MSIX, trigger background deployment for future launches
-                    if (HelperDeploymentService.IsRunningFromMsix())
-                    {
-                        EnsureDeploymentAsync();
-                    }
-
                     return true; // Continue with normal execution immediately
                 }
 
                 // Not admin - check if setup is needed BEFORE mutex check
                 // This ensures we can update even if an old instance is running
                 Logger.Info($"Not running as administrator. ExePath={exePath}");
-                Logger.Info($"HelperFolder: {HelperDeploymentService.HelperFolder}");
                 Logger.Info($"DeployedExePath: {HelperDeploymentService.DeployedExePath}");
-                Logger.Info($"Running from MSIX: {HelperDeploymentService.IsRunningFromMsix()}");
-                Logger.Info($"Running from deployed location: {HelperDeploymentService.IsRunningFromDeployedLocation()}");
                 LogManager.Flush(); // Ensure logs are written before checks
 
                 // Debug: Write to a simple file to diagnose non-admin path
@@ -99,59 +90,36 @@ namespace XboxGamingBarHelper
                 {
                     var debugPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "elevation_debug.txt");
                     var debugInfo = $"{DateTime.Now}: ExePath={exePath}\n" +
-                                   $"HelperFolder={HelperDeploymentService.HelperFolder}\n" +
                                    $"DeployedExePath={HelperDeploymentService.DeployedExePath}\n" +
                                    $"DeployedExeExists={File.Exists(HelperDeploymentService.DeployedExePath)}\n";
                     File.AppendAllText(debugPath, debugInfo);
                 }
                 catch { }
 
-                bool deploymentValid = HelperDeploymentService.IsDeploymentValid();
-                bool deploymentNeeded = HelperDeploymentService.IsDeploymentNeeded();
+                bool deployed = HelperDeploymentService.IsDeployed();
                 bool taskConfigured = ScheduledTaskService.IsTaskConfiguredCorrectly();
 
                 // Debug: Write check results
                 try
                 {
                     var debugPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "elevation_debug.txt");
-                    var debugInfo = $"DeploymentValid={deploymentValid}, DeploymentNeeded={deploymentNeeded}, TaskConfigured={taskConfigured}\n\n";
+                    var debugInfo = $"Deployed={deployed}, TaskConfigured={taskConfigured}\n\n";
                     File.AppendAllText(debugPath, debugInfo);
                 }
                 catch { }
 
-                Logger.Info($"Deployment valid: {deploymentValid}, Deployment needed: {deploymentNeeded}, Task configured: {taskConfigured}");
+                Logger.Info($"Deployed: {deployed}, Task configured: {taskConfigured}");
                 LogManager.Flush(); // Ensure logs are written before decision
 
-                // If deployment is needed (missing or outdated), refresh it HERE, without
-                // elevation: the deploy target (LocalCache\GoTweaks\Helper) is user-writable,
-                // so copying files never needed admin — only scheduled-task creation does.
-                // This kills two birds (2026-07-29 field wedge): routine updates skip UAC
-                // entirely when the task already exists, and when elevation IS needed we
-                // elevate the freshly-DEPLOYED exe instead of the WindowsApps one — the
-                // elevated-from-WindowsApps launch is the combination that spun pre-Main
-                // at 100% CPU and wedged the "Initial setup" banner.
-                if (deploymentNeeded)
+                if (!deployed)
                 {
-                    Logger.Info("Deploying helper files from bootstrap (no elevation — target is user-writable)...");
-                    try
-                    {
-                        if (HelperDeploymentService.DeployHelper())
-                        {
-                            deploymentNeeded = HelperDeploymentService.IsDeploymentNeeded();
-                            Logger.Info($"Bootstrap deploy finished; deployment still needed: {deploymentNeeded}");
-                        }
-                        else
-                        {
-                            Logger.Warn("Bootstrap deploy failed — falling back to elevated setup");
-                        }
-                    }
-                    catch (Exception dex)
-                    {
-                        Logger.Warn($"Bootstrap deploy threw: {dex.Message} — falling back to elevated setup");
-                    }
+                    // The widget shows this too (IsHelperSetupNeeded) and says to run the setup.
+                    Logger.Error("The helper in Program Files is missing or doesn't belong to this version. Only the GoTweaks setup can put it there.");
+                    LogManager.Flush();
+                    return false;
                 }
 
-                if (deploymentNeeded || !taskConfigured)
+                if (!taskConfigured)
                 {
                     // Dedupe before firing UAC. A healthy in-flight setup holds the
                     // Global setup mutex (probe below treats NoReadUp access-denied as
@@ -171,17 +139,11 @@ namespace XboxGamingBarHelper
                         return false;
                     }
 
-                    // Prefer the deployed exe for the elevated setup: a plain filesystem
-                    // path with no MSIX/appmodel involvement — the path elevated task
-                    // launches have used safely all along. Only fall back to the current
-                    // (WindowsApps) exe when the deploy above failed and there is no
-                    // usable deployed copy to elevate.
-                    string setupExePath = (!deploymentNeeded && File.Exists(HelperDeploymentService.DeployedExePath))
-                        ? HelperDeploymentService.DeployedExePath
-                        : exePath;
-                    Logger.Info($"Setup needed - launching with --setup flag (will trigger UAC)... exe={setupExePath}");
+                    // The installed helper, not this one: elevating an exe from WindowsApps
+                    // spun pre-Main at 100% CPU (2026-07-29 field wedge).
+                    Logger.Info("Startup task needed - launching the installed helper with --setup (will trigger UAC)...");
                     StampSetupLaunchMarker();
-                    if (LaunchElevatedForSetup(setupExePath, args))
+                    if (LaunchElevatedForSetup(args))
                     {
                         Logger.Info("Launched setup process via UAC, exiting current instance");
                         LogManager.Flush();
@@ -193,10 +155,7 @@ namespace XboxGamingBarHelper
                     return true; // Continue anyway, but warn user
                 }
 
-                // Deployment fresh (possibly just refreshed above) and task configured —
-                // no elevation needed; fall through to the scheduled-task launch path.
-
-                // Deployment is valid and task is configured - check for existing instance
+                // Helper and task are in place - check for existing instance
                 const string mutexName = "Global\\XboxGamingBarHelper_SingleInstance";
                 try
                 {
@@ -276,7 +235,7 @@ namespace XboxGamingBarHelper
                 }
 
                 Logger.Warn("Failed to launch via task, falling back to UAC elevation");
-                if (LaunchElevatedForSetup(exePath, args))
+                if (LaunchElevatedForSetup(args))
                 {
                     Logger.Info("Launched setup process via UAC, exiting current instance");
                     LogManager.Flush();
@@ -295,79 +254,8 @@ namespace XboxGamingBarHelper
         }
 
         /// <summary>
-        /// Asynchronously ensures deployment is up to date.
-        /// Runs in a background thread to avoid blocking startup.
-        /// Called when running elevated from MSIX.
-        /// </summary>
-        private static void EnsureDeploymentAsync()
-        {
-            Thread deployThread = new Thread(() =>
-            {
-                try
-                {
-                    // Always remove legacy task first (cleanup from old implementation)
-                    Logger.Info("Background: Removing legacy task if present...");
-                    ScheduledTaskService.RemoveLegacyTaskIfExists();
-
-                    Logger.Info("Background: Checking if deployment update is needed...");
-
-                    if (HelperDeploymentService.IsDeploymentNeeded())
-                    {
-                        Logger.Info("Background: Deploying updated helper files...");
-                        var timer = Stopwatch.StartNew();
-
-                        if (HelperDeploymentService.DeployHelper())
-                        {
-                            timer.Stop();
-                            Logger.Info($"Background: Helper deployed successfully in {timer.ElapsedMilliseconds}ms");
-
-                            // Also ensure task is configured correctly
-                            if (!ScheduledTaskService.IsTaskConfiguredCorrectly())
-                            {
-                                Logger.Info("Background: Creating/updating scheduled task...");
-                                if (ScheduledTaskService.CreateOrUpdateTask())
-                                {
-                                    Logger.Info("Background: Scheduled task created successfully");
-                                }
-                                else
-                                {
-                                    Logger.Warn("Background: Failed to create scheduled task");
-                                }
-                            }
-                        }
-                        else
-                        {
-                            Logger.Warn("Background: Failed to deploy helper files");
-                        }
-                    }
-                    else
-                    {
-                        Logger.Info("Background: Deployment is up to date");
-
-                        // Still check if task needs update
-                        if (!ScheduledTaskService.IsTaskConfiguredCorrectly())
-                        {
-                            Logger.Info("Background: Task needs update, creating...");
-                            ScheduledTaskService.CreateOrUpdateTask();
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error($"Background: Error during deployment check: {ex.Message}");
-                }
-            })
-            {
-                IsBackground = true,
-                Name = "DeploymentUpdater"
-            };
-            deployThread.Start();
-        }
-
-        /// <summary>
-        /// Performs the setup process: deploys files and creates task.
-        /// Called from Program.cs when --setup flag is present.
-        /// Returns true if setup succeeded and task was launched.
+        /// Creates the scheduled task. Called from Program.cs when --setup flag is present,
+        /// after the setup has put the files in place. Returns true if it succeeded.
         /// </summary>
         public static bool PerformSetup()
         {
@@ -387,28 +275,19 @@ namespace XboxGamingBarHelper
                 }
 
                 Logger.Info("=== Starting Setup ===");
-                DebugLog($"Source: {HelperDeploymentService.GetSourceDirectory()}");
-                DebugLog($"Target: {HelperDeploymentService.HelperFolder}");
                 DebugLog($"Version: {HelperDeploymentService.GetCurrentPackageVersion()}");
-                Logger.Info($"Source directory: {HelperDeploymentService.GetSourceDirectory()}");
-                Logger.Info($"Target directory: {HelperDeploymentService.HelperFolder}");
                 Logger.Info($"Package version: {HelperDeploymentService.GetCurrentPackageVersion()}");
 
-                // Step 1: Deploy helper files
-                Logger.Info("Step 1: Deploying helper files...");
-                DebugLog("Step 1: Deploying...");
-                if (!HelperDeploymentService.DeployHelper())
+                // The task gives admin rights to the file it points to, so only to that one.
+                if (!HelperDeploymentService.IsRunningFromDeployedLocation())
                 {
-                    Logger.Error("Failed to deploy helper files");
-                    DebugLog("ERROR: DeployHelper returned false");
+                    Logger.Error($"Only {HelperDeploymentService.DeployedExePath} can be set up");
+                    DebugLog("ERROR: Not running from the installed location");
                     return false;
                 }
-                Logger.Info("Helper files deployed successfully");
-                DebugLog($"Deployed OK, DeployedExePath exists: {File.Exists(HelperDeploymentService.DeployedExePath)}");
 
-                // Step 2: Create scheduled task
-                Logger.Info("Step 2: Creating scheduled task...");
-                DebugLog("Step 2: Creating task...");
+                Logger.Info("Creating scheduled task...");
+                DebugLog("Creating task...");
                 if (!ScheduledTaskService.CreateOrUpdateTask())
                 {
                     Logger.Error("Failed to create scheduled task");
@@ -521,10 +400,11 @@ namespace XboxGamingBarHelper
         }
 
         /// <summary>
-        /// Launches the helper with --setup flag and UAC elevation.
+        /// Launches the installed helper with --setup flag and UAC elevation.
         /// </summary>
-        private static bool LaunchElevatedForSetup(string exePath, string[] args)
+        private static bool LaunchElevatedForSetup(string[] args)
         {
+            string exePath = HelperDeploymentService.DeployedExePath;
             try
             {
                 // Build arguments: original args + --setup flag
@@ -557,51 +437,5 @@ namespace XboxGamingBarHelper
             }
         }
 
-        /// <summary>
-        /// Legacy method for direct UAC elevation (fallback).
-        /// </summary>
-        private static bool LaunchElevated(string exePath, string[] args)
-        {
-            try
-            {
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = exePath,
-                    Arguments = args.Length > 0 ? string.Join(" ", args) : "",
-                    UseShellExecute = true,
-                    Verb = "runas" // This triggers UAC
-                };
-
-                var process = Process.Start(startInfo);
-                return process != null;
-            }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-            {
-                // User cancelled UAC prompt
-                Logger.Warn("User cancelled UAC elevation prompt");
-                return false;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Error launching elevated process");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Removes the scheduled task. Call this during uninstall.
-        /// </summary>
-        public static void UnregisterTask()
-        {
-            ScheduledTaskService.RemoveTask();
-        }
-
-        /// <summary>
-        /// Full uninstall: removes task and deployed files.
-        /// </summary>
-        public static void Uninstall()
-        {
-            ScheduledTaskService.Uninstall();
-        }
     }
 }

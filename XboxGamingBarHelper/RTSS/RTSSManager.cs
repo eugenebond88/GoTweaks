@@ -583,7 +583,7 @@ namespace XboxGamingBarHelper.RTSS
                         try
                         {
                             Logger.Info("Start Rivatuner Statistics Server.");
-                            Process.Start(RTSSHelper.ExecutablePath());
+                            Services.ProgramLauncher.StartElevated(RTSSHelper.ExecutablePath());
                         }
                         catch (Exception ex)
                         {

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using XboxGamingBarHelper.ControllerEmulation;
+using XboxGamingBarHelper.Services;
 
 namespace XboxGamingBarHelper.Labs
 {
@@ -46,32 +47,36 @@ namespace XboxGamingBarHelper.Labs
 
         private static bool TryInstallViaWinget()
         {
-            string localWinget = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Microsoft",
-                "WindowsApps",
-                "winget.exe");
-
-            string[] candidates = new[]
+            string winget = FindWinget();
+            if (winget == null)
             {
-                "winget",
-                localWinget,
-            };
-
-            foreach (string candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                if (Path.IsPathRooted(candidate) && !File.Exists(candidate))
-                {
-                    continue;
-                }
-
-                if (RunWingetInstall(candidate))
-                {
-                    return true;
-                }
+                Logger.Warn("winget (App Installer) was not found");
+                return false;
             }
+            return RunWingetInstall(winget);
+        }
 
-            return false;
+        /// <summary>
+        /// Path of winget itself. The "winget" command is in a folder where every program of the
+        /// user can put its own, and this starts it with admin rights.
+        /// </summary>
+        private static string FindWinget()
+        {
+            string protectedFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps") + @"\";
+            try
+            {
+                var packages = new global::Windows.Management.Deployment.PackageManager()
+                    .FindPackagesForUser(string.Empty, "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe");
+                return packages
+                    .Select(package => Path.Combine(package.InstalledLocation.Path, "winget.exe"))
+                    .FirstOrDefault(path => path.StartsWith(protectedFolder, StringComparison.OrdinalIgnoreCase) && File.Exists(path));
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Could not look for winget: {ex.Message}");
+                return null;
+            }
         }
 
         private static bool RunWingetInstall(string executable)
@@ -80,16 +85,7 @@ namespace XboxGamingBarHelper.Labs
 
             try
             {
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = executable,
-                    Arguments = arguments,
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                };
-
-                using Process process = Process.Start(startInfo);
+                using Process process = ProgramLauncher.StartElevated(executable, arguments);
                 if (process == null)
                 {
                     Logger.Warn($"HidHide install failed to start: {executable} {arguments}");

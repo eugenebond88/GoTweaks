@@ -77,8 +77,17 @@ Filename: "ms-gamebar://launchforeground/activate/PlayandBuildCustom.10365195AA1
 ; to run this as, and Game Bar ignores links opened with admin rights. Explorer passes it on.
 Filename: "{win}\explorer.exe"; Parameters: """ms-gamebar://launchforeground/activate/PlayandBuildCustom.10365195AA1EC_8edemd50ez3gg_App_GamingWidget"""; Flags: nowait; Check: IsAppUpdate
 
+[Dirs]
+; Setup-GoTweaks.ps1 creates this folder before Setup does, so Setup wouldn't remove it.
+Name: "{app}"; Flags: uninsalwaysuninstall
+
 [UninstallDelete]
-; Downloads of the update inside the app
+; The helper, put here by Setup-GoTweaks.ps1. The other two are left if Windows stopped it.
+Type: filesandordirs; Name: "{app}\Helper"
+Type: filesandordirs; Name: "{app}\Helper.new"
+Type: filesandordirs; Name: "{app}\Helper.old"
+; Installers downloaded by the helper, for drivers and for the update inside the app
+Type: filesandordirs; Name: "{app}\Downloads"
 Type: filesandordirs; Name: "{app}\Update"
 
 [Code]

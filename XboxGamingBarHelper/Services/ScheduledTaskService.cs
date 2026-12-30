@@ -189,10 +189,11 @@ namespace XboxGamingBarHelper.Services
                 string exePath = HelperDeploymentService.DeployedExePath;
                 Logger.Info($"Creating scheduled task pointing to: {exePath}");
 
-                // First, delete any existing task (both new and legacy)
-                RemoveTask();
-                RemoveLegacyTaskIfExists();
+                // The new task always starts at sign-in, so keep it off if the user turned that off.
+                bool startOnBoot = IsLogonTriggerEnabled();
 
+                // An existing task is replaced (/F) and not deleted first. If this fails, the
+                // helper of the earlier version can still be started with it.
                 // Create task with schtasks.exe
                 // /SC ONLOGON - run at user logon
                 // /RL HIGHEST - run with highest privileges
@@ -234,6 +235,9 @@ namespace XboxGamingBarHelper.Services
 
                 // Add wake from sleep trigger
                 AddWakeFromSleepTrigger();
+
+                if (!startOnBoot) SetLogonTriggerEnabled(false);
+                RemoveLegacyTaskIfExists();
 
                 Logger.Info("Scheduled task created successfully");
                 return true;
@@ -638,17 +642,6 @@ Write-Host 'Wake trigger added'
                 Logger.Error(ex, "Error running scheduled task");
                 return false;
             }
-        }
-
-        /// <summary>
-        /// Full uninstall: removes task and deployed files
-        /// </summary>
-        public static void Uninstall()
-        {
-            Logger.Info("Uninstalling scheduled task and deployment...");
-            RemoveTask();
-            HelperDeploymentService.RemoveDeployment();
-            Logger.Info("Uninstall complete");
         }
     }
 }

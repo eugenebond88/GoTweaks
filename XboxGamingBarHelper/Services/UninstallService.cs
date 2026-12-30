@@ -17,7 +17,8 @@ namespace XboxGamingBarHelper.Services
     /// Always: stop peer helpers, put the saved system settings back (CPU boost,
     /// EPP, power mode, timeouts), clear our HidHide rules (the #1 "GoTweaks
     /// broke my controller after uninstall" leftover), sweep phantom virtual
-    /// pads, remove the scheduled task + deployed helper copy.
+    /// pads, remove the scheduled task. The files of the helper are deleted by
+    /// the uninstaller afterwards, because this runs from them.
     ///
     /// With "--remove-drivers": additionally uninstall PawnIO, ViGEmBus and
     /// usbip-win2 via their registered uninstallers. Opt-in because those
@@ -44,7 +45,8 @@ namespace XboxGamingBarHelper.Services
                 ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupPresentVigemPhantomsBlocking();
                 ControllerEmulation.Viiper.ViiperPnpCleanup.CleanupAllKnownGhosts();
             });
-            Step("remove scheduled task + deployed helper", ElevationBootstrapper.Uninstall);
+            Step("remove scheduled task", ScheduledTaskService.RemoveTask);
+            Step("delete settings of old versions", Settings.OldUserSettings.Delete);
 
             if (removeDrivers)
             {
@@ -109,21 +111,8 @@ namespace XboxGamingBarHelper.Services
         /// </summary>
         internal static void RestoreHidHide()
         {
-            HidHideControlService service;
-            try
-            {
-                service = new HidHideControlService();
-                if (!service.IsInstalled)
-                {
-                    Logger.Info("HidHide not installed - nothing to restore");
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Info($"HidHide API unavailable ({ex.Message}) - nothing to restore");
-                return;
-            }
+            var service = OpenHidHide();
+            if (service == null) return;
 
             var blocked = (service.BlockedInstanceIds ?? Enumerable.Empty<string>()).ToList();
             foreach (var id in blocked)
@@ -143,27 +132,11 @@ namespace XboxGamingBarHelper.Services
                 }
             }
 
-            var apps = (service.ApplicationPaths ?? Enumerable.Empty<string>()).ToList();
-            foreach (var path in apps)
+            RemoveHidHideApps(service, path =>
             {
-                string lower = path?.ToLowerInvariant() ?? "";
-                if (lower.Contains("gotweaks") || lower.Contains("xboxgamingbar") || lower.Contains("playandbuildcustom"))
-                {
-                    try
-                    {
-                        service.RemoveApplicationPath(path);
-                        Logger.Info($"HidHide: deregistered app {path}");
-                    }
-                    catch (Exception ex)
-                    {
-                        // The API refuses every change while any listed file is missing.
-                        if (ControllerEmulation.ControllerSuppressionManager.UnregisterApplicationWithCli(path))
-                            Logger.Info($"HidHide: deregistered app {path} via CLI");
-                        else
-                            Logger.Warn($"HidHide: failed to deregister {path}: {ex.Message}");
-                    }
-                }
-            }
+                string lower = path.ToLowerInvariant();
+                return lower.Contains("gotweaks") || lower.Contains("xboxgamingbar") || lower.Contains("playandbuildcustom");
+            });
 
             try
             {
@@ -181,6 +154,51 @@ namespace XboxGamingBarHelper.Services
             catch (Exception ex)
             {
                 Logger.Warn($"HidHide: final state check failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Takes programs off HidHide's list of programs that still see hidden controllers.
+        /// </summary>
+        internal static void UnregisterFromHidHide(Func<string, bool> matches)
+        {
+            var service = OpenHidHide();
+            if (service != null) RemoveHidHideApps(service, matches);
+        }
+
+        private static HidHideControlService OpenHidHide()
+        {
+            try
+            {
+                var service = new HidHideControlService();
+                if (service.IsInstalled) return service;
+                Logger.Info("HidHide not installed - nothing to restore");
+            }
+            catch (Exception ex)
+            {
+                Logger.Info($"HidHide API unavailable ({ex.Message}) - nothing to restore");
+            }
+            return null;
+        }
+
+        private static void RemoveHidHideApps(HidHideControlService service, Func<string, bool> matches)
+        {
+            foreach (var path in (service.ApplicationPaths ?? Enumerable.Empty<string>()).ToList())
+            {
+                if (path == null || !matches(path)) continue;
+                try
+                {
+                    service.RemoveApplicationPath(path);
+                    Logger.Info($"HidHide: deregistered app {path}");
+                }
+                catch (Exception ex)
+                {
+                    // The API refuses every change while any listed file is missing.
+                    if (ControllerEmulation.ControllerSuppressionManager.UnregisterApplicationWithCli(path))
+                        Logger.Info($"HidHide: deregistered app {path} via CLI");
+                    else
+                        Logger.Warn($"HidHide: failed to deregister {path}: {ex.Message}");
+                }
             }
         }
 

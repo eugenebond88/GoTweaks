@@ -1429,16 +1429,8 @@ namespace XboxGamingBarHelper
                     }
                 }
 
-                var startInfo = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = exe,
-                    Arguments = args,
-                    UseShellExecute = true,
-                    WindowStyle = System.Diagnostics.ProcessWindowStyle.Normal
-                };
-
-                System.Diagnostics.Process.Start(startInfo);
-                Logger.Info($"Labs: Executed command: {exe} {args}");
+                if (Services.ProgramLauncher.StartUnelevated(exe, args))
+                    Logger.Info($"Labs: Executed command: {exe} {args}");
             }
             catch (Exception ex)
             {

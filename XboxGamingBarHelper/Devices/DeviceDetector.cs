@@ -35,7 +35,6 @@ namespace XboxGamingBarHelper.Devices
         /// <summary>
         /// Package family name for constructing LocalState path
         /// </summary>
-        private const string PackageFamilyName = "PlayandBuildCustom.10365195AA1EC_8edemd50ez3gg";
 
         /// <summary>
         /// Debug override file name
@@ -301,42 +300,7 @@ namespace XboxGamingBarHelper.Devices
         /// </summary>
         private static string GetDebugFilePath()
         {
-            try
-            {
-                // Try to get LocalState from package API
-                try
-                {
-                    var localState = global::Windows.Storage.ApplicationData.Current.LocalFolder;
-                    return Path.Combine(localState.Path, DebugFileName);
-                }
-                catch
-                {
-                    // API may not be available when running outside package context
-                }
-
-                // Fallback: derive from exe path
-                var exePath = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
-                if (exePath.Contains("LocalCache"))
-                {
-                    // Helper runs from: .../LocalCache/GoTweaks/Helper/
-                    // LocalState is at: .../LocalState/
-                    int idx = exePath.IndexOf("LocalCache", StringComparison.OrdinalIgnoreCase);
-                    if (idx > 0)
-                    {
-                        var packageBase = exePath.Substring(0, idx);
-                        return Path.Combine(packageBase, "LocalState", DebugFileName);
-                    }
-                }
-
-                // Last resort: construct from environment
-                var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                return Path.Combine(localAppData, "Packages", PackageFamilyName, "LocalState", DebugFileName);
-            }
-            catch (Exception ex)
-            {
-                Logger.Debug($"Failed to get debug file path: {ex.Message}");
-                return null;
-            }
+            return Path.Combine(Services.AppFolders.LocalState, DebugFileName);
         }
 
         /// <summary>
@@ -488,40 +452,7 @@ namespace XboxGamingBarHelper.Devices
         /// </summary>
         private static string GetCacheFilePath()
         {
-            try
-            {
-                // Try to get LocalCache from package API
-                try
-                {
-                    var localCache = global::Windows.Storage.ApplicationData.Current.LocalCacheFolder;
-                    return Path.Combine(localCache.Path, CacheFileName);
-                }
-                catch
-                {
-                    // API may not be available when running outside package context
-                }
-
-                // Fallback: derive from exe path (helper runs from LocalCache/GoTweaks/Helper/)
-                var exePath = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
-                if (exePath.Contains("LocalCache"))
-                {
-                    int idx = exePath.IndexOf("LocalCache", StringComparison.OrdinalIgnoreCase);
-                    if (idx > 0)
-                    {
-                        var packageBase = exePath.Substring(0, idx);
-                        return Path.Combine(packageBase, "LocalCache", CacheFileName);
-                    }
-                }
-
-                // Last resort: construct from environment
-                var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                return Path.Combine(localAppData, "Packages", PackageFamilyName, "LocalCache", CacheFileName);
-            }
-            catch (Exception ex)
-            {
-                Logger.Debug($"Failed to get cache file path: {ex.Message}");
-                return null;
-            }
+            return Path.Combine(Services.AppFolders.LocalCache, CacheFileName);
         }
 
         /// <summary>

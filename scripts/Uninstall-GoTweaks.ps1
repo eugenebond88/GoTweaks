@@ -6,8 +6,7 @@
     Runs the deployed helper's --uninstall restoration (stops helper
     processes, clears GoTweaks' HidHide rules so your controller is never
     left hidden, sweeps phantom virtual controllers, removes the scheduled
-    task and the deployed helper copy), then removes the GoTweaks app
-    package itself.
+    task), then removes the helper and the GoTweaks app package itself.
 
     Drivers (PawnIO, ViGEmBus, usbip-win2) are LEFT INSTALLED by default
     because other tools share them (RTSS, DS4Windows, Handheld Companion).
@@ -52,11 +51,9 @@ Write-Host "GoTweaks uninstall + system restoration" -ForegroundColor Cyan
 
 # 1. Find the deployed helper (survives even if the store package is already gone).
 $package = Get-AppxPackage -Name "PlayandBuildCustom*" -ErrorAction SilentlyContinue | Select-Object -First 1
-$helperCandidates = @()
-if ($package) {
-    $helperCandidates += Join-Path $env:LOCALAPPDATA "Packages\$($package.PackageFamilyName)\LocalCache\GoTweaks\Helper\XboxGamingBarHelper.exe"
-}
-# Fallback: search all package folders for a deployed helper.
+$helperFolder = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'GoTweaks\Helper'
+$helperCandidates = @(Join-Path $helperFolder 'XboxGamingBarHelper.exe')
+# Up to version 0.3.2832 the helper was in the folder of the app.
 $helperCandidates += Get-ChildItem "$env:LOCALAPPDATA\Packages" -Directory -Filter "PlayandBuildCustom*" -ErrorAction SilentlyContinue |
     ForEach-Object { Join-Path $_.FullName "LocalCache\GoTweaks\Helper\XboxGamingBarHelper.exe" }
 
@@ -76,6 +73,11 @@ if ($helper) {
     Get-Process XboxGamingBarHelper -ErrorAction SilentlyContinue | Stop-Process -Force
     Write-Warning "HidHide rules could not be restored automatically (helper missing)."
     Write-Warning "If a controller is missing, open the HidHide Configuration Client and clear the device list."
+}
+
+# The helper can't delete itself while it runs.
+if (Test-Path -LiteralPath $helperFolder) {
+    Remove-Item -LiteralPath $helperFolder -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # 2. Remove the app package.

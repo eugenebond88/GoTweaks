@@ -1,11 +1,11 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Threading.Tasks;
 using NLog;
 using Shared.Enums;
 using XboxGamingBarHelper.Core;
+using XboxGamingBarHelper.Services;
 
 namespace XboxGamingBarHelper.Settings
 {
@@ -48,28 +48,22 @@ namespace XboxGamingBarHelper.Settings
 
         private void InstallUsbip()
         {
-            string tempPath = Path.Combine(Path.GetTempPath(), "USBip_setup.exe");
+            string setupPath = null;
 
             try
             {
+                setupPath = AppFolders.GetDownloadPath("USBip_setup.exe");
+
                 Logger.Info($"Downloading usbip-win2 installer from {UsbipDownloadUrl}...");
                 using (var client = new TimedWebClient(TimeSpan.FromSeconds(60)))
                 {
                     client.Headers.Add("User-Agent", "GoTweaks/1.0");
-                    client.DownloadFile(UsbipDownloadUrl, tempPath);
+                    client.DownloadFile(UsbipDownloadUrl, setupPath);
                 }
-                Logger.Info($"usbip-win2 installer downloaded to {tempPath}");
-
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = tempPath,
-                    Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
-                    UseShellExecute = true,  // required for Verb = "runas"
-                    Verb = "runas"
-                };
+                Logger.Info($"usbip-win2 installer downloaded to {setupPath}");
 
                 Logger.Info("Launching usbip-win2 installer silently...");
-                using (var process = Process.Start(startInfo))
+                using (var process = ProgramLauncher.StartElevated(setupPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"))
                 {
                     if (process == null)
                     {
@@ -104,11 +98,11 @@ namespace XboxGamingBarHelper.Settings
             {
                 try
                 {
-                    if (File.Exists(tempPath)) File.Delete(tempPath);
+                    if (File.Exists(setupPath)) File.Delete(setupPath);
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warn($"Failed to cleanup usbip installer temp file: {ex.Message}");
+                    Logger.Warn($"Failed to clean up usbip installer: {ex.Message}");
                 }
 
                 // Update the prereq line + setup banner. A reboot may still be

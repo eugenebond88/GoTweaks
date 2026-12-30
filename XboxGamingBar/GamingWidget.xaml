@@ -10493,6 +10493,8 @@
                                Text="Loading..."
                                Foreground="White"
                                FontSize="12"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
                                HorizontalAlignment="Center"/>
                 </Border>
 

@@ -230,7 +230,6 @@ namespace XboxGamingBarHelper.PawnIO
                         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "RyzenSMU.bin"),
                         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Modules", "RyzenSMU.bin"),
                         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawnIO", "Modules", "RyzenSMU.bin"),
-                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "release_0_2_1", "RyzenSMU.bin"),
                     };
 
                     Logger.Info($"Searching for RyzenSMU module in {searchPaths.Length} file locations...");

@@ -1,11 +1,11 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Threading.Tasks;
 using NLog;
 using Shared.Enums;
 using XboxGamingBarHelper.Core;
+using XboxGamingBarHelper.Services;
 
 namespace XboxGamingBarHelper.Performance
 {
@@ -44,10 +44,12 @@ namespace XboxGamingBarHelper.Performance
         /// </summary>
         private void InstallPawnIO()
         {
-            string tempPath = Path.Combine(Path.GetTempPath(), "PawnIO_setup.exe");
+            string setupPath = null;
 
             try
             {
+                setupPath = AppFolders.GetDownloadPath("PawnIO_setup.exe");
+
                 // Step 1: Download the installer
                 Logger.Info($"Downloading PawnIO installer from {PawnIODownloadUrl}...");
 
@@ -58,23 +60,15 @@ namespace XboxGamingBarHelper.Performance
                 {
                     // Add user agent to avoid potential blocks
                     client.Headers.Add("User-Agent", "GoTweaks/1.0");
-                    client.DownloadFile(PawnIODownloadUrl, tempPath);
+                    client.DownloadFile(PawnIODownloadUrl, setupPath);
                 }
 
-                Logger.Info($"PawnIO installer downloaded to {tempPath}");
+                Logger.Info($"PawnIO installer downloaded to {setupPath}");
 
-                // Step 2: Run installer with silent install and UAC elevation
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = tempPath,
-                    Arguments = "-install -silent",
-                    UseShellExecute = true,  // Required for Verb = "runas" to work
-                    Verb = "runas"           // This triggers the UAC prompt
-                };
-
+                // Step 2: Run installer with silent install
                 Logger.Info("Launching PawnIO installer with -install -silent...");
 
-                using (var process = Process.Start(startInfo))
+                using (var process = ProgramLauncher.StartElevated(setupPath, "-install -silent"))
                 {
                     if (process != null)
                     {
@@ -114,18 +108,18 @@ namespace XboxGamingBarHelper.Performance
             }
             finally
             {
-                // Step 3: Cleanup temp file
+                // Step 3: Clean up the installer
                 try
                 {
-                    if (File.Exists(tempPath))
+                    if (File.Exists(setupPath))
                     {
-                        File.Delete(tempPath);
-                        Logger.Info("Cleaned up temporary installer file");
+                        File.Delete(setupPath);
+                        Logger.Info("Cleaned up installer file");
                     }
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warn($"Failed to cleanup temp file: {ex.Message}");
+                    Logger.Warn($"Failed to clean up installer: {ex.Message}");
                 }
 
                 // Step 4: Refresh the installed status

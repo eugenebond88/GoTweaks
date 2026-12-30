@@ -4847,8 +4847,10 @@ namespace XboxGamingBar
             Loading,
             /// <summary>Purple banner - Initial setup in progress (requires UAC)</summary>
             InitialSetup,
-            /// <summary>Blue banner - Upgrading helper (UAC-free upgrade in progress)</summary>
-            Upgrading
+            /// <summary>Green banner - Waiting for the new helper to replace the old one</summary>
+            Upgrading,
+            /// <summary>Red banner - The user has to run the setup again</summary>
+            SetupNeeded
         }
 
         private void UpdateTextBlockStyles(DependencyObject parent)
@@ -4967,6 +4969,12 @@ namespace XboxGamingBar
 
                             // Disconnect and trigger reconnection
                             App.PipeClient?.Dispose();
+
+                            if (IsHelperSetupNeeded())
+                            {
+                                WaitForHelperSetup();
+                                return;
+                            }
 
                             // Wait a bit for the old helper to finish exiting
                             await Task.Delay(3000);

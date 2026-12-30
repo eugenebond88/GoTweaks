@@ -55,8 +55,8 @@ namespace XboxGamingBar
             // Retry duration must cover the elevation scenario:
             // - MSIX helper launches, checks elevation, launches --setup (UAC prompt)
             // - User approves UAC
-            // - Setup helper deploys, creates task, runs task, exits
-            // - Elevated helper starts from deployed location
+            // - Setup helper creates task, runs task, exits
+            // - Elevated helper starts
             // - Pipe server starts
             // This can take 15-30 seconds total
             //
@@ -180,6 +180,8 @@ namespace XboxGamingBar
                 return;
             }
             if (heartbeatWatcherReconnectInFlight) return;
+            // The setup has to be run first (WaitForHelperSetup). An old helper may still answer.
+            if (IsHelperSetupNeeded()) return;
 
             var (mtime, pid) = ReadHeartbeatSnapshot();
             // Nothing there yet — keep polling quietly.

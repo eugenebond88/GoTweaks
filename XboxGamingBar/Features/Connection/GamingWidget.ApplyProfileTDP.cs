@@ -256,12 +256,6 @@ namespace XboxGamingBar
                         await Task.Delay(totalWaitMs);
                         Logger.Info("Old helper should now be fully exited");
 
-                        // Force the next package-helper launch to redeploy the bundled (updated)
-                        // helper. Without this, relaunching just reruns the stale deployed helper —
-                        // which self-reports as "up to date" (its .version == its own assembly) — so
-                        // the mismatch loops forever and the widget talks to an old-protocol helper.
-                        InvalidateDeployedHelperVersion();
-
                         return false; // Return false so a new helper will be launched
                     }
                 }
@@ -277,32 +271,37 @@ namespace XboxGamingBar
         }
 
         /// <summary>
-        /// Delete the deployed helper's .version file so the next package-context helper launch
-        /// (via FullTrustProcessLauncher, which runs the deployment bootstrapper) sees
-        /// IsDeploymentNeeded()==true and redeploys the bundled binaries. This breaks the update
-        /// loop where a stale deployed helper keeps relaunching itself as current. Path mirrors
-        /// HelperDeploymentService: {LocalCache}\GoTweaks\Helper\.version.
+        /// Whether the helper in Program Files is missing or belongs to another version of
+        /// GoTweaks. Only the setup can change it there, so starting or restarting it doesn't
+        /// help then. Path and file are those of HelperDeploymentService in the helper.
         /// </summary>
-        private void InvalidateDeployedHelperVersion()
+        private bool IsHelperSetupNeeded()
         {
+            string programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
             try
             {
-                var localCache = Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path;
-                var versionFile = System.IO.Path.Combine(localCache, "GoTweaks", "Helper", ".version");
-                if (System.IO.File.Exists(versionFile))
-                {
-                    System.IO.File.Delete(versionFile);
-                    Logger.Info($"Invalidated deployed helper .version to force redeploy on next launch: {versionFile}");
-                }
-                else
-                {
-                    Logger.Info($"Deployed helper .version not found ({versionFile}) - redeploy will trigger on next launch");
-                }
+                string installed = File.ReadAllText(Path.Combine(programFiles, "GoTweaks", "Helper", ".version")).Trim();
+                return installed != GetWidgetVersion();
+            }
+            catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+            {
+                return true;
             }
             catch (Exception ex)
             {
-                Logger.Warn($"InvalidateDeployedHelperVersion failed: {ex.Message}");
+                Logger.Debug($"Could not read the version of the installed helper: {ex.Message}");
+                return false; // Can't tell, so try as usual
             }
+        }
+
+        /// <summary>
+        /// Tells the user to run the setup again and connects as soon as that is done.
+        /// </summary>
+        private void WaitForHelperSetup()
+        {
+            Logger.Warn($"The installed helper is missing or doesn't belong to version {GetWidgetVersion()}, the setup has to be run again");
+            ShowConnectionBanner(BannerState.SetupNeeded);
+            StartHeartbeatWatcher();
         }
 
         /// <summary>
@@ -460,180 +459,6 @@ namespace XboxGamingBar
         }
 
         /// <summary>
-        /// Request the helper to perform a UAC-free upgrade.
-        /// Sends the MSIX source path so the elevated helper can copy new files and restart.
-        /// This avoids UAC prompts during upgrades since the running helper is already elevated.
-        /// </summary>
-        /// <returns>True if upgrade succeeded and new helper is running, false otherwise</returns>
-        private async Task<bool> RequestHelperUpgradeAsync()
-        {
-            try
-            {
-                // Show upgrading banner
-                ShowConnectionBanner(BannerState.Upgrading);
-
-                // Get the MSIX helper source path
-                string msixSourcePath = GetMsixHelperSourcePath();
-                if (string.IsNullOrEmpty(msixSourcePath))
-                {
-                    Logger.Warn("Could not determine MSIX helper source path - falling back to ExitHelper");
-                    await RequestHelperExitAsync();
-                    return false;
-                }
-
-                Logger.Info($"Requesting UAC-free upgrade with source: {msixSourcePath}");
-                bool upgradeSent = false;
-
-                // Try via Named Pipe (primary method)
-                if (App.PipeClient?.IsConnected == true)
-                {
-                    var request = new Windows.Foundation.Collections.ValueSet();
-                    request.Add("UpgradeHelper", msixSourcePath);
-                    await App.SendMessageAsync(request);
-                    Logger.Info("Sent UpgradeHelper via Named Pipe (already connected)");
-                    upgradeSent = true;
-                }
-                // Not connected - try to establish a temporary pipe connection
-                else
-                {
-                    Logger.Info("Not connected to helper - attempting temporary pipe connection for UpgradeHelper");
-                    try
-                    {
-                        using (var tempPipe = new System.IO.Pipes.NamedPipeClientStream(".", "GoTweaksHelper", System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous))
-                        {
-                            var connectTask = tempPipe.ConnectAsync(2000);
-                            if (await Task.WhenAny(connectTask, Task.Delay(2500)) == connectTask)
-                            {
-                                using (var writer = new System.IO.StreamWriter(tempPipe, System.Text.Encoding.UTF8, 4096, leaveOpen: true))
-                                {
-                                    writer.AutoFlush = true;
-                                    // Send as JSON with UpgradeHelper in Extra
-                                    string json = $"{{\"RequestId\":0,\"Extra\":{{\"UpgradeHelper\":\"{msixSourcePath.Replace("\\", "\\\\")}\"}}}}";
-                                    await writer.WriteLineAsync(json);
-                                }
-                                Logger.Info("Sent UpgradeHelper via temporary pipe connection");
-                                upgradeSent = true;
-                            }
-                            else
-                            {
-                                Logger.Warn("Timed out connecting to helper pipe for UpgradeHelper");
-                            }
-                        }
-                    }
-                    catch (Exception pipeEx)
-                    {
-                        Logger.Warn($"Failed to establish temporary pipe connection: {pipeEx.Message}");
-                    }
-                }
-
-                if (!upgradeSent)
-                {
-                    Logger.Warn("Could not send UpgradeHelper - falling back to ExitHelper");
-                    await RequestHelperExitAsync();
-                    return false;
-                }
-
-                // Delete stale heartbeat file first
-                try
-                {
-                    var localFolder = Windows.Storage.ApplicationData.Current.LocalFolder;
-                    var heartbeatFile = await localFolder.TryGetItemAsync("helper_heartbeat.json");
-                    if (heartbeatFile != null)
-                    {
-                        await heartbeatFile.DeleteAsync();
-                        Logger.Info("Deleted stale heartbeat file before waiting for upgrade");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.Debug($"Could not delete heartbeat file: {ex.Message}");
-                }
-
-                // Wait for the upgrade to complete and new helper to start
-                // The batch script needs time to: wait for old helper to exit, copy files, run task
-                // Poll for new heartbeat file to confirm new helper is running
-                Logger.Info("Waiting for new helper to start after upgrade...");
-                bool newHelperStarted = false;
-                for (int i = 0; i < 15; i++) // Wait up to 15 seconds
-                {
-                    await Task.Delay(1000);
-
-                    try
-                    {
-                        var localFolder = Windows.Storage.ApplicationData.Current.LocalFolder;
-                        var heartbeatFile = await localFolder.TryGetItemAsync("helper_heartbeat.json");
-                        if (heartbeatFile != null)
-                        {
-                            // Heartbeat file exists - check if it's from new helper
-                            var file = heartbeatFile as Windows.Storage.StorageFile;
-                            if (file != null)
-                            {
-                                string content = await Windows.Storage.FileIO.ReadTextAsync(file);
-                                // Check if version matches new version
-                                var versionMatch = System.Text.RegularExpressions.Regex.Match(content, @"""version"":""([^""]+)""");
-                                if (versionMatch.Success)
-                                {
-                                    string helperVersion = versionMatch.Groups[1].Value;
-                                    string widgetVersion = GetWidgetVersion();
-                                    if (helperVersion == widgetVersion)
-                                    {
-                                        Logger.Info($"New helper v{helperVersion} started successfully after upgrade");
-                                        newHelperStarted = true;
-                                        break;
-                                    }
-                                    else
-                                    {
-                                        Logger.Debug($"Heartbeat version {helperVersion} doesn't match widget {widgetVersion} yet");
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Debug($"Error checking heartbeat during upgrade wait: {ex.Message}");
-                    }
-                }
-
-                if (newHelperStarted)
-                {
-                    Logger.Info("UAC-free upgrade completed successfully");
-                    HideConnectionBanner();
-                    return true;
-                }
-                else
-                {
-                    Logger.Warn("New helper did not start within timeout - may need manual intervention");
-                    return false;
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Failed to request helper upgrade: {ex.Message} - falling back to ExitHelper");
-                await RequestHelperExitAsync();
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Gets the MSIX helper source path (in WindowsApps folder).
-        /// </summary>
-        private string GetMsixHelperSourcePath()
-        {
-            try
-            {
-                var package = Windows.ApplicationModel.Package.Current;
-                var installPath = package.InstalledLocation.Path;
-                return System.IO.Path.Combine(installPath, "XboxGamingBarHelper");
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Could not get MSIX helper path: {ex.Message}");
-                return null;
-            }
-        }
-
-        /// <summary>
         /// Launch helper with guards to prevent duplicate launches and unnecessary UAC prompts.
         /// Checks if helper is already alive (via heartbeat) and enforces minimum interval between launches.
         /// </summary>
@@ -647,6 +472,12 @@ namespace XboxGamingBar
             {
                 Logger.Info($"Skipping launch ({reason}) - already launching");
                 // Keep existing Launching banner visible
+                return false;
+            }
+
+            if (IsHelperSetupNeeded())
+            {
+                WaitForHelperSetup();
                 return false;
             }
 

@@ -1,7 +1,7 @@
 ﻿using Shared.Data;
 using Shared.Enums;
-using System;
 using XboxGamingBarHelper.Core;
+using XboxGamingBarHelper.Settings;
 
 namespace XboxGamingBarHelper.OnScreenDisplay
 {
@@ -16,34 +16,18 @@ namespace XboxGamingBarHelper.OnScreenDisplay
 
         private static int LoadSavedLevel(int defaultValue)
         {
-            try
+            if (LocalSettingsHelper.TryGetValue(OldUserSettings.OverlayLevel, out int savedLevel) && savedLevel >= 0 && savedLevel <= 3)
             {
-                int savedLevel = Properties.Settings.Default.OSDLevel;
-                if (savedLevel >= 0 && savedLevel <= 3)
-                {
-                    Logger.Info($"Loaded OSD level {savedLevel} from settings");
-                    return savedLevel;
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Failed to load OSD level from settings: {ex.Message}");
+                Logger.Info($"Loaded OSD level {savedLevel} from settings");
+                return savedLevel;
             }
             return defaultValue;
         }
 
         private void SaveLevel(int level)
         {
-            try
-            {
-                Properties.Settings.Default.OSDLevel = level;
-                Properties.Settings.Default.Save();
-                Logger.Debug($"Saved OSD level {level} to settings");
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Failed to save OSD level to settings: {ex.Message}");
-            }
+            LocalSettingsHelper.SetValue(OldUserSettings.OverlayLevel, level);
+            Logger.Debug($"Saved OSD level {level} to settings");
         }
 
         protected override void NotifyPropertyChanged(string propertyName = "")

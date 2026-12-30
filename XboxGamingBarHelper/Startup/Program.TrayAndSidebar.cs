@@ -265,36 +265,20 @@ namespace XboxGamingBarHelper
                     return false;
                 }
 
-                string escapedExePath = currentExePath.Replace("'", "''");
-                string tempScriptPath = Path.Combine(Path.GetTempPath(), $"GoTweaksRestart_{currentPid}.ps1");
-                string script = $@"$pidToWait = {currentPid}
-$exePath = '{escapedExePath}'
-
-while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {{
-    Start-Sleep -Milliseconds 250
-}}
-
-try {{
-    Start-Process -FilePath $exePath -ErrorAction Stop | Out-Null
-}}
-catch {{
-    schtasks.exe /Run /TN 'GoTweaks\GoTweaksHelper' | Out-Null
-}}
-
-Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
-";
-
-                File.WriteAllText(tempScriptPath, script);
-
+                // Passed directly, because a script file in the temp folder could be changed by
+                // other programs before it runs with admin rights.
+                string command = $"Wait-Process -Id {currentPid} -ErrorAction SilentlyContinue; " +
+                    $"try {{ Start-Process -FilePath '{currentExePath.Replace("'", "''")}' -ErrorAction Stop }} " +
+                    @"catch { schtasks.exe /Run /TN 'GoTweaks\GoTweaksHelper' }";
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{tempScriptPath}\"",
+                    Arguments = $"-NoProfile -Command \"{command}\"",
                     UseShellExecute = false,
                     CreateNoWindow = true
                 });
 
-                Logger.Info($"Restart request completed: helper relaunch script started ({tempScriptPath})");
+                Logger.Info("Restart request completed: helper starts again as soon as this one is gone");
                 return true;
             }
             catch (Exception ex)

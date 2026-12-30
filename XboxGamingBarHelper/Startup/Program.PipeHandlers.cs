@@ -121,13 +121,10 @@ namespace XboxGamingBarHelper
                     try
                     {
                         Logger.Info($"Pipe: LaunchUrl request received: {url}");
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = url,
-                            UseShellExecute = true
-                        });
-                        Logger.Info("Pipe: URL launched successfully");
-                        SendPipeAck(pipeMsg.RequestId);
+                        // Only web pages: a file path would be started as a program.
+                        bool isWebPage = Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+                        SendPipeAck(pipeMsg.RequestId, isWebPage && Services.ProgramLauncher.StartUnelevated(uri.AbsoluteUri));
                     }
                     catch (Exception ex)
                     {
@@ -778,52 +775,6 @@ namespace XboxGamingBarHelper
                         LogManager.Flush();
                         Environment.Exit(0);
                     });
-                    return;
-                }
-
-                // Handle upgrade helper request (UAC-free upgrade - preferred)
-                // The widget sends the MSIX source path so we can copy files after exit
-                if (pipeMsg.Extra.ContainsKey("UpgradeHelper"))
-                {
-                    string msixSourcePath = pipeMsg.Extra["UpgradeHelper"]?.ToString();
-                    if (!string.IsNullOrEmpty(msixSourcePath))
-                    {
-                        Logger.Info($"Pipe: UpgradeHelper request received - source: {msixSourcePath}");
-                        NotifyWidgetHelperExiting("UpgradeHelper");
-                        LogManager.Flush(); // Ensure log is written before we start shutdown
-                        SendPipeAck(pipeMsg.RequestId);
-
-                        // Launch upgrade script that will copy files and restart after we exit
-                        LaunchUpgradeScript(msixSourcePath);
-
-                        _isShuttingDown = true;
-
-                        // Schedule a forced exit
-                        _ = Task.Run(async () =>
-                        {
-                            await Task.Delay(2000); // Give main loop time to exit gracefully
-                            if (_isShuttingDown)
-                            {
-                                Logger.Info("Forcing exit for upgrade");
-                                LogManager.Flush(); // Ensure log is written before exit
-
-                                // Release mutex before exiting to ensure clean restart
-                                try
-                                {
-                                    singleInstanceMutex?.ReleaseMutex();
-                                    singleInstanceMutex?.Dispose();
-                                }
-                                catch { /* Ignore mutex errors during shutdown */ }
-
-                                Environment.Exit(0);
-                            }
-                        });
-                    }
-                    else
-                    {
-                        Logger.Warn("Pipe: UpgradeHelper request missing source path");
-                        SendPipeAck(pipeMsg.RequestId, false);
-                    }
                     return;
                 }
 

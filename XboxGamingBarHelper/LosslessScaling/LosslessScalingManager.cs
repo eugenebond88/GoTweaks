@@ -430,14 +430,8 @@ namespace XboxGamingBarHelper.LosslessScaling
                 if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
                 {
                     Logger.Info($"Launching Lossless Scaling directly from: {exePath}");
-                    var startInfo = new ProcessStartInfo
-                    {
-                        FileName = exePath,
-                        WorkingDirectory = Path.GetDirectoryName(exePath),
-                        WindowStyle = ProcessWindowStyle.Minimized,
-                        UseShellExecute = true
-                    };
-                    Process.Start(startInfo);
+                    if (!Services.ProgramLauncher.StartUnelevated(exePath, "", Path.GetDirectoryName(exePath), ProcessWindowStyle.Minimized))
+                        return false;
                     await Task.Delay(2000);
 
                     // Ensure window is minimized after launch

@@ -79,14 +79,20 @@ function Stop-GoTweaks {
     Stop-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction SilentlyContinue
     # The widget restarts the helper when it disappears, so the helper goes last.
     foreach ($name in 'GameBar', 'GameBarFTServer', 'GameBarPresenceWriter', 'XboxGamingBar', 'XboxGamingBarHelper') {
-        foreach ($process in @(Get-Process -Name $name -ErrorAction SilentlyContinue)) {
-            try {
-                $process.Kill()
-                [void]$process.WaitForExit(5000)
-                Write-Log "Closed $name ($($process.Id))."
-            }
-            catch { Write-Log "Could not close $name ($($process.Id)): $($_.Exception.Message)" }
+        Get-Process -Name $name -ErrorAction SilentlyContinue | Close-Process
+    }
+    # What the helper started from its own folder (PresentMon) would keep that folder in use.
+    Get-Process | Where-Object { $_.Path -like "$(Get-HelperFolder)\*" } | Close-Process
+}
+
+function Close-Process {
+    process {
+        try {
+            $_.Kill()
+            [void]$_.WaitForExit(5000)
+            Write-Log "Closed $($_.ProcessName) ($($_.Id))."
         }
+        catch { Write-Log "Could not close a process: $($_.Exception.Message)" }
     }
 }
 
@@ -114,30 +120,60 @@ function Install-Package([string]$BundlePath, [string]$DependencyDir) {
     Write-Log "Package $($installed.PackageFullName) installed."
 }
 
-# Same result as HelperDeploymentService.DeployHelper() in the helper. Done here because the
-# helper can only find its folder and version itself when Windows starts it as part of the app.
-function Copy-HelperFiles([string]$Source, [string]$Target, [string]$PackageVersion) {
-    if (-not (Test-Path -LiteralPath (Join-Path $Source $HelperExeName))) { throw "The helper is missing in $Source." }
-    New-Item -ItemType Directory -Path $Target -Force | Out-Null
-
-    # Written last: without it the app knows that the copy is incomplete and repairs it.
-    $versionFile = Join-Path $Target '.version'
-    Remove-Item -LiteralPath $versionFile -Force -ErrorAction SilentlyContinue
-
-    foreach ($file in Get-ChildItem -LiteralPath $Source -File | Where-Object { $_.Extension -in '.exe', '.dll', '.config' }) {
-        for ($attempt = 1; ; $attempt++) {
-            try { Copy-Item -LiteralPath $file.FullName -Destination $Target -Force; break }
-            catch {
-                if ($attempt -ge 10) { throw }
-                Start-Sleep -Milliseconds 500
-            }
-        }
-    }
-    [IO.File]::WriteAllText($versionFile, $PackageVersion)
+# Only administrators can change files here. The helper runs with admin rights, so it must not
+# be in a folder where any other program could replace it.
+function Get-HelperFolder {
+    Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'GoTweaks\Helper'
 }
 
-function Get-HelperFolder([string]$PackageFamilyName) {
-    Join-Path $env:LOCALAPPDATA "Packages\$PackageFamilyName\LocalCache\GoTweaks\Helper"
+# Up to version 0.3.2832 the helper was in the folder of the app. The new helper deletes it.
+function Get-OldHelperExe {
+    Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter "${PackageName}_*" -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName "LocalCache\GoTweaks\Helper\$HelperExeName" } |
+        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+}
+
+# A file can stay locked for a moment after its process was closed.
+function Invoke-WithRetry([scriptblock]$Command) {
+    for ($attempt = 1; ; $attempt++) {
+        try { & $Command; return }
+        catch {
+            if ($attempt -ge 10) { throw }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+}
+
+# Copies the helper next to the installed one and then swaps the two. If something goes wrong,
+# the installed one is still complete and is started again at the end of this script.
+function Copy-HelperFiles([string]$Source, [string]$Target, [string]$PackageVersion) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Source $HelperExeName))) { throw "The helper is missing in $Source." }
+    $new = "$Target.new"
+    $old = "$Target.old"
+    if (-not (Test-Path -LiteralPath $Target) -and (Test-Path -LiteralPath $old)) {
+        # The last setup was interrupted in the middle of the swap.
+        Rename-Item -LiteralPath $old -NewName (Split-Path $Target -Leaf)
+    }
+    foreach ($leftover in $new, $old) {
+        if (Test-Path -LiteralPath $leftover) { Invoke-WithRetry { Remove-Item -LiteralPath $leftover -Recurse -Force } }
+    }
+
+    New-Item -ItemType Directory -Path $new -Force | Out-Null
+    foreach ($file in Get-ChildItem -LiteralPath $Source -File | Where-Object { $_.Extension -in '.exe', '.dll', '.config' }) {
+        Copy-Item -LiteralPath $file.FullName -Destination $new
+    }
+    # The app and the helper compare this with the version of the app.
+    [IO.File]::WriteAllText((Join-Path $new '.version'), $PackageVersion)
+
+    if (Test-Path -LiteralPath $Target) { Invoke-WithRetry { Rename-Item -LiteralPath $Target -NewName (Split-Path $old -Leaf) } }
+    try {
+        Invoke-WithRetry { Rename-Item -LiteralPath $new -NewName (Split-Path $Target -Leaf) }
+    }
+    catch {
+        if (Test-Path -LiteralPath $old) { Rename-Item -LiteralPath $old -NewName (Split-Path $Target -Leaf) }
+        throw
+    }
+    Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 function Start-HelperOnce([string]$Exe, [string[]]$Arguments, [int]$TimeoutSeconds) {
@@ -152,13 +188,13 @@ function Install-Helper {
     $package = Get-AppxPackage -Name $PackageName
     if (-not $package) { throw 'The GoTweaks app is not installed.' }
 
-    $target = Get-HelperFolder $package.PackageFamilyName
+    $target = Get-HelperFolder
+    $exe = Join-Path $target $HelperExeName
     Stop-GoTweaks
     Copy-HelperFiles (Join-Path $package.InstallLocation 'XboxGamingBarHelper') $target $package.Version
     Write-Log "Helper $($package.Version) copied to $target."
 
     # Creates the startup task and starts the helper through it.
-    $exe = Join-Path $target $HelperExeName
     Start-HelperOnce $exe @('--setup') 90
 
     $task = Get-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -186,9 +222,8 @@ function Install-Extra {
 function Uninstall-GoTweaks([string]$CertificatePath) {
     $warnings = @()
     $package = Get-AppxPackage -Name $PackageName
-    $folders = @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter "${PackageName}_*" -ErrorAction SilentlyContinue)
-    $exe = $folders | ForEach-Object { Join-Path (Get-HelperFolder $_.Name) $HelperExeName } |
-        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $exe = Join-Path (Get-HelperFolder) $HelperExeName
+    if (-not (Test-Path -LiteralPath $exe)) { $exe = Get-OldHelperExe }
 
     Stop-GoTweaks
     if ($exe) {

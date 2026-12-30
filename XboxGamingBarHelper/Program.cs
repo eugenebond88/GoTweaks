@@ -219,10 +219,6 @@ namespace XboxGamingBarHelper
         private const int FocusWidgetDebounceMs = 200;
         private static int focusWidgetRequest;
 
-        /// <summary>
-        /// Package uninstall detection - path to the package's data folder
-        /// </summary>
-        private static string packageDataFolder;
         private static DateTime lastUninstallCheck = DateTime.MinValue;
         private const int UninstallCheckIntervalMs = 60000; // Check every 60 seconds
 
@@ -254,51 +250,24 @@ namespace XboxGamingBarHelper
         /// </summary>
         private static void ConfigureLogDirectory()
         {
-            string logDir = null;
-
+            string logDir;
             try
             {
-                // Try to get the package's LocalCache path
-                try
-                {
-                    var localCache = global::Windows.Storage.ApplicationData.Current.LocalCacheFolder;
-                    logDir = Path.Combine(localCache.Path, "Local");
-                }
-                catch
-                {
-                    // Not running in package context - try to extract from exe path
-                    var exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";
-                    if (exePath.Contains("LocalCache"))
-                    {
-                        int idx = exePath.IndexOf("LocalCache", StringComparison.OrdinalIgnoreCase);
-                        if (idx > 0)
-                        {
-                            logDir = Path.Combine(exePath.Substring(0, idx + "LocalCache".Length), "Local");
-                        }
-                    }
-                }
-
-                // Fallback to user's LocalAppData if we couldn't determine package path
-                if (string.IsNullOrEmpty(logDir))
-                {
-                    logDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                }
-
-                // Ensure the log directory exists
+                // Without the app, a log must not create its folder again.
+                logDir = Directory.Exists(Services.AppFolders.Package)
+                    ? Path.Combine(Services.AppFolders.LocalCache, "Local")
+                    : Path.GetTempPath();
                 Directory.CreateDirectory(logDir);
-
-                // Set the NLog GDC variable
-                NLog.GlobalDiagnosticsContext.Set("LogDirectory", logDir);
-
-                // Force NLog to reconfigure to pick up the new LogDirectory
-                LogManager.ReconfigExistingLoggers();
             }
             catch
             {
-                // If all else fails, use LocalApplicationData
-                var fallback = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                NLog.GlobalDiagnosticsContext.Set("LogDirectory", fallback);
+                logDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             }
+
+            NLog.GlobalDiagnosticsContext.Set("LogDirectory", logDir);
+
+            // Force NLog to reconfigure to pick up the new LogDirectory
+            LogManager.ReconfigExistingLoggers();
         }
 
         static async Task Main(string[] args)
@@ -310,6 +279,15 @@ namespace XboxGamingBarHelper
             // Log startup info
             Logger.Info($"=== Helper starting, PID={Process.GetCurrentProcess().Id} ===");
             LogManager.Flush();
+
+            // The app is gone, but its startup task started the helper again. Before anything
+            // else, because the settings would create the app's folder again.
+            if (Services.HelperDeploymentService.IsRunningFromDeployedLocation() && ElevationBootstrapper.IsRunningAsAdmin()
+                && !args.Contains("--setup") && !args.Contains("--uninstall") && !IsPackageInstalled())
+            {
+                RemoveLeftoversOfUninstalledPackage();
+                return;
+            }
 
             // Early process-uniqueness gate. Catches the case where a previous helper
             // crashed/zombied (released or disposed its single-instance mutex but didn't
@@ -461,7 +439,7 @@ namespace XboxGamingBarHelper
             }
 
             // Check for setup mode FIRST (before anything else)
-            // Setup mode: deploy files, create scheduled task, run task, then EXIT
+            // Setup mode: create scheduled task, run task, then EXIT
             // The task launches the elevated helper which will connect to the widget.
             if (args.Contains("--setup"))
             {
@@ -1101,8 +1079,13 @@ namespace XboxGamingBarHelper
         {
             var initTimer = System.Diagnostics.Stopwatch.StartNew();
 
-            // Initialize package data folder path for uninstall detection
-            InitializePackageDataFolder();
+            if (Services.HelperDeploymentService.IsRunningFromDeployedLocation())
+            {
+                // Before the managers, because one of them changes HidHide's list too.
+                Services.HelperDeploymentService.RemoveOldDeployment();
+                Settings.OldUserSettings.TakeOver();
+                Services.AppFolders.DeleteOldDownloads();
+            }
 
             //while (!System.Diagnostics.Debugger.IsAttached)
             //{
