@@ -3963,6 +3963,7 @@ namespace XboxGamingBar
                 Logger.Info($"Resolution changed to {resolution?.Value}, reloading OSD config");
                 LoadOSDConfigFromStorage();
                 SendOSDConfigToHelper();
+                FitHeightToScreen();
             });
         }
 

@@ -19,6 +19,7 @@ using Windows.ApplicationModel;
 using Windows.Data.Json;
 using Windows.Foundation;
 using Windows.Foundation.Metadata;
+using Windows.Graphics.Display;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -58,8 +59,10 @@ namespace XboxGamingBar
         }
 
         private bool hasAppliedInitialSize = false;
+        private bool needsFullHeight = true;
+        private double lastScreenHeight = 0; // in view units, so a new display scale counts as a change too
 
-        private async void GamingWidget_VisibleChanged(XboxGameBarWidget sender, object args)
+        private void GamingWidget_VisibleChanged(XboxGameBarWidget sender, object args)
         {
             try
             {
@@ -114,20 +117,74 @@ namespace XboxGamingBar
                     var ignoreStop = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => StopAnalogTriggerPoll());
                 }
 
-                // Resize to full height on first activation.
-                // Delay to let Game Bar finish restoring its cached layout first.
-                if (isVisible && !hasAppliedInitialSize && sender != null)
+                if (isVisible)
                 {
-                    hasAppliedInitialSize = true;
-                    await Task.Delay(500);
-                    var success = await sender.TryResizeWindowAsync(new Windows.Foundation.Size(464, 1080));
-                    Logger.Info($"Initial TryResizeWindowAsync(464x1080): success={success}");
+                    _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => FitHeightToScreen());
                 }
             }
             catch (Exception ex)
             {
                 Logger.Error($"GamingWidget_VisibleChanged failed: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Gives the widget its full height when it opens for the first time, and again once the
+        /// screen has changed. Game Bar shrinks the window to fit a smaller screen (the built-in one
+        /// after the external monitor is gone) but never makes it taller again by itself. After a
+        /// lower resolution on the same screen it doesn't even shrink it, which cuts off the lower part.
+        /// Has to run on the UI thread.
+        /// </summary>
+        private async void FitHeightToScreen()
+        {
+            try
+            {
+                // Noted right away too, so that closing the widget again within the delay doesn't lose it.
+                NoteScreenChange();
+
+                // Let Game Bar finish restoring its own layout first.
+                await Task.Delay(500);
+                NoteScreenChange();
+                if (!needsFullHeight || widget == null || !widget.Visible) return;
+                needsFullHeight = false;
+
+                const double fullHeight = 1080;
+                const double minHeight = 520; // as in Package.appxmanifest
+                const double step = 40;
+                var before = Window.Current.Bounds;
+                double width = hasAppliedInitialSize ? before.Width : 464;
+                hasAppliedInitialSize = true;
+
+                // Game Bar refuses a height that doesn't fit, so go down until one does.
+                double height = fullHeight;
+                bool success = await widget.TryResizeWindowAsync(new Size(width, height));
+                if (!success)
+                {
+                    double lowest = before.Height > lastScreenHeight ? minHeight : before.Height + 1;
+                    for (height = Math.Min(fullHeight, lastScreenHeight) - step; height >= lowest; height -= step)
+                    {
+                        success = await widget.TryResizeWindowAsync(new Size(width, height));
+                        if (success) break;
+                    }
+                }
+
+                Logger.Info($"FitHeightToScreen: screen height {lastScreenHeight}, window was {before.Width}x{before.Height}, " +
+                    (success ? $"asked for {width}x{height}" : "no better size fits"));
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"FitHeightToScreen failed: {ex.Message}");
+            }
+        }
+
+        private void NoteScreenChange()
+        {
+            var display = DisplayInformation.GetForCurrentView();
+            double screenHeight = Math.Round(display.ScreenHeightInRawPixels / display.RawPixelsPerViewPixel);
+            if (screenHeight == lastScreenHeight) return;
+
+            lastScreenHeight = screenHeight;
+            needsFullHeight = true;
         }
 
         private void GamingWidget_GameBarDisplayModeChanged(XboxGameBarWidget sender, object args)
