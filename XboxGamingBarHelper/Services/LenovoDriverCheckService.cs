@@ -1182,6 +1182,20 @@ namespace XboxGamingBarHelper.Services
 
             if (!driverEligible && !appEligible)
             {
+                var parts = FindInstalledParts(entry.Version, index.Drivers);
+                if (parts != null)
+                {
+                    entry.InstalledVersion = string.Join(", ", parts.Select(p => $"{p.Name} {p.Driver.DriverVersion}"));
+                    entry.MatchedDeviceName = string.Join(", ", parts.Select(p => p.Driver.DeviceName));
+                    entry.MatchedProvider = parts[0].Driver.DriverProviderName ?? "";
+                    entry.MatchScore = parts.Count;
+                    entry.UpdateStatus = parts.Any(p => IsOlder(p.Driver, p.Latest))
+                        ? DriverUpdateStatus.UpdateAvailable
+                        : DriverUpdateStatus.UpToDate;
+                    Logger.Info($"Lenovo driver match: '{entry.Name}' catalogVer='{entry.Version}' → parts found: {entry.MatchedDeviceName} installedVer='{entry.InstalledVersion}' status={entry.UpdateStatus}");
+                    return;
+                }
+
                 Logger.Info($"Lenovo driver match: '{entry.Name}' catalogVer='{entry.Version}' tokens=[{string.Join(",", entryTokens)}] bestDriver={driverDesc} bestApp={appDesc} → NotInstalled (both below {MinTokensForMatch}-token threshold)");
                 entry.InstalledVersion = "";
                 entry.UpdateStatus = DriverUpdateStatus.NotInstalled;
@@ -1210,6 +1224,37 @@ namespace XboxGamingBarHelper.Services
             entry.UpdateStatus = CompareVersions(entry.InstalledVersion, entry.Version);
             Logger.Info($"Lenovo driver match: '{entry.Name}' catalogVer='{entry.Version}' tokens=[{string.Join(",", entryTokens)}] bestDriver={driverDesc} bestApp={appDesc} → picked={(useApp ? "App" : "Driver")} installedVer='{entry.InstalledVersion}' status={entry.UpdateStatus}");
         }
+
+        /// <summary>
+        /// Some packages only bring drivers and add nothing to the list of installed programs,
+        /// and none of their devices carries the package's name. Lenovo's AMD chipset package is
+        /// one of them. Its version names its parts, though: "AMD_8.07.16.2041_I2C_1.2.0.130_PSP_5.46.0.0"
+        /// is the vendor and the package's version, then the name and version of each part.
+        /// Returns the driver of every part, or null if the version has another form or a part
+        /// isn't installed.
+        /// </summary>
+        private static List<(string Name, string Latest, InstalledDriver Driver)> FindInstalledParts(string catalogVersion, List<InstalledDriver> drivers)
+        {
+            // With ";" or "/" the names are different vendors, of which a device has only one.
+            if (string.IsNullOrWhiteSpace(catalogVersion) || catalogVersion.IndexOfAny(new[] { ';', '/' }) >= 0) return null;
+            var pieces = catalogVersion.Split('_').Select(p => p.Trim()).ToArray();
+            if (pieces.Length < 4 || pieces.Length % 2 != 0) return null;
+
+            string vendor = pieces[0].ToLowerInvariant();
+            var parts = new List<(string Name, string Latest, InstalledDriver Driver)>();
+            for (int i = 2; i < pieces.Length; i += 2)
+            {
+                string name = pieces[i], latest = pieces[i + 1];
+                if (ParseVersion(latest) == null) return null;
+                var found = drivers.Where(d => d.NameTokens.Contains(vendor) && d.NameTokens.Contains(name.ToLowerInvariant())).ToList();
+                if (found.Count == 0) return null;
+                parts.Add((name, latest, found.FirstOrDefault(d => !IsOlder(d, latest)) ?? found[0]));
+            }
+            return parts;
+        }
+
+        private static bool IsOlder(InstalledDriver driver, string latest)
+            => CompareVersions(driver.DriverVersion, latest) == DriverUpdateStatus.UpdateAvailable;
 
         private static bool LooksLikeBios(string s)
         {
