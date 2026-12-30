@@ -442,7 +442,9 @@ namespace XboxGamingBar
 
                 // Remember the full list so the utilities/diagnostics checkbox
                 // can filter it on the fly without another helper round-trip.
-                _allDriverDisplays = items;
+                // Rows with something to install come first: the others have no button,
+                // so with a controller those buttons would be far below the last checkbox.
+                _allDriverDisplays = items.OrderBy(DriverRowRank).ToList();
 
                 // Restore checkbox state from LocalSettings (first render after
                 // widget startup) — no-op on later renders since the state
@@ -511,6 +513,13 @@ namespace XboxGamingBar
             public string InstallButtonLabel { get; set; }
             /// <summary>Visibility of the Install/Update button — hidden when the driver is up-to-date or has no download URL.</summary>
             public Windows.UI.Xaml.Visibility InstallButtonVisibility { get; set; }
+            public bool RowTakesFocus => InstallButtonVisibility != Visibility.Visible;
+        }
+
+        private static int DriverRowRank(DriverDisplay d)
+        {
+            if (d.StatusLabel == "Update") return 0;
+            return d.InstallButtonVisibility == Visibility.Visible ? 1 : 2;
         }
 
         // Cached full driver list so the "Show utilities and diagnostics"
@@ -742,6 +751,14 @@ namespace XboxGamingBar
         {
             try
             {
+                // The banner is hidden together with its tab. If it still had the focus then,
+                // nothing would have it and a controller couldn't move at all. So the tab's
+                // button gets it until the section is there.
+                // Unfocused can't be set; the other states keep the ring away from touch users.
+                var focusState = (sender as Control)?.FocusState ?? FocusState.Unfocused;
+                if (focusState == FocusState.Unfocused) focusState = FocusState.Programmatic;
+                LegionNavItem?.Focus(focusState);
+
                 // Switch to Legion tab first (idempotent if already selected). This is
                 // user-driven (they tapped a Quick-tab shortcut), so pre-arm with the
                 // destination tag so the nav drift guard accepts the change.
@@ -760,6 +777,12 @@ namespace XboxGamingBar
                     await PrefetchDriverUpdatesAsync();
                 }
 
+                if (DriverUpdatesExpandToggle != null && DriverUpdatesExpandToggle.IsChecked != true)
+                {
+                    DriverUpdatesExpandToggle.IsChecked = true;
+                    DriverUpdatesExpandToggle_Click(DriverUpdatesExpandToggle, null);
+                }
+
                 // Let XAML lay out and the ScrollViewer recognise its new
                 // content before we try to bring the card into view — otherwise
                 // the viewport math is still pointing at the old tab.
@@ -767,6 +790,10 @@ namespace XboxGamingBar
                 {
                     try
                     {
+                        // Not an install button: a second press of A must not start an installer.
+                        if (DriverUpdatesCheckButton?.Focus(focusState) != true)
+                            Logger.Warn("Driver section: the button didn't take the focus");
+
                         if (DriverUpdatesCard != null)
                         {
                             DriverUpdatesCard.StartBringIntoView(new Windows.UI.Xaml.BringIntoViewOptions
