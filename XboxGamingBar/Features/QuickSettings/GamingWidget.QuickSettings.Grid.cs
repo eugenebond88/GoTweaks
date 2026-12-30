@@ -62,6 +62,7 @@ namespace XboxGamingBar
             // Build rows of tiles (3 or 4 columns based on setting)
             Grid currentRow = null;
             int colIndex = 0;
+            var focusRows = new List<List<Button>>();
 
             for (int i = 0; i < allTiles.Count; i++)
             {
@@ -75,12 +76,14 @@ namespace XboxGamingBar
                         currentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     }
                     TileSortableGrid.Children.Add(currentRow);
+                    focusRows.Add(new List<Button>());
                 }
 
                 var tile = allTiles[i];
                 var miniTile = CreateMiniTileForSort(tile, i);
                 Grid.SetColumn(miniTile, colIndex * 2);
                 currentRow.Children.Add(miniTile);
+                focusRows[focusRows.Count - 1].Add(miniTile);
 
                 colIndex++;
                 if (colIndex >= qsColumnCount)
@@ -88,6 +91,8 @@ namespace XboxGamingBar
                     colIndex = 0;
                 }
             }
+
+            LinkRowsForFocus(focusRows);
         }
 
         /// <summary>

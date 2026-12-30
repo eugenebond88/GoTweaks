@@ -68,6 +68,8 @@ namespace XboxGamingBar
             // Build rows of tiles (3 or 4 columns based on setting)
             Grid currentRow = null;
             int colIndex = 0;
+            var focusRows = new List<List<Button>>(); // in edit mode the combo buttons are rows of their own
+            tileFocusRows = focusRows;
 
             for (int i = 0; i < tilesToShow.Count; i++)
             {
@@ -81,10 +83,13 @@ namespace XboxGamingBar
                         currentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     }
                     QuickSettingsTilesContainer.Children.Add(currentRow);
+                    focusRows.Add(new List<Button>());
+                    if (qsEditMode) focusRows.Add(new List<Button>());
                 }
 
                 var tile = tilesToShow[i];
                 var tileButton = CreateTileButton(tile);
+                focusRows[focusRows.Count - (qsEditMode ? 2 : 1)].Add(tileButton);
 
                 // In edit mode, stack a controller-combo bind button under each tile so a
                 // combo can be assigned to activate it (helper fires it via ControllerHotkeyMonitor).
@@ -100,6 +105,7 @@ namespace XboxGamingBar
                     var bindButton = CreateTileComboBindButton(tile);
                     Grid.SetRow(bindButton, 1);
                     cell.Children.Add(bindButton);
+                    focusRows[focusRows.Count - 1].Add(bindButton);
                     cellContent = cell;
                 }
 
@@ -113,9 +119,42 @@ namespace XboxGamingBar
                 }
             }
 
+            LinkRowsForFocus(focusRows);
+
             // New tiles start out as "Off". During the first build the states follow later.
             if (quickSettingsInitialized) UpdateQuickSettingsTileStates();
         }
+
+        /// <summary>
+        /// Makes Up and Down go to the button straight above or below, or to the last one of a
+        /// shorter row. The tab's NavigationDirectionDistance strategy only looks at the vertical
+        /// distance: all buttons of a row are equally far away then, and the leftmost one wins.
+        /// Disabled buttons can't take the focus, so they are passed over.
+        /// </summary>
+        private static void LinkRowsForFocus(List<List<Button>> rows)
+        {
+            for (int r = 0; r < rows.Count; r++)
+            {
+                for (int c = 0; c < rows[r].Count; c++)
+                {
+                    rows[r][c].XYFocusUp = NextInColumn(rows, r, -1, c);
+                    rows[r][c].XYFocusDown = NextInColumn(rows, r, 1, c);
+                }
+            }
+        }
+
+        private static Button NextInColumn(List<List<Button>> rows, int row, int step, int column)
+        {
+            for (int r = row + step; r >= 0 && r < rows.Count; r += step)
+            {
+                var button = rows[r][Math.Min(column, rows[r].Count - 1)];
+                if (button.IsEnabled) return button;
+            }
+
+            return null; // beyond the grid the tab's own strategy decides
+        }
+
+        private List<List<Button>> tileFocusRows = new List<List<Button>>();
 
         /// <summary>
         /// Create a tile button for the given definition
@@ -294,8 +333,10 @@ namespace XboxGamingBar
         private void ApplyPanelGateVisual(TileDefinition tile, bool internalActive)
         {
             if (tile?.TileButton == null) return;
-            tile.TileButton.IsEnabled = internalActive;
             tile.TileButton.Opacity = internalActive ? 1.0 : 0.4;
+            if (tile.TileButton.IsEnabled == internalActive) return;
+            tile.TileButton.IsEnabled = internalActive;
+            LinkRowsForFocus(tileFocusRows);
         }
 
         private void SetTileAccentBar(TileDefinition tile, bool isOn)

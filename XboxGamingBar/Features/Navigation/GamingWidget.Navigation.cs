@@ -459,11 +459,19 @@ namespace XboxGamingBar
                     Control next = null;
                     try
                     {
-                        var searchRoot = (DependencyObject)GetActiveTabScrollViewer() ?? this;
-                        next = FocusManager.FindNextElement(dir, new FindNextElementOptions
+                        // Quick tiles are linked to the tile above and below (LinkRowsForFocus).
+                        if (vertical && focusedCtl is Control current)
                         {
-                            SearchRoot = searchRoot,
-                        }) as Control;
+                            next = (dir == FocusNavigationDirection.Up ? current.XYFocusUp : current.XYFocusDown) as Control;
+                        }
+                        if (next == null || !next.IsEnabled)
+                        {
+                            var searchRoot = (DependencyObject)GetActiveTabScrollViewer() ?? this;
+                            next = FocusManager.FindNextElement(dir, new FindNextElementOptions
+                            {
+                                SearchRoot = searchRoot,
+                            }) as Control;
+                        }
                     }
                     catch (Exception fex) { Logger.Debug($"FindNextElement({dir}) failed: {fex.Message}"); }
 
