@@ -577,39 +577,69 @@ namespace XboxGamingBar
             "1680x1050"  // Odd 16:10 resolution that doesn't scale cleanly
         };
 
-        private void CycleResolution()
+        // Picked with the tiles but not set yet: the screen can go black for a moment at every
+        // change, so it waits until the tapping stops.
+        private string pendingResolution;
+        private int pendingRefreshRate; // 0 = none
+        private DispatcherTimer displayModeTimer;
+
+        /// <summary>
+        /// The resolutions the tile goes through: what the display in use supports, largest first.
+        /// </summary>
+        private List<string> GetTileResolutions()
         {
-            // Resolution override only applies to the built-in panel; no-op while docked with
-            // only an external monitor active (the tile itself is hidden too).
-            if (!IsInternalPanelActive) return;
-            if (resolution != null && resolutions?.Value != null && resolutions.Value.Count > 0)
-            {
-                // Filter out excluded resolutions for quick cycling
-                var quickResolutions = resolutions.Value
-                    .Where(r => !excludedQuickResolutions.Contains(r))
-                    .ToList();
-
-                if (quickResolutions.Count == 0)
-                {
-                    quickResolutions = resolutions.Value; // Fallback to all if filter removes everything
-                }
-
-                string currentRes = resolution.Value;
-                int currentIndex = quickResolutions.IndexOf(currentRes);
-
-                // If current resolution is not in quick list, start from first
-                if (currentIndex < 0) currentIndex = -1;
-
-                int nextIndex = (currentIndex + 1) % quickResolutions.Count;
-                string nextRes = quickResolutions[nextIndex];
-                resolution.SetValue(nextRes);
-                Logger.Info($"Resolution cycled from {currentRes} to {nextRes}");
-            }
+            var supported = resolutions?.Value ?? new List<string>();
+            var sizes = supported.Where(size => !excludedQuickResolutions.Contains(size)).ToList();
+            return sizes.Count > 0 ? sizes : supported;
         }
 
-        // The rate picked with the tile that isn't set yet, 0 = none
-        private int pendingRefreshRate;
-        private DispatcherTimer refreshRateTimer;
+        /// <summary>
+        /// Picks the next lower resolution, starting over after the lowest.
+        /// </summary>
+        private void CycleResolution()
+        {
+            var sizes = GetTileResolutions();
+            if (resolution == null || sizes.Count < 2) return;
+
+            // -1 for one that isn't in the list, so that it goes on with the largest
+            int current = sizes.IndexOf(pendingResolution ?? resolution.Value);
+            pendingResolution = sizes[(current + 1) % sizes.Count];
+            SetDisplayModeSoon();
+        }
+
+        private void SetDisplayModeSoon()
+        {
+            if (displayModeTimer == null)
+            {
+                displayModeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                displayModeTimer.Tick += DisplayModeTimer_Tick;
+            }
+            displayModeTimer.Stop();
+            displayModeTimer.Start();
+            UpdateQuickSettingsTileStates();
+        }
+
+        private void DisplayModeTimer_Tick(object sender, object e)
+        {
+            displayModeTimer.Stop();
+            string size = pendingResolution;
+            int rate = pendingRefreshRate;
+            pendingResolution = null;
+            pendingRefreshRate = 0;
+
+            // The display may have been switched in the meantime
+            if (size != null && size != resolution.Value && GetTileResolutions().Contains(size))
+            {
+                Logger.Info($"Resolution tile: {resolution.Value} to {size}");
+                resolution.SetValue(size);
+            }
+            if (rate > 0 && rate != refreshRate.Value && GetTileRefreshRates().Contains(rate))
+            {
+                Logger.Info($"Refresh rate tile: {refreshRate.Value}Hz to {rate}Hz");
+                refreshRate.SetValue(rate);
+            }
+            UpdateQuickSettingsTileStates();
+        }
 
         /// <summary>
         /// The refresh rates the tile goes through: what the display in use supports, from 60 Hz up.
@@ -622,8 +652,7 @@ namespace XboxGamingBar
         }
 
         /// <summary>
-        /// Picks the next refresh rate, starting over after the highest. It is set once the tapping
-        /// stops, because the screen can go black for a moment at every change.
+        /// Picks the next refresh rate, starting over after the highest.
         /// </summary>
         private void CycleRefreshRate()
         {
@@ -633,30 +662,7 @@ namespace XboxGamingBar
             int current = pendingRefreshRate > 0 ? pendingRefreshRate : refreshRate.Value;
             var higher = rates.Where(rate => rate > current).ToList();
             pendingRefreshRate = higher.Count > 0 ? higher.Min() : rates.Min();
-
-            if (refreshRateTimer == null)
-            {
-                refreshRateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-                refreshRateTimer.Tick += RefreshRateTimer_Tick;
-            }
-            refreshRateTimer.Stop();
-            refreshRateTimer.Start();
-            UpdateQuickSettingsTileStates();
-        }
-
-        private void RefreshRateTimer_Tick(object sender, object e)
-        {
-            refreshRateTimer.Stop();
-            int rate = pendingRefreshRate;
-            pendingRefreshRate = 0;
-
-            // The display may have been switched in the meantime
-            if (GetTileRefreshRates().Contains(rate) && rate != refreshRate.Value)
-            {
-                Logger.Info($"Refresh rate tile: {refreshRate.Value}Hz to {rate}Hz");
-                refreshRate.SetValue(rate);
-            }
-            UpdateQuickSettingsTileStates();
+            SetDisplayModeSoon();
         }
 
         /// <summary>

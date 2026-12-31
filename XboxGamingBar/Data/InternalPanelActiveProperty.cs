@@ -5,12 +5,9 @@ using Windows.UI.Core;
 namespace XboxGamingBar.Data
 {
     // Read-only status pushed from the helper: is the built-in panel the active display right
-    // now? Headless (no single bound control) - it gates several unrelated controls at once
-    // (the Resolution combo box in the Display card, and the Resolution/Rotation
-    // Quick tiles), none of which make sense against an external-only monitor. The actual gating
-    // logic lives on GamingWidget itself (ApplyInternalPanelActiveGate, in
-    // GamingWidget.DisplayGating.cs) since it touches several controls plus a Quick-tile
-    // refresh - not a good fit for a single-control property class.
+    // now? Headless (no bound control) - it hides the Rotation Quick tile, which doesn't make
+    // sense against an external-only monitor. The actual gating logic lives on GamingWidget
+    // itself (ApplyInternalPanelActiveGate, in GamingWidget.DisplayGating.cs).
     internal class InternalPanelActiveProperty : WidgetProperty<bool>
     {
         private readonly GamingWidget owner;

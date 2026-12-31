@@ -343,9 +343,8 @@ namespace XboxGamingBar
         /// </summary>
         /// <summary>
         /// Dims and disables an entire tile (not just its state text) when it's blocked by the
-        /// built-in-panel-only gate (only an external monitor is active). Used by Resolution,
-        /// Refresh Rate and Rotation. Only seen while customizing the tiles: otherwise such
-        /// tiles are left out, see IsTileUnavailable.
+        /// built-in-panel-only gate (only an external monitor is active). Used by Rotation. Only
+        /// seen while customizing the tiles: otherwise it is left out, see IsTileUnavailable.
         /// </summary>
         private void ApplyPanelGateVisual(TileDefinition tile, bool internalActive)
         {
@@ -725,16 +724,13 @@ namespace XboxGamingBar
                     fpsLimitTile.TileButton.Background = limit > 0 ? tileOnBrush : tileOffBrush;
                 }
 
-                // Resolution tile - blocked (whole tile dimmed + disabled) when only an external
-                // monitor is active, since the resolution override only applies to the built-in panel.
+                // Resolution tile - for the display in use, built-in or external
                 if (qsTileMap.TryGetValue("Resolution", out var resTile) && resTile.TileButton != null)
                 {
-                    string currentRes = resolution?.Value ?? "1920x1080";
-                    resTile.StateText.Text = _internalPanelActive ? currentRes : "Built-in Only";
-                    resTile.StateText.Foreground = _internalPanelActive ? accentForeground : offForeground;
-                    SetTileAccentBar(resTile, _internalPanelActive);
+                    resTile.StateText.Text = pendingResolution ?? resolution?.Value ?? "1920x1080";
+                    resTile.StateText.Foreground = accentForeground;
+                    SetTileAccentBar(resTile, true);
                     resTile.TileButton.Background = tileOffBrush;
-                    ApplyPanelGateVisual(resTile, _internalPanelActive);
                 }
 
                 // Refresh Rate tile - for the display in use, built-in or external

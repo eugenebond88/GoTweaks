@@ -10,31 +10,20 @@ namespace XboxGamingBar
 
         /// <summary>
         /// True when the built-in panel is the active display right now (vs. docked with only
-        /// an external monitor active). Read by the Resolution/Rotation Quick tile click
-        /// handlers (GamingWidget.QuickSettings.Actions.cs) to no-op instead of requesting a
-        /// change that only makes sense against the internal panel.
+        /// an external monitor active). Read by the Rotation Quick tile's click handler
+        /// (GamingWidget.QuickSettings.Actions.cs) to no-op instead of requesting a change that
+        /// only makes sense against the internal panel.
         /// </summary>
         internal bool IsInternalPanelActive => _internalPanelActive;
 
         /// <summary>
-        /// Applies the internal-panel-active gate to every control that only makes sense against
-        /// the built-in panel: the Display card's Resolution combo box and the
-        /// Resolution/Rotation Quick tiles. The combo box stays visible but is
-        /// disabled and dimmed; the tiles are hidden (IsTileUnavailable). Called from
-        /// InternalPanelActiveProperty whenever the helper pushes a new value (dock/undock) and
-        /// once after the initial BatchGet completes.
+        /// Hides or brings back the Rotation Quick tile (IsTileUnavailable), which only makes
+        /// sense against the built-in panel. Called from InternalPanelActiveProperty whenever the
+        /// helper pushes a new value (dock/undock) and once after the initial BatchGet completes.
         /// </summary>
         internal void ApplyInternalPanelActiveGate(bool internalActive)
         {
             _internalPanelActive = internalActive;
-
-            if (ResolutionComboBox != null)
-            {
-                ResolutionComboBox.IsEnabled = internalActive;
-                ResolutionComboBox.Opacity = internalActive ? 1.0 : 0.4;
-            }
-
-            // Hide or bring back the Quick tiles for the built-in panel.
             UpdateQuickSettingsTileStates();
         }
     }

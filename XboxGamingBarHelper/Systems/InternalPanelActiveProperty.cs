@@ -5,8 +5,8 @@ using XboxGamingBarHelper.Windows;
 namespace XboxGamingBarHelper.Systems
 {
     // Read-only status: is the built-in panel the active display right now? False when docked
-    // with only an external monitor active - the widget grays out Resolution / Refresh Rate /
-    // Rotation, which only make sense against the internal panel. Re-read on every
+    // with only an external monitor active - the widget hides Rotation, which only makes
+    // sense against the internal panel. Re-read on every
     // RefreshDisplaySettings call (dock/undock, wake). Fails open (true) if the underlying
     // QueryDisplayConfig call can't determine the state, so a query failure never blocks
     // functionality that worked fine before this property existed.

@@ -453,8 +453,7 @@ namespace XboxGamingBar
         {
             switch (tile.Id)
             {
-                // These only apply to the built-in panel
-                case "Resolution":
+                // Only applies to the built-in panel
                 case "Rotation":
                     return !_internalPanelActive;
             }
@@ -464,6 +463,7 @@ namespace XboxGamingBar
 
             switch (tile.Id)
             {
+                case "Resolution": return GetTileResolutions().Count < 2;
                 case "RefreshRate": return GetTileRefreshRates().Count < 2;
                 case "EPP": return !IsEppInUse;
                 case "HDR": return hdrSupported?.Value != true;

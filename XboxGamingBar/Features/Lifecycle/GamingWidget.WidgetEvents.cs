@@ -61,6 +61,8 @@ namespace XboxGamingBar
         private bool hasAppliedInitialSize = false;
         private bool needsFullHeight = true;
         private double lastScreenHeight = 0; // in view units, so a new display scale counts as a change too
+        private bool isScreenSmaller; // than before the last change
+        private int resolutionSwitches;
 
         private void GamingWidget_VisibleChanged(XboxGameBarWidget sender, object args)
         {
@@ -135,15 +137,23 @@ namespace XboxGamingBar
         /// lower resolution on the same screen it doesn't even shrink it, which cuts off the lower part.
         /// Has to run on the UI thread.
         /// </summary>
-        private async void FitHeightToScreen()
+        /// <param name="newResolution">Set when the resolution changes, like "1920x1080".</param>
+        private async void FitHeightToScreen(string newResolution = null)
         {
             try
             {
                 // Noted right away too, so that closing the widget again within the delay doesn't lose it.
                 NoteScreenChange();
 
+                // The helper reports a new resolution once the screen has it. If the widget itself asked
+                // for it, the screen is only about to switch, and Game Bar goes by the old size until a
+                // while after that. It would accept a height that is cut off or refuse one that fits.
+                bool isSwitching = newResolution != null && newResolution != GetScreenResolution();
+                int request = isSwitching ? ++resolutionSwitches : resolutionSwitches;
+
                 // Let Game Bar finish restoring its own layout first.
-                await Task.Delay(500);
+                await Task.Delay(isSwitching ? 3000 : 500);
+                if (request != resolutionSwitches) return; // switched again, that one does it
                 NoteScreenChange();
                 if (!needsFullHeight || widget == null || !widget.Visible) return;
                 needsFullHeight = false;
@@ -155,12 +165,17 @@ namespace XboxGamingBar
                 double width = hasAppliedInitialSize ? before.Width : 464;
                 hasAppliedInitialSize = true;
 
-                // Game Bar refuses a height that doesn't fit, so go down until one does.
+                // Game Bar cuts the height so that the widget ends above the bottom of the screen, but
+                // only if it is asked for another height than the widget has.
+                bool mayBeCutOff = isScreenSmaller || before.Height >= lastScreenHeight;
+                if (mayBeCutOff) await widget.TryResizeWindowAsync(new Size(width, Math.Max(minHeight, Math.Min(before.Height, lastScreenHeight) - step)));
+
+                // It refuses a height above that of the screen, so go down until one fits.
                 double height = fullHeight;
                 bool success = await widget.TryResizeWindowAsync(new Size(width, height));
                 if (!success)
                 {
-                    double lowest = before.Height > lastScreenHeight ? minHeight : before.Height + 1;
+                    double lowest = mayBeCutOff ? minHeight : before.Height + 1;
                     for (height = Math.Min(fullHeight, lastScreenHeight) - step; height >= lowest; height -= step)
                     {
                         success = await widget.TryResizeWindowAsync(new Size(width, height));
@@ -177,12 +192,19 @@ namespace XboxGamingBar
             }
         }
 
+        private static string GetScreenResolution()
+        {
+            var display = DisplayInformation.GetForCurrentView();
+            return $"{display.ScreenWidthInRawPixels}x{display.ScreenHeightInRawPixels}";
+        }
+
         private void NoteScreenChange()
         {
             var display = DisplayInformation.GetForCurrentView();
             double screenHeight = Math.Round(display.ScreenHeightInRawPixels / display.RawPixelsPerViewPixel);
             if (screenHeight == lastScreenHeight) return;
 
+            isScreenSmaller = screenHeight < lastScreenHeight;
             lastScreenHeight = screenHeight;
             needsFullHeight = true;
         }

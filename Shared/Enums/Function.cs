@@ -551,8 +551,8 @@
         TouchscreenEnabled,             // bool - true = touch input active, false = digitizer disabled
 
         // Read-only status: is the built-in panel the active display right now (vs. docked with
-        // only an external monitor active)? Gates Resolution / Refresh Rate / Rotation, which only
-        // make sense against the internal panel. Re-read on display-config changes (dock/undock).
+        // only an external monitor active)? Gates Rotation, which only makes sense against the
+        // internal panel. Re-read on display-config changes (dock/undock).
         // (Ported from Rayekkk fork 18787c67; appended at the END per the positional-wire-id rule.)
         InternalPanelActive,        // bool
 

@@ -14,6 +14,17 @@ namespace XboxGamingBarHelper.Systems
         {
         }
 
+        /// <summary>
+        /// Takes over the resolution the display has now. It isn't set again: that could blank the
+        /// screen once more, or undo a change made in the meantime.
+        /// </summary>
+        public void SetFromDisplay(string resolution)
+        {
+            if (resolution == Value) return;
+            SetValueSilent(resolution);
+            SyncToRemote();
+        }
+
         protected override void NotifyPropertyChanged(string propertyName = "")
         {
             base.NotifyPropertyChanged(propertyName);

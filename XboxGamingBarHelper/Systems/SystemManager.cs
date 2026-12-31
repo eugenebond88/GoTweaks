@@ -589,8 +589,8 @@ namespace XboxGamingBarHelper.Systems
                     }
                 }
 
-                // Refresh internal-panel-active status - gates Resolution and
-                // Rotation, which only make sense against the built-in panel. Same dock/undock
+                // Refresh internal-panel-active status - gates Rotation, which only
+                // makes sense against the built-in panel. Same dock/undock
                 // trigger as the panel brightness check above; ForceSetValue re-asserts even if
                 // unchanged so the widget re-evaluates its enabled/grayed state without a reopen.
                 if (internalPanelActive != null)
@@ -629,7 +629,7 @@ namespace XboxGamingBarHelper.Systems
                 if (!string.IsNullOrEmpty(currentRes))
                 {
                     Logger.Info($"Current resolution: {currentRes}");
-                    resolution.SetValue(currentRes);
+                    resolution.SetFromDisplay(currentRes);
                 }
 
                 // Refresh HDR status

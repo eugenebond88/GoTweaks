@@ -723,99 +723,43 @@ namespace XboxGamingBarHelper.Windows
             return "1920x1080"; // default fallback
         }
 
+        /// <summary>
+        /// The resolutions of the primary display in the shape of its screen, largest first.
+        /// </summary>
         public static List<string> GetSupportedResolutions()
         {
-            var resolutions = new HashSet<string>();
-            DEVMODE devMode = new DEVMODE();
-            devMode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
-
-            // Find native resolution by highest total pixel count (width * height)
-            // This correctly identifies 1920x1200 as native over 1920x1080
-            int nativeWidth = 0;
-            int nativeHeight = 0;
-            long maxPixels = 0;
-            int modeIndex = 0;
-
-            // First pass: log all resolutions and find native
-            var allResolutions = new List<(int w, int h)>();
-            while (EnumDisplaySettingsPrimary(modeIndex++, ref devMode))
-            {
-                int w = devMode.dmPelsWidth;
-                int h = devMode.dmPelsHeight;
-                allResolutions.Add((w, h));
-
-                long pixels = (long)w * h;
-                if (pixels > maxPixels)
-                {
-                    maxPixels = pixels;
-                    nativeWidth = w;
-                    nativeHeight = h;
-                }
-            }
-
-            // Log all found resolutions for debugging
-            foreach (var res in allResolutions.Distinct())
-            {
-                Logger.Debug($"Display supports: {res.w}x{res.h}");
-            }
-
-            // Calculate aspect ratio as a fraction (reduce to simplest form)
-            int gcd = GCD(nativeWidth, nativeHeight);
-            int aspectW = nativeWidth / gcd;
-            int aspectH = nativeHeight / gcd;
-            Logger.Info($"Native resolution: {nativeWidth}x{nativeHeight} ({maxPixels} pixels), aspect ratio: {aspectW}:{aspectH}");
-
-            // Filter resolutions by aspect ratio
-            foreach (var res in allResolutions)
-            {
-                int w = res.w;
-                int h = res.h;
-
-                // Check if this resolution matches the native aspect ratio
-                int resGcd = GCD(w, h);
-                int resAspectW = w / resGcd;
-                int resAspectH = h / resGcd;
-
-                if (resAspectW == aspectW && resAspectH == aspectH)
-                {
-                    resolutions.Add($"{w}x{h}");
-                }
-            }
-
-            // Sort by width then height descending
-            var sortedList = resolutions.ToList();
-            sortedList.Sort((a, b) =>
-            {
-                var partsA = a.Split('x');
-                var partsB = b.Split('x');
-                int widthA = int.Parse(partsA[0]);
-                int widthB = int.Parse(partsB[0]);
-                int heightA = int.Parse(partsA[1]);
-                int heightB = int.Parse(partsB[1]);
-
-                if (widthA != widthB) return widthB.CompareTo(widthA);
-                return heightB.CompareTo(heightA);
-            });
-
-            foreach (var resolution in sortedList)
-            {
-                Logger.Info($"Resolution option: {resolution} (matches {aspectW}:{aspectH})");
-            }
-            return sortedList;
+            var all = GetPrimaryDisplayModes().Select(mode => (mode.dmPelsWidth, mode.dmPelsHeight)).ToList();
+            var resolutions = PickResolutions(all).Select(size => $"{size.w}x{size.h}").ToList();
+            Logger.Info($"Resolution options: {string.Join(", ", resolutions)}");
+            return resolutions;
         }
 
         /// <summary>
-        /// Calculate Greatest Common Divisor using Euclidean algorithm
+        /// The resolutions with the aspect ratio of the largest one, largest first. If it is alone
+        /// with its shape, such as 4096x2160 on a 4K TV, those with the shape of the next one too.
         /// </summary>
-        private static int GCD(int a, int b)
+        internal static List<(int w, int h)> PickResolutions(IEnumerable<(int w, int h)> all)
         {
-            while (b != 0)
+            var sizes = all.Where(size => size.w > 0 && size.h > 0).Distinct()
+                .OrderByDescending(size => (long)size.w * size.h).ThenByDescending(size => size.w).ToList();
+
+            for (int i = 0; i < sizes.Count; i++)
             {
-                int temp = b;
-                b = a % b;
-                a = temp;
+                var (w, h) = sizes[i];
+                var same = sizes.Skip(i).Where(size => (long)size.w * h == (long)size.h * w).ToList();
+                // Ultrawide displays: 2560x1080 isn't quite the shape of 3440x1440
+                if (same.Count < 2) same = sizes.Skip(i).Where(size => Math.Abs((double)size.w * h / ((double)size.h * w) - 1) < 0.01).ToList();
+                if (same.Count > 1) return sizes.Take(i).Concat(same).ToList();
             }
-            return a;
+            return sizes.Take(1).ToList();
+        }
+
+        private static List<DEVMODE> GetPrimaryDisplayModes()
+        {
+            var modes = new List<DEVMODE>();
+            var mode = new DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)) };
+            for (int i = 0; EnumDisplaySettingsPrimary(i, ref mode); i++) modes.Add(mode);
+            return modes;
         }
 
         /// <summary>
@@ -840,9 +784,20 @@ namespace XboxGamingBarHelper.Windows
                 return false;
             }
 
+            // Without a refresh rate Windows would choose one, maybe a much lower one.
+            var modes = GetPrimaryDisplayModes();
+            int refreshRate = PickRefreshRate(mode.dmDisplayFrequency,
+                modes.Where(m => m.dmPelsWidth == mode.dmPelsWidth && m.dmPelsHeight == mode.dmPelsHeight).Select(m => m.dmDisplayFrequency).ToList(),
+                modes.Where(m => m.dmPelsWidth == targetWidth && m.dmPelsHeight == targetHeight).Select(m => m.dmDisplayFrequency).ToList());
+
             mode.dmPelsWidth = targetWidth;
             mode.dmPelsHeight = targetHeight;
             mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
+            if (refreshRate > 0)
+            {
+                mode.dmDisplayFrequency = refreshRate;
+                mode.dmFields |= DM_DISPLAYFREQUENCY;
+            }
 
             // Test before applying
             int testResult = ChangeDisplaySettingsPrimary(ref mode, CDS_TEST);
@@ -856,7 +811,7 @@ namespace XboxGamingBarHelper.Windows
             int result = ChangeDisplaySettingsPrimary(ref mode, CDS_UPDATEREGISTRY);
             if (result == DISP_CHANGE_SUCCESSFUL)
             {
-                Logger.Info($"Successfully switched to {targetResolution}.");
+                Logger.Info($"Successfully switched to {targetResolution}{(refreshRate > 0 ? $" at {refreshRate}Hz" : "")}.");
                 return true;
             }
             else
@@ -864,6 +819,21 @@ namespace XboxGamingBarHelper.Windows
                 Logger.Error($"Failed to apply {targetResolution} (error code {result}).");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The refresh rate to use at another resolution: the highest if the display runs at its
+        /// highest now, so that it comes back too, otherwise the same or the next lower one.
+        /// </summary>
+        /// <param name="rates">What the display supports at the resolution it has now.</param>
+        /// <param name="newRates">And at the new one.</param>
+        /// <returns>0 if unknown.</returns>
+        internal static int PickRefreshRate(int rate, List<int> rates, List<int> newRates)
+        {
+            if (newRates.Count == 0) return 0;
+            if (rates.Count > 0 && rate >= rates.Max()) return newRates.Max();
+            var notHigher = newRates.Where(r => r <= rate).ToList();
+            return notHigher.Count > 0 ? notHigher.Max() : newRates.Min();
         }
 
         /// <summary>

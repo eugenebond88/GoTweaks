@@ -1890,8 +1890,6 @@ namespace XboxGamingBar
                 resolutions,
                 resolution,
                 displayOrientation,
-                // Ordered after resolution/refreshRate so its OnBatchSyncCompleted runs last and
-                // overrides their own startup auto-enable when only an external monitor is active.
                 internalPanelActive,
                 hdrSupported,
                 hdrEnabled,
@@ -2369,6 +2367,8 @@ namespace XboxGamingBar
             if (osPowerMode != null)
                 osPowerMode.PropertyChanged += OSPowerMode_PropertyChanged;
             osPowerModeInUse.PropertyChanged += OSPowerModeInUse_PropertyChanged;
+            if (resolutions != null)
+                resolutions.PropertyChanged += QuickSettingsProperty_Changed;
             if (resolution != null)
             {
                 resolution.PropertyChanged += QuickSettingsProperty_Changed;
@@ -3974,7 +3974,7 @@ namespace XboxGamingBar
                 Logger.Info($"Resolution changed to {resolution?.Value}, reloading OSD config");
                 LoadOSDConfigFromStorage();
                 SendOSDConfigToHelper();
-                FitHeightToScreen();
+                FitHeightToScreen(resolution?.Value);
             });
         }
 
