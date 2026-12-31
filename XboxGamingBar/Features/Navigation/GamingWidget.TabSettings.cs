@@ -222,7 +222,8 @@ namespace XboxGamingBar
             var pill = GetNavPillByTag(tag);
             if (pill == null) return;
             bool available = !tabDeviceAvailable.TryGetValue(tag, out bool avail) || avail;
-            pill.Visibility = (available && !userHiddenTabs.Contains(tag)) ? Visibility.Visible : Visibility.Collapsed;
+            bool hiddenByUser = userHiddenTabs.Contains(tag) && !(tag == SetupTabTag && setupGuideOpen);
+            pill.Visibility = (available && !hiddenByUser) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -254,6 +255,7 @@ namespace XboxGamingBar
         private void ApplyDefaultTabOnOpen()
         {
             if (string.IsNullOrEmpty(defaultTabTag)) return;
+            if (setupGuideOpen && SetupNavItem.IsChecked == true) return; // goes on where it was
             var pill = GetNavPillByTag(defaultTabTag);
             if (pill == null || pill.Visibility != Visibility.Visible) return;
             if (pill.IsChecked == true) return;

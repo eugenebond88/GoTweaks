@@ -43,6 +43,7 @@ namespace XboxGamingBar
                 App.EgpuFullPowerActive = active;
                 if (wasActive && !active) LoadProfileSettings(currentProfileName, keepDisplay: true);
                 UpdateActiveProfileIndicator();
+                if (wasActive != active) RefreshSetupGuidePower();
 
                 if (active)
                 {

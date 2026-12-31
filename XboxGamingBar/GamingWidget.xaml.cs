@@ -2205,6 +2205,7 @@ namespace XboxGamingBar
             {
                 Logger.Info("Clean install detected - will initialize profile with current system values after helper sync");
             }
+            LoadSetupGuide();
 
             // Load profiles from storage
             LoadProfileFromStorage("Global", globalProfile);
@@ -5246,6 +5247,7 @@ namespace XboxGamingBar
                     UpdateViiperStickGyroSectionVisibility();
 
                     _ = UpdateEgpuFullPowerAsync();
+                    _ = ContinueSetupGuideAsync();
 
                     Logger.Info("[PIPE] Inside dispatcher - post-sync UI updates complete");
                 });

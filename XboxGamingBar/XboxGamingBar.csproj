@@ -319,6 +319,10 @@
     <Compile Include="Features\Navigation\GamingWidget.TabSettings.cs">
       <DependentUpon>GamingWidget.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Features\Setup\SetupGuideSteps.cs" />
+    <Compile Include="Features\Setup\GamingWidget.SetupGuide.cs">
+      <DependentUpon>GamingWidget.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Features\Setup\GamingWidget.SetupTab.cs">
       <DependentUpon>GamingWidget.xaml</DependentUpon>
     </Compile>

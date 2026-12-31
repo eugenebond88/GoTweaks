@@ -638,5 +638,8 @@
 
         // The power mode that OSPowerMode's Auto uses at the moment.
         OSPowerModeInUse,           // int 0-2 - read-only
+
+        // The settings that come back after full power: "TdpMode", "Tdp" and "PowerMode", each optional.
+        NormalPowerSettings,        // Content of the answer: bool, false if full power is off
     }
 }

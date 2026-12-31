@@ -110,25 +110,40 @@ namespace XboxGamingBar
             // Request DAService status from helper
             try
             {
-                var request = new Windows.Foundation.Collections.ValueSet();
-                request.Add("Command", (int)Command.Get);
-                request.Add("Function", (int)Function.Labs_DAServiceStatus);
-                var response = await App.SendMessageAsync(request);
-
-                // Handle response
-                if (response != null)
-                {
-                    if (response.TryGetValue("Content", out object statusObj))
-                    {
-                        int status = Convert.ToInt32(statusObj);
-                        OnDAServiceStatusReceived(status);
-                    }
-                }
+                int? status = await GetDAServiceStatusAsync();
+                if (status.HasValue) OnDAServiceStatusReceived(status.Value);
             }
             catch (Exception ex)
             {
                 Logger.Error($"Failed to request DAService status: {ex.Message}");
             }
+        }
+
+        /// <summary>Whether Legion Space starts with Windows, see OnDAServiceStatusReceived. Null without an answer.</summary>
+        private Task<int?> GetDAServiceStatusAsync()
+        {
+            return SendDAServiceRequestAsync(new Windows.Foundation.Collections.ValueSet
+            {
+                { "Command", (int)Command.Get },
+                { "Function", (int)Function.Labs_DAServiceStatus },
+            });
+        }
+
+        /// <summary>Changes whether Legion Space starts with Windows. Returns the new status.</summary>
+        private Task<int?> SetDAServiceAutoStartAsync(bool autoStart)
+        {
+            return SendDAServiceRequestAsync(new Windows.Foundation.Collections.ValueSet
+            {
+                { "Command", (int)Command.Set },
+                { "Function", (int)Function.Labs_DAServiceControl },
+                { "Content", autoStart ? 1 : 0 }, // 0 = stop and don't start with Windows, 1 = the opposite
+            });
+        }
+
+        private static async Task<int?> SendDAServiceRequestAsync(Windows.Foundation.Collections.ValueSet request)
+        {
+            var response = await App.SendMessageAsync(request);
+            return response != null && response.TryGetValue("Content", out object status) ? Convert.ToInt32(status) : (int?)null;
         }
 
         private void OnDAServiceStatusReceived(int status)
@@ -192,24 +207,8 @@ namespace XboxGamingBar
                 ToggleDAServiceButton.Content = "...";
                 DAServiceStatusText.Text = daServiceIsRunning ? "Disabling service..." : "Enabling service...";
 
-                // Send start/stop command to helper
-                // Content: 0 = Stop and Disable, 1 = Enable and Start
-                int action = daServiceIsRunning ? 0 : 1;
-                var request = new Windows.Foundation.Collections.ValueSet();
-                request.Add("Command", (int)Command.Set);
-                request.Add("Function", (int)Function.Labs_DAServiceControl);
-                request.Add("Content", action);
-                var response = await App.SendMessageAsync(request);
-
-                // Handle response - helper sends back updated status in Content
-                if (response != null)
-                {
-                    if (response.TryGetValue("Content", out object statusObj))
-                    {
-                        int status = Convert.ToInt32(statusObj);
-                        OnDAServiceStatusReceived(status);
-                    }
-                }
+                int? status = await SetDAServiceAutoStartAsync(!daServiceIsRunning);
+                if (status.HasValue) OnDAServiceStatusReceived(status.Value);
             }
             catch (Exception ex)
             {

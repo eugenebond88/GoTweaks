@@ -197,6 +197,7 @@ namespace XboxGamingBar
                     return;
                 }
                 lastUserNavTag = tag;
+                RememberSetupGuideTab(tag);
 
                 // Hide all sections
                 SetupScrollViewer.Visibility = Visibility.Collapsed;
@@ -1035,6 +1036,7 @@ namespace XboxGamingBar
         {
             switch (lastUserNavTag)
             {
+                case SetupTabTag: return SetupScrollViewer;
                 case "Quick": return QuickSettingsScrollViewer;
                 case "Performance": return PerformanceScrollViewer;
                 case "Game": return GameScrollViewer;

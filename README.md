@@ -18,6 +18,8 @@ This is a maintained fork of [corando98/GoTweaks](https://github.com/corando98/G
 
 That's it. To open GoTweaks later, press `Win + G` and pick it from the widget menu.
 
+On a new install, a short setup guide opens the first time. It takes you through the most important settings, such as the Legion buttons, the power limit and the overlay. You can start it again on the **System** tab, under **Customization**.
+
 **Update:** when a new version is out, a banner appears on the Quick tab. Tap it to install. Running a newer installer works too. Your settings are kept.
 
 **Uninstall:** go to Windows **Settings → Apps** and uninstall **GoTweaks (full uninstall)**. This also removes your GoTweaks profiles.

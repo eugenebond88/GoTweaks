@@ -539,11 +539,10 @@ namespace XboxGamingBar
         /// Gets the TDP value for the currently selected preset mode.
         /// Returns -1 if in Custom mode (slider controlled).
         /// </summary>
-        private int GetCurrentPresetTdpValue()
-        {
-            if (TDPModeComboBox == null) return -1;
+        private int GetCurrentPresetTdpValue() => GetPresetTdpValue(TDPModeComboBox?.SelectedIndex ?? -1);
 
-            int selectedIndex = TDPModeComboBox.SelectedIndex;
+        private int GetPresetTdpValue(int selectedIndex)
+        {
             if (selectedIndex < 0) return -1;
 
             if (useCustomTDPPresets && tdpPresets != null)
@@ -576,11 +575,10 @@ namespace XboxGamingBar
         /// Gets the Legion hardware mode value for the currently selected preset.
         /// Returns 255 (Custom) if no hardware mode mapping exists.
         /// </summary>
-        private int GetCurrentPresetLegionMode()
-        {
-            if (TDPModeComboBox == null) return 255;
+        private int GetCurrentPresetLegionMode() => GetPresetLegionMode(TDPModeComboBox?.SelectedIndex ?? -1);
 
-            int selectedIndex = TDPModeComboBox.SelectedIndex;
+        private int GetPresetLegionMode(int selectedIndex)
+        {
             if (selectedIndex < 0) return 255;
 
             if (useCustomTDPPresets && tdpPresets != null)

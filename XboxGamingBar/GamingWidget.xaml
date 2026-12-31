@@ -474,11 +474,10 @@
 
                 <!-- Navigation Tabs - StackPanel for proper horizontal XY navigation -->
                 <!-- XYFocusKeyboardNavigation="Disabled" prevents vertical nav within, allows left/right -->
+                <!-- The Viewbox makes the tabs a little smaller if they don't fit, as with the Setup tab -->
+                <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel x:Name="MainNavPanel"
-                            Grid.Column="1"
                             Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
                             XYFocusKeyboardNavigation="Disabled">
                     <!-- Setup tab: only shown while first-time setup is incomplete (helper
                          reports a required tool missing). Availability driven from
@@ -495,6 +494,7 @@
                     <RadioButton x:Name="GPDNavItem" Content="GPD" Tag="GPD" Style="{StaticResource NavRadioButtonStyle}" GroupName="MainNav" Visibility="Collapsed" Checked="NavRadioButton_Checked"/>
                     <RadioButton x:Name="SystemNavItem" Content="System" Tag="System" Style="{StaticResource NavRadioButtonStyle}" GroupName="MainNav" Checked="NavRadioButton_Checked"/>
                 </StackPanel>
+                </Viewbox>
 
                 <!-- Status dot then RT indicator (dot sits LEFT of RT) -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
@@ -533,17 +533,33 @@
             <Grid Grid.Row="1">
             <!-- QUICK SETTINGS TAB -->
             <Grid>
-                <!-- Setup tab content: first-run tool status + install actions -->
+                <!-- Setup tab content: the setup guide while it runs (GamingWidget.SetupGuide.cs),
+                     otherwise tool status + install actions. Both show the same tool rows. -->
                 <ScrollViewer x:Name="SetupScrollViewer" XYFocusUpNavigationStrategy="NavigationDirectionDistance" XYFocusDownNavigationStrategy="NavigationDirectionDistance" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"
                               BringIntoViewOnFocusChange="True">
                     <StackPanel Padding="16,8,16,16">
                         <Border Style="{StaticResource CardStyle}">
                             <StackPanel>
-                                <TextBlock Text="First-time Setup" Style="{StaticResource CardTitleStyle}"/>
-                                <TextBlock Text="GoTweaks needs a few free companion tools for its full feature set. Install what you plan to use — this tab disappears once everything is in place (or hide it under System → Customization)."
-                                           Style="{StaticResource CardCaptionStyle}"
-                                           TextWrapping="Wrap"/>
+                                <StackPanel x:Name="SetupGuideHeader" Visibility="Collapsed">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="SetupGuideTitle" Style="{StaticResource CardTitleStyle}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="SetupGuideCounter" Grid.Column="1" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                    </Grid>
+                                    <TextBlock x:Name="SetupGuideText" Style="{StaticResource CardCaptionStyle}" TextWrapping="Wrap"/>
+                                </StackPanel>
 
+                                <StackPanel x:Name="SetupToolsHeader">
+                                    <TextBlock Text="First-time Setup" Style="{StaticResource CardTitleStyle}"/>
+                                    <TextBlock Text="GoTweaks needs a few free companion tools for its full feature set. Install what you plan to use — this tab disappears once everything is in place (or hide it under System → Customization)."
+                                               Style="{StaticResource CardCaptionStyle}"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <StackPanel x:Name="SetupToolRows">
                                 <!-- VIIPER controller driver (usbip-win2) -->
                                 <Grid Margin="0,14,0,0">
                                     <Grid.ColumnDefinitions>
@@ -606,6 +622,115 @@
                                     </StackPanel>
                                     <Button x:Name="SetupInstallPawnIOButton" Grid.Column="1" Content="Install" Click="SetupInstallPawnIO_Click"
                                             VerticalAlignment="Center" Padding="14,6" Background="#3E434B" Foreground="#FFFFFF" BorderBrush="#6B7584" BorderThickness="1" CornerRadius="4"/>
+                                </Grid>
+                                </StackPanel>
+
+                                <!-- One panel for each page of the guide -->
+                                <Grid x:Name="SetupGuideLegionSpacePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Don't start Legion Space with Windows" FontSize="14" Foreground="#FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ToggleSwitch x:Name="SetupGuideLegionSpaceToggle" Grid.Column="1" Style="{StaticResource ModernToggleStyle}"/>
+                                </Grid>
+
+                                <Grid x:Name="SetupGuideButtonsPanel" Visibility="Collapsed" Margin="0,16,0,0" RowSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Legion L (left)" FontSize="14" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ComboBox x:Name="SetupGuideLegionLComboBox" Grid.Column="1" Width="210" Style="{StaticResource ModernComboBoxStyle}"/>
+                                    <TextBlock Grid.Row="1" Text="Legion R (right)" FontSize="14" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ComboBox x:Name="SetupGuideLegionRComboBox" Grid.Row="1" Grid.Column="1" Width="210" Style="{StaticResource ModernComboBoxStyle}"/>
+                                </Grid>
+
+                                <StackPanel x:Name="SetupGuidePowerLimitPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Power limit" FontSize="14" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="SetupGuideTdpModeComboBox" Grid.Column="1" Width="210" Style="{StaticResource ModernComboBoxStyle}"
+                                                  SelectionChanged="SetupGuideTdpModeComboBox_SelectionChanged"/>
+                                    </Grid>
+                                    <StackPanel x:Name="SetupGuideTdpPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                                        <Grid>
+                                            <TextBlock Text="Watts" FontSize="14" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="SetupGuideTdpValue" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <Slider x:Name="SetupGuideTdpSlider" Style="{StaticResource ModernSliderStyle}" StepFrequency="1"
+                                                ValueChanged="SetupGuideTdpSlider_ValueChanged"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Grid x:Name="SetupGuidePowerModePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Power mode" FontSize="14" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ComboBox x:Name="SetupGuidePowerModeComboBox" Grid.Column="1" Width="210" Style="{StaticResource ModernComboBoxStyle}"/>
+                                </Grid>
+
+                                <Grid x:Name="SetupGuideFsrPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Use the driver's FSR 4 in games" FontSize="14" Foreground="#FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ToggleSwitch x:Name="SetupGuideFsrToggle" Grid.Column="1" Style="{StaticResource ModernToggleStyle}"/>
+                                </Grid>
+
+                                <Grid x:Name="SetupGuideOverlayPanel" Visibility="Collapsed" Margin="0,16,0,0" RowSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Overlay" FontSize="14" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ComboBox x:Name="SetupGuideOverlayComboBox" Grid.Column="1" Width="210" Style="{StaticResource ModernComboBoxStyle}"
+                                              SelectionChanged="SetupGuideOverlayComboBox_SelectionChanged"/>
+                                    <TextBlock x:Name="SetupGuideOverlayStyleLabel" Grid.Row="1" Text="Style" FontSize="14" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ComboBox x:Name="SetupGuideOverlayStyleComboBox" Grid.Row="1" Grid.Column="1" Width="210" Style="{StaticResource ModernComboBoxStyle}"/>
+                                </Grid>
+
+                                <Grid x:Name="SetupGuideChargePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Stop charging at 80%" FontSize="14" Foreground="#FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ToggleSwitch x:Name="SetupGuideChargeToggle" Grid.Column="1" Style="{StaticResource ModernToggleStyle}"/>
+                                </Grid>
+
+                                <StackPanel x:Name="SetupGuideSummaryPanel" Visibility="Collapsed" Margin="0,8,0,0"/>
+
+                                <TextBlock x:Name="SetupGuideHint" Visibility="Collapsed" FontSize="12" Foreground="#A0A0A0" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                <TextBlock x:Name="SetupGuideNote" Visibility="Collapsed" FontSize="12" Foreground="#FFB060" TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+                                <!-- Next comes first here, so that a controller enters the page there if it has no controls -->
+                                <Grid x:Name="SetupGuideNavigation" Visibility="Collapsed" Margin="0,18,0,0" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="SetupGuideNextButton" Grid.Column="2" Content="Next" Click="SetupGuideNextButton_Click" Style="{StaticResource ModernButtonStyle}"
+                                            HorizontalAlignment="Stretch" Padding="8,8" Background="#3E434B" Foreground="#FFFFFF" BorderBrush="#6B7584" BorderThickness="1" CornerRadius="4"/>
+                                    <Button x:Name="SetupGuideSkipButton" Grid.Column="1" Content="Skip" Click="SetupGuideSkipButton_Click" Style="{StaticResource ModernButtonStyle}"
+                                            HorizontalAlignment="Stretch" Padding="8,8" Background="Transparent" Foreground="#FFFFFF" BorderBrush="#50555C" BorderThickness="1" CornerRadius="4"/>
+                                    <Button x:Name="SetupGuideBackButton" Grid.Column="0" Content="Back" Click="SetupGuideBackButton_Click" Style="{StaticResource ModernButtonStyle}"
+                                            HorizontalAlignment="Stretch" Padding="8,8" Background="Transparent" Foreground="#FFFFFF" BorderBrush="#50555C" BorderThickness="1" CornerRadius="4"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -5761,6 +5886,21 @@
                                         <ComboBoxItem Content="GPD"/>
                                         <ComboBoxItem Content="System"/>
                                     </ComboBox>
+                                </Grid>
+
+                                <!-- Starts the setup guide again -->
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="Setup guide" FontSize="14" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Goes through the most important settings step by step"
+                                                   FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Button x:Name="StartSetupGuideButton" Grid.Column="1" Content="Start" Click="StartSetupGuideButton_Click"
+                                            VerticalAlignment="Center" Padding="14,6" Background="#3E434B" Foreground="#FFFFFF" BorderBrush="#6B7584" BorderThickness="1" CornerRadius="4"/>
                                 </Grid>
 
                                 <!-- Show Setup tab (onboarding reset) -->

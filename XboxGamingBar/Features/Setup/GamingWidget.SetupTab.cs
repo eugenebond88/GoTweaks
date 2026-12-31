@@ -14,6 +14,10 @@ namespace XboxGamingBar
         // drives the tab-settings device-availability layer, so a fully-installed
         // system never sees it and it auto-hides right after the last install
         // completes. ViGEm is deliberately absent — VIIPER/usbip replaced it.
+        // The setup guide runs in this tab too, see GamingWidget.SetupGuide.cs. Once a user
+        // has been through it, missing tools no longer bring the tab up.
+
+        private const string SetupTabTag = "Setup";
 
         private static readonly SolidColorBrush SetupOkBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 96, 192, 96));
         private static readonly SolidColorBrush SetupMissingBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 200, 160, 64));
@@ -55,13 +59,20 @@ namespace XboxGamingBar
                     bool rtssOk = rtssInstalled?.Value == true;
                     bool pawnIOOk = pawnIOInstalled?.Value == true;
 
+                    KeepFocusInSetupGuide(usbipOk, SetupInstallUsbipButton);
+                    KeepFocusInSetupGuide(hidHideOk, SetupInstallHidHideButton);
+                    KeepFocusInSetupGuide(rtssOk, SetupInstallRtssButton);
+                    KeepFocusInSetupGuide(pawnIOOk, SetupInstallPawnIOButton);
                     UpdateSetupRow(SetupStatusUsbip, SetupInstallUsbipButton, usbipOk);
                     UpdateSetupRow(SetupStatusHidHide, SetupInstallHidHideButton, hidHideOk);
                     UpdateSetupRow(SetupStatusRtss, SetupInstallRtssButton, rtssOk);
                     UpdateSetupRow(SetupStatusPawnIO, SetupInstallPawnIOButton, pawnIOOk);
 
                     bool complete = usbipOk && hidHideOk && rtssOk && pawnIOOk;
-                    SetNavTabDeviceAvailability("Setup", !complete || setupTabForced);
+                    // A guide that is due opens the tab itself after the first sync.
+                    bool toolsDue = !complete && !setupGuideDone && setupGuide == null;
+                    SetNavTabDeviceAvailability(SetupTabTag, setupGuideOpen || setupTabForced || toolsDue);
+                    UpdateSetupGuideStatus();
                 }
                 catch (Exception ex)
                 {
@@ -83,21 +94,31 @@ namespace XboxGamingBar
             }
         }
 
+        /// <summary>A failed install isn't reported, so the text must not stay forever.</summary>
+        private async void ShowSetupInstalling(Windows.UI.Xaml.Controls.TextBlock status)
+        {
+            const string installing = "Installing...";
+            if (status == null) return;
+            status.Text = installing;
+            await System.Threading.Tasks.Task.Delay(PREREQ_INSTALL_TIMEOUT_MS);
+            if (status.Text == installing) status.Text = "Still not installed. You can try again.";
+        }
+
         private void SetupInstallUsbip_Click(object sender, RoutedEventArgs e)
         {
-            if (SetupStatusUsbip != null) SetupStatusUsbip.Text = "Installing...";
+            ShowSetupInstalling(SetupStatusUsbip);
             installUsbip?.TriggerInstall();
         }
 
         private void SetupInstallHidHide_Click(object sender, RoutedEventArgs e)
         {
-            if (SetupStatusHidHide != null) SetupStatusHidHide.Text = "Installing...";
+            ShowSetupInstalling(SetupStatusHidHide);
             installHidHide?.TriggerInstall();
         }
 
         private void SetupInstallPawnIO_Click(object sender, RoutedEventArgs e)
         {
-            if (SetupStatusPawnIO != null) SetupStatusPawnIO.Text = "Installing...";
+            ShowSetupInstalling(SetupStatusPawnIO);
             installPawnIO?.TriggerInstall();
         }
 

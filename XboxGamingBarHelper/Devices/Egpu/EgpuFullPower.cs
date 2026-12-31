@@ -38,6 +38,9 @@ namespace XboxGamingBarHelper.Devices.Egpu
         /// <summary>What applies without the card. A mode is null if no profile holds it.</summary>
         PowerSettings GetNormalSettings();
 
+        /// <summary>Saves another TDP to the profile without applying it. Null keeps a value.</summary>
+        void SaveNormalSettings(int? tdpMode, int? tdp);
+
         /// <summary>Applies the settings without saving them to a profile.</summary>
         void Apply(PowerSettings settings, string reason);
 
@@ -116,6 +119,26 @@ namespace XboxGamingBarHelper.Devices.Egpu
                 if (target.DefaultGameProfileActive) return true; // its change, not the user's
 
                 change(current);
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Changes the user's normal settings, which come back when the card is gone. Null keeps
+        /// a value. Returns false if full power is off, the values have to be applied then.
+        /// </summary>
+        public bool ChangeNormalSettings(int? tdpMode, int? tdp, int? powerMode)
+        {
+            lock (syncRoot)
+            {
+                if (!Active) return false;
+
+                target.SaveNormalSettings(tdpMode, tdp);
+                // A profile doesn't always hold the modes, see Stop.
+                var stored = target.StoredModes.Split(',');
+                target.StoredModes = string.Format(CultureInfo.InvariantCulture, "{0},{1}",
+                    powerMode?.ToString(CultureInfo.InvariantCulture) ?? stored[0],
+                    tdpMode?.ToString(CultureInfo.InvariantCulture) ?? (stored.Length > 1 ? stored[1] : ""));
                 return true;
             }
         }

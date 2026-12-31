@@ -77,6 +77,21 @@ namespace XboxGamingBarHelper
             return properties.HandlePipeMessage(get);
         }
 
+        /// <summary>
+        /// The setup guide changes the normal settings while full power is on. False if it isn't
+        /// on, the widget uses its controls then.
+        /// </summary>
+        private static bool ChangeNormalPowerSettings(ValueSet values)
+        {
+            int? Read(string name) => values.TryGetValue(name, out object value) && value != null ? Convert.ToInt32(value) : (int?)null;
+
+            int? tdpMode = Read("TdpMode"), tdp = Read("Tdp"), powerMode = Read("PowerMode");
+            bool saved = egpuFullPower.ChangeNormalSettings(tdpMode, tdp, powerMode);
+            Logger.Info($"Full power with eGPU: normal settings {(saved ? "saved" : "not saved, it is off")}, "
+                + $"TDP mode {tdpMode?.ToString() ?? "unchanged"}, TDP {tdp?.ToString() ?? "unchanged"}, power mode {powerMode?.ToString() ?? "unchanged"}");
+            return saved;
+        }
+
         private static void OnWidgetConnectedForFullPower()
         {
             widgetKnowsFullPower = false;
@@ -139,12 +154,39 @@ namespace XboxGamingBarHelper
 
             public bool DefaultGameProfileActive => defaultGameProfileManager?.ProfileEnabled?.Value == true;
 
+            private static bool IsGameProfileInUse
+            {
+                get
+                {
+                    var profile = profileManager.CurrentProfile;
+                    return profile != null && profile.Use && !profile.IsGlobalProfile;
+                }
+            }
+
+            public void SaveNormalSettings(int? tdpMode, int? tdp)
+            {
+                var current = profileManager.CurrentProfile;
+                if (current != null && (IsGameProfileInUse || current.IsGlobalProfile))
+                {
+                    if (tdpMode.HasValue) current.LegionPerformanceMode = tdpMode;
+                    if (tdp.HasValue) current.TDP = tdp.Value;
+                }
+                else
+                {
+                    profileManager.RefreshGlobalProfile();
+                    var global = profileManager.GlobalProfile; // a copy, it has to be put back
+                    if (tdpMode.HasValue) global.LegionPerformanceMode = tdpMode;
+                    if (tdp.HasValue) global.TDP = tdp.Value;
+                    profileManager.GlobalProfile = global;
+                }
+            }
+
             public PowerSettings GetNormalSettings()
             {
                 profileManager.RefreshGlobalProfile();
                 PowerSettings normal;
                 var game = profileManager.CurrentProfile;
-                bool isGame = game != null && game.Use && !game.IsGlobalProfile;
+                bool isGame = IsGameProfileInUse;
                 if (isGame)
                 {
                     normal = new PowerSettings

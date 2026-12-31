@@ -1295,6 +1295,10 @@ namespace XboxGamingBarHelper
                 {
                     OnWidgetNoticedFullPower(string.Equals(request.Content?.ToString(), "true", StringComparison.OrdinalIgnoreCase));
                 }
+                else if (functionValue == (int)Function.NormalPowerSettings && request.Command == Shared.Enums.Command.Set)
+                {
+                    response = new global::Windows.Foundation.Collections.ValueSet { { "Content", ChangeNormalPowerSettings(request.ToValueSet()) } };
+                }
                 else if (IsOutdatedPowerSetting(request) && properties != null)
                 {
                     response = AnswerOutdatedPowerSetting(request);
