@@ -55,6 +55,12 @@ namespace XboxGamingBar
             // when a Win11 <-> classic switch requires a rebuild.
             quickSettingsBuiltForWin11 = IsWin11Theme;
 
+            // A tile can make another one appear or disappear, so the controller must stay on it.
+            var focused = FocusManager.GetFocusedElement() as Button;
+            if (focused != null && !tileFocusRows.Any(row => row.Contains(focused))) focused = null;
+            var focusState = focused?.FocusState ?? FocusState.Unfocused;
+            if (focusState == FocusState.Unfocused) focusState = FocusState.Programmatic;
+
             QuickSettingsTilesContainer.Children.Clear();
             egpuTileShown = IsEgpuPluggedIn;
             qsUnavailableTiles = GetUnavailableTiles();
@@ -90,6 +96,17 @@ namespace XboxGamingBar
                 var tile = tilesToShow[i];
                 var tileButton = CreateTileButton(tile);
                 focusRows[focusRows.Count - (qsEditMode ? 2 : 1)].Add(tileButton);
+                if (focused != null && focused.Tag is string focusedId && focusedId == tile.Id)
+                {
+                    // It can't take the focus before it is on the screen.
+                    RoutedEventHandler focusAgain = null;
+                    focusAgain = (s, e) =>
+                    {
+                        tileButton.Loaded -= focusAgain;
+                        tileButton.Focus(focusState);
+                    };
+                    tileButton.Loaded += focusAgain;
+                }
 
                 // In edit mode, stack a controller-combo bind button under each tile so a
                 // combo can be assigned to activate it (helper fires it via ControllerHotkeyMonitor).
@@ -672,16 +689,18 @@ namespace XboxGamingBar
                 if (qsTileMap.TryGetValue("PowerMode", out var powerModeTile) && powerModeTile.TileButton != null)
                 {
                     int mode = osPowerMode?.Value ?? 1;
+                    // The color stands for the mode that Auto uses at the moment.
+                    bool isAuto = mode == AutoPowerMode;
+                    if (isAuto) mode = osPowerModeInUse.Value;
                     string modeText;
                     SolidColorBrush powerModeColor;
                     switch (mode)
                     {
                         case 0: modeText = "Efficiency"; powerModeColor = tileSeverityGreenBrush; break;
-                        case 1: modeText = "Balanced"; powerModeColor = tileSeverityBlueBrush; break;
                         case 2: modeText = "Performance"; powerModeColor = tileSeverityRedBrush; break;
                         default: modeText = "Balanced"; powerModeColor = tileSeverityBlueBrush; break;
                     }
-                    powerModeTile.StateText.Text = modeText;
+                    powerModeTile.StateText.Text = isAuto ? "Auto" : modeText;
                     if (win11)
                     {
                         powerModeTile.StateText.Foreground = offForeground;
@@ -690,7 +709,7 @@ namespace XboxGamingBar
                     }
                     else
                     {
-                        powerModeTile.StateText.Foreground = mode != 1 ? accentForeground : offForeground;
+                        powerModeTile.StateText.Foreground = mode != 1 || isAuto ? accentForeground : offForeground;
                         powerModeTile.TileButton.Background = mode == 2 ? tileOnBrush : (mode == 0 ? tileActiveBrush : tileOffBrush);
                     }
                 }

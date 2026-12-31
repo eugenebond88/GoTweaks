@@ -517,6 +517,7 @@
     <Compile Include="Power\GPUClockMinProperty.cs" />
     <Compile Include="Power\GPUClockMaxProperty.cs" />-->
     <Compile Include="Power\CPUEPPProperty.cs" />
+    <Compile Include="Power\AutoPowerMode.cs" />
     <Compile Include="Power\OSPowerModeProperty.cs" />
     <Compile Include="Power\PowerManager.cs" />
     <Compile Include="Power\PowerButtonActionProperty.cs" />
@@ -555,6 +556,7 @@
     <Compile Include="Startup\Program.PropertyHandlers.cs" />
     <Compile Include="Startup\Program.LegionControllerHandlers.cs" />
     <Compile Include="Startup\Program.DesktopControls.cs" />
+    <Compile Include="Startup\Program.AutoPowerMode.cs" />
     <Compile Include="Startup\Program.EgpuFullPower.cs" />
     <Compile Include="Startup\Program.PowerSourceHandler.cs" />
     <Compile Include="Startup\Program.HotkeyHandlers.cs" />
@@ -570,6 +572,7 @@
     <Compile Include="RTSS\OSDItems\OSDItemFPS.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemFrameBudget.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemInputDelay.cs" />
+    <Compile Include="RTSS\OSDItems\OSDItemPowerMode.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemLowFPS.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemAppName.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemTime.cs" />
@@ -640,6 +643,7 @@
     <Compile Include="PresentMon\EventSession.cs" />
     <Compile Include="PresentMon\FrameLimitJudge.cs" />
     <Compile Include="PresentMon\FrameMarkerListener.cs" />
+    <Compile Include="PresentMon\FramePacing.cs" />
     <Compile Include="PresentMon\Fsr4Watcher.cs" />
     <Compile Include="PresentMon\GameThreadLoad.cs" />
     <Compile Include="PresentMon\InputDelay.cs" />

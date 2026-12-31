@@ -35,6 +35,7 @@ That's it. To open GoTweaks later, press `Win + G` and pick it from the widget m
 
 - **Quick tiles:** one-tap access to your most-used settings, plus your own keyboard shortcuts
 - **Power:** TDP limit, TDP Boost, AutoTDP (holds a target FPS), Sticky TDP, CPU Boost and EPP
+- **Auto power mode:** switches the Windows power mode while you play, so that the CPU or the built-in GPU gets the power, whichever holds the game back. It goes by how evenly the frames come, not only by the FPS. If you keep CPU boost off, it switches boost on while a game needs it. The overlay shows the mode it is using.
 - **Per-game profiles:** your settings switch automatically when a game starts
 - **Display:** resolution, refresh rate, HDR and colors
 - **Performance overlay:** FPS, frametime, temperatures, power, battery and more (needs RivaTuner Statistics Server)

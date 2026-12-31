@@ -383,6 +383,8 @@ namespace XboxGamingBarHelper
                     // reverts to whatever was last flushed.
                     try { Shared.Data.GameProfile.FlushAllPendingWrites(); }
                     catch (Exception ex) { Logger.Warn($"ProcessExit FlushAllPendingWrites threw: {ex.Message}"); }
+                    try { StopAutoPowerMode(); }
+                    catch (Exception ex) { Logger.Warn($"ProcessExit StopAutoPowerMode threw: {ex.Message}"); }
                     legionManager?.EmergencyReleaseFanOverride();
                     try { controllerEmulationManager?.SuppressionManager?.Disable(); }
                     catch (Exception ex) { Logger.Warn($"ProcessExit HidHide.Disable threw: {ex.Message}"); }
@@ -1561,6 +1563,7 @@ namespace XboxGamingBarHelper
                 powerManager.CPUBoost,
                 powerManager.CPUEPP,
                 powerManager.OSPowerMode,
+                powerManager.OSPowerModeInUse,
                 powerManager.PowerButtonActionAC,
                 powerManager.PowerButtonActionDC,
                 powerManager.DisplayTimeoutAC,
@@ -2246,6 +2249,9 @@ namespace XboxGamingBarHelper
 
                 try { UpdateDesktopControls(); }
                 catch (Exception ex) { Logger.Warn($"Desktop Controls update threw: {ex.Message}"); }
+
+                try { UpdateAutoPowerMode(); }
+                catch (Exception ex) { Logger.Warn($"Auto power mode update threw: {ex.Message}"); }
             }
 
             // Clean up heartbeat file before exiting

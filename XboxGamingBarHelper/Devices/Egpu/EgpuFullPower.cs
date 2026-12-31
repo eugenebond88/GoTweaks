@@ -14,7 +14,7 @@ namespace XboxGamingBarHelper.Devices.Egpu
         public int Tdp;        // in watts, only used in Custom mode
         public bool CpuBoost;
         public int CpuEpp;
-        public int? PowerMode; // Windows power mode, 0 to 2, null leaves it as it is
+        public int? PowerMode; // Windows power mode, 0 to 2, or 3 for Auto, null leaves it as it is
     }
 
     /// <summary>What <see cref="EgpuFullPower"/> needs from the rest of the helper.</summary>

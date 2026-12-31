@@ -34,6 +34,7 @@ namespace XboxGamingBarHelper.PresentMon
         private const int HoldMs = 3000;            // keep the last rates this long into a delivery gap
         private const double MinGeneratedRatio = 1.4; // 2x is the least real frame generation does
         private const int WindowsToSwitch = 2;      // one odd second must not flip the display
+        private const int RecentUpdates = 5;        // for the log, which gets a line every 5 seconds
         private static readonly long Second = Stopwatch.Frequency;
         // Generated frames come in clumps, a shorter window would cut through them.
         private static readonly long MinWindow = Second * 9 / 10;
@@ -56,6 +57,7 @@ namespace XboxGamingBarHelper.PresentMon
             public double GpuBusyMs;
             public readonly Queue<long> Times = new Queue<long>(); // of the rows in LowWindow
             public readonly List<InputDelay.ShownFrame> Shown = new List<InputDelay.ShownFrame>();
+            private readonly List<long> shownTimes = new List<long>(); // not yet given out as frame times
 
             public double Rate => RateOf(Rows, Start, Last);
             public double AppRate => RateOf(AppRows, AppStart, AppLast);
@@ -67,7 +69,56 @@ namespace XboxGamingBarHelper.PresentMon
             {
                 Start = Last = time;
                 AppStart = AppLast = 0;
+                shownTimes.Clear();
                 NextWindow();
+            }
+
+            public void AddShown(long present, long shown)
+            {
+                Shown.Add(new InputDelay.ShownFrame { Present = present, Shown = shown });
+                shownTimes.Add(shown);
+            }
+
+            public void DropFrameTimes() => shownTimes.Clear();
+
+            /// <summary>
+            /// Times between the game's own frames since the last call, as they appeared on the
+            /// display. With frame generation a frame lasts until the next one of the game.
+            /// </summary>
+            /// <param name="groupSize">Frames shown per frame of the game, 1 without frame generation.</param>
+            public double[] TakeFrameTimes(int groupSize)
+            {
+                var times = shownTimes;
+                if (times.Count * 2 < Rows) // PresentMon doesn't know when they appeared
+                {
+                    shownTimes.Clear();
+                    times = new List<long>();
+                    foreach (long time in Times) if (time >= Start) times.Add(time);
+                }
+                times.Sort();
+
+                // Which ones are the game's own isn't always known. Groups that start with another
+                // frame mix two of the game's, which makes them look more even than they are.
+                double[] best = new double[0];
+                double mostUneven = -1;
+                int used = 0;
+                for (int first = 0; first < groupSize && first + groupSize < times.Count; first++)
+                {
+                    var frameMs = new double[(times.Count - 1 - first) / groupSize];
+                    double uneven = 0;
+                    for (int i = 0; i < frameMs.Length; i++)
+                    {
+                        int at = first + i * groupSize;
+                        frameMs[i] = (times[at + groupSize] - times[at]) * 1000.0 / Second;
+                        if (i > 0) uneven += Math.Abs(frameMs[i] - frameMs[i - 1]);
+                    }
+                    if (uneven <= mostUneven + 0.001) continue;
+                    mostUneven = uneven;
+                    best = frameMs;
+                    used = first + frameMs.Length * groupSize;
+                }
+                times.RemoveRange(0, used);
+                return best;
             }
 
             public void NextWindow()
@@ -105,6 +156,8 @@ namespace XboxGamingBarHelper.PresentMon
         private volatile int _busiestThreadPct = -1;
         private volatile int _allThreadsPct = -1;
         private volatile int _updateCount;
+        private volatile double[] _frameTimes = new double[0];
+        private readonly Queue<double[]> _recentFrameTimes = new Queue<double[]>(); // for the log
 
         public PresentMonMetrics(FrameMarkerListener markers)
         {
@@ -143,6 +196,18 @@ namespace XboxGamingBarHelper.PresentMon
         public int MeasuredDelayMs => _measuredDelayMs;
         /// <summary>Goes up with every new set of values, about once a second.</summary>
         public int UpdateCount => _updateCount;
+        /// <summary>Times between the game's own frames on the display since the update before, in milliseconds.</summary>
+        public double[] FrameTimes => _frameTimes;
+        /// <summary>How evenly the game's own frames were shown over the last updates, null if unknown.</summary>
+        public FramePacing RecentPacing
+        {
+            get
+            {
+                var times = new List<double>();
+                lock (_gate) foreach (var update in _recentFrameTimes) times.AddRange(update);
+                return FramePacing.From(times);
+            }
+        }
         /// <summary>RenderedFps and DisplayedFps, not rounded.</summary>
         public void GetRates(out double rendered, out double displayed)
         {
@@ -187,7 +252,7 @@ namespace XboxGamingBarHelper.PresentMon
                     stream.CpuBusyMs += cpuBusyMs;
                     stream.GpuBusyMs += gpuBusyMs;
                     if (untilShownMs >= 0)
-                        stream.Shown.Add(new InputDelay.ShownFrame { Present = time, Shown = time + (long)(untilShownMs * Second / 1000) });
+                        stream.AddShown(time, time + (long)(untilShownMs * Second / 1000));
                 }
 
                 stream.Times.Enqueue(time);
@@ -277,6 +342,7 @@ namespace XboxGamingBarHelper.PresentMon
                     _switchCount = 0;
                     // The frames until now belong to another frame rate.
                     foreach (var s in _streams.Values) s.Times.Clear();
+                    _recentFrameTimes.Clear();
                     Logger.Info($"PresentMonMetrics: frame generation {(generating ? "on" : "off")} " +
                                 $"(rendered {rendered:F1}, shown {displayed:F1} per second, from {source})");
                 }
@@ -299,6 +365,9 @@ namespace XboxGamingBarHelper.PresentMon
                     }
                 }
                 _lowFps = OnePercentLow.FromTimes(shown.Times.ToArray(), groupSize, Second);
+                _frameTimes = shown.TakeFrameTimes(groupSize);
+                _recentFrameTimes.Enqueue(_frameTimes);
+                while (_recentFrameTimes.Count > RecentUpdates) _recentFrameTimes.Dequeue();
 
                 double spanMs = (game.Last - game.Start) * 1000.0 / Second;
                 _cpuBusy = Smooth(_cpuBusy, Math.Min(100.0, game.CpuBusyMs / spanMs * 100.0));
@@ -319,7 +388,11 @@ namespace XboxGamingBarHelper.PresentMon
                 foreach (var pair in _streams)
                 {
                     if (newest - pair.Value.Last > 10 * Second) old.Add(pair.Key);
-                    else pair.Value.NextWindow();
+                    else
+                    {
+                        pair.Value.NextWindow();
+                        if (pair.Value != shown) pair.Value.DropFrameTimes();
+                    }
                 }
                 foreach (var key in old) _streams.Remove(key);
             }
@@ -366,6 +439,8 @@ namespace XboxGamingBarHelper.PresentMon
             _inputDelay = 0;
             _inputDelayMs = _measuredDelayMs = 0;
             _busiestThreadPct = _allThreadsPct = -1;
+            _frameTimes = new double[0];
+            _recentFrameTimes.Clear();
         }
     }
 

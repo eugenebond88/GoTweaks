@@ -52,7 +52,6 @@ namespace XboxGamingBar
             var tdpModeVisibility = (legionGoDetected?.Value == true && SaveTDP) ? Visibility.Visible : Visibility.Collapsed;
             var tdpVisibility = SaveTDP ? Visibility.Visible : Visibility.Collapsed;
             var cpuBoostVisibility = SaveCPUBoost ? Visibility.Visible : Visibility.Collapsed;
-            var cpuEPPVisibility = SaveCPUEPP ? Visibility.Visible : Visibility.Collapsed;
             var fpsLimitVisibility = SaveFPSLimit ? Visibility.Visible : Visibility.Collapsed;
             var powerModeVisibility = SaveOSPowerMode ? Visibility.Visible : Visibility.Collapsed;
             var amdVisibility = SaveAMDFeatures ? Visibility.Visible : Visibility.Collapsed;
@@ -71,7 +70,7 @@ namespace XboxGamingBar
             GlobalProfileCPUBoostRow.Visibility = cpuBoostVisibility;
             GlobalProfileCPUBoostText.Text = globalProfile.CPUBoost ? "On" : "Off";
 
-            GlobalProfileCPUEPPRow.Visibility = cpuEPPVisibility;
+            GlobalProfileCPUEPPRow.Visibility = UsesEpp(globalProfile) ? Visibility.Visible : Visibility.Collapsed;
             GlobalProfileCPUEPPText.Text = $"{globalProfile.CPUEPP}";
 
 
@@ -123,9 +122,9 @@ namespace XboxGamingBar
             ACProfileCPUBoostText.Text = acProfile.CPUBoost ? "On" : "Off";
             DCProfileCPUBoostText.Text = dcProfile.CPUBoost ? "On" : "Off";
 
-            ACDCProfileCPUEPPRow.Visibility = cpuEPPVisibility;
-            ACProfileCPUEPPText.Text = $"{acProfile.CPUEPP}";
-            DCProfileCPUEPPText.Text = $"{dcProfile.CPUEPP}";
+            ACDCProfileCPUEPPRow.Visibility = UsesEpp(acProfile) || UsesEpp(dcProfile) ? Visibility.Visible : Visibility.Collapsed;
+            ACProfileCPUEPPText.Text = GetEppText(acProfile);
+            DCProfileCPUEPPText.Text = GetEppText(dcProfile);
 
 
             ACDCProfileFPSLimitRow.Visibility = fpsLimitVisibility;
@@ -192,9 +191,9 @@ namespace XboxGamingBar
                     GameDCProfileCPUBoostText.Text = gameDCProfile.CPUBoost ? "On" : "Off";
 
                     // CPU EPP
-                    GameACDCProfileCPUEPPRow.Visibility = cpuEPPVisibility;
-                    GameACProfileCPUEPPText.Text = $"{gameACProfile.CPUEPP}";
-                    GameDCProfileCPUEPPText.Text = $"{gameDCProfile.CPUEPP}";
+                    GameACDCProfileCPUEPPRow.Visibility = UsesEpp(gameACProfile) || UsesEpp(gameDCProfile) ? Visibility.Visible : Visibility.Collapsed;
+                    GameACProfileCPUEPPText.Text = GetEppText(gameACProfile);
+                    GameDCProfileCPUEPPText.Text = GetEppText(gameDCProfile);
 
                     // CPU State
 
@@ -263,7 +262,7 @@ namespace XboxGamingBar
                     GameProfileCPUBoostText.Text = gameProfile.CPUBoost ? "On" : "Off";
 
                     // CPU EPP
-                    GameProfileCPUEPPRow.Visibility = cpuEPPVisibility;
+                    GameProfileCPUEPPRow.Visibility = UsesEpp(gameProfile) ? Visibility.Visible : Visibility.Collapsed;
                     GameProfileCPUEPPText.Text = $"{gameProfile.CPUEPP}";
 
                     // CPU State
@@ -346,6 +345,7 @@ namespace XboxGamingBar
                 case 0: return "Efficiency";
                 case 1: return "Balanced";
                 case 2: return "Performance";
+                case AutoPowerMode: return "Auto";
                 default: return "Balanced";
             }
         }

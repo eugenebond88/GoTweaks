@@ -781,9 +781,9 @@ namespace XboxGamingBar
         {
             if (osPowerMode != null)
             {
-                // Cycle: Efficiency (0) -> Balanced (1) -> Performance (2) -> Efficiency (0)
+                // Cycle: Efficiency (0) -> Balanced (1) -> Performance (2) -> Auto (3) -> Efficiency (0)
                 int currentMode = osPowerMode.Value;
-                int nextMode = (currentMode + 1) % 3;
+                int nextMode = (currentMode + 1) % OSPowerModeNames.Length;
                 osPowerMode.SetValue(nextMode);
 
                 // Update the combobox and value text in Performance tab
@@ -791,7 +791,7 @@ namespace XboxGamingBar
                 try
                 {
                     OSPowerModeComboBox.SelectedIndex = nextMode;
-                    OSPowerModeValue.Text = OSPowerModeNames[nextMode];
+                    ShowPowerMode();
                 }
                 finally
                 {

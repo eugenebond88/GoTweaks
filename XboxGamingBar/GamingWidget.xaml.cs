@@ -1070,6 +1070,7 @@ namespace XboxGamingBar
 
         // OS Power Mode
         private readonly OSPowerModeProperty osPowerMode;
+        private readonly WidgetProperty<int> osPowerModeInUse;
         private bool isLoadingOSPowerMode = false;
 
         // Profile Detection Settings
@@ -1828,6 +1829,7 @@ namespace XboxGamingBar
 
             // OS Power Mode property
             osPowerMode = new OSPowerModeProperty();
+            osPowerModeInUse = new WidgetProperty<int>(BalancedPowerMode, null, Shared.Enums.Function.OSPowerModeInUse);
 
             // FPS Limit property
             fpsLimit = new FPSLimitProperty();
@@ -2070,6 +2072,7 @@ namespace XboxGamingBar
                 autoTDPResetML,
                 fpsLimit,
                 osPowerMode,
+                osPowerModeInUse,
                 tdpLimits,
                 tdpBoostEnabled,
                 tdpBoostSPPT,
@@ -2365,6 +2368,7 @@ namespace XboxGamingBar
                 fpsLimit.PropertyChanged += QuickSettingsProperty_Changed;
             if (osPowerMode != null)
                 osPowerMode.PropertyChanged += OSPowerMode_PropertyChanged;
+            osPowerModeInUse.PropertyChanged += OSPowerModeInUse_PropertyChanged;
             if (resolution != null)
             {
                 resolution.PropertyChanged += QuickSettingsProperty_Changed;

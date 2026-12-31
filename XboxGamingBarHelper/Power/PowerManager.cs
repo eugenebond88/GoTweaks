@@ -28,6 +28,11 @@ namespace XboxGamingBarHelper.Power
             get { return cpuEPP; }
         }
 
+        /// <summary>The OSPowerMode value for "GoTweaks chooses", see <see cref="AutoPowerMode"/>.</summary>
+        public const int AutoPowerModeValue = 3;
+
+        public OSPowerModeInUseProperty OSPowerModeInUse { get; }
+
         private readonly OSPowerModeProperty osPowerMode;
         public OSPowerModeProperty OSPowerMode
         {
@@ -101,6 +106,8 @@ namespace XboxGamingBarHelper.Power
             var initialPowerMode = GetOSPowerMode();
             Logger.Info($"Initial OS Power Mode: {initialPowerMode} (0=Efficiency, 1=Balanced, 2=Performance)");
             osPowerMode = new OSPowerModeProperty(initialPowerMode >= 0 ? initialPowerMode : 1, this);
+            if (osPowerMode.Value == AutoPowerModeValue) Logger.Info("OS Power Mode is set to Auto");
+            OSPowerModeInUse = new OSPowerModeInUseProperty(this);
 
             // Power Button action - read directly from the active Windows power plan
             // (not a GoTweaks-owned default; Windows' own out-of-box default is Sleep=1).

@@ -273,7 +273,7 @@
         ForceParkMode,              // RETIRED — was force-affinity-on-all-processes
 
         // OS Power Mode (Windows 11 power slider)
-        OSPowerMode,                // int - 0=Best Power Efficiency, 1=Balanced, 2=Best Performance
+        OSPowerMode,                // int - 0=Best Power Efficiency, 1=Balanced, 2=Best Performance, 3=Auto
 
         // System Actions
         RefreshDisplaySettings,     // Action: re-query display resolution, refresh rate, HDR status
@@ -635,5 +635,8 @@
 
         // Desktop Controls is off only because a game runs, and comes back after it.
         LegionDesktopControlsPaused, // bool - read-only
+
+        // The power mode that OSPowerMode's Auto uses at the moment.
+        OSPowerModeInUse,           // int 0-2 - read-only
     }
 }

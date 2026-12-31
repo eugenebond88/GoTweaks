@@ -43,7 +43,47 @@ namespace XboxGamingBar
 {
     public sealed partial class GamingWidget
     {
-        private static readonly string[] OSPowerModeNames = { "Best Power Efficiency", "Balanced", "Best Performance" };
+        private const int BalancedPowerMode = 1;
+        private const int AutoPowerMode = 3;
+
+        private static readonly string[] OSPowerModeNames = { "Best Power Efficiency", "Balanced", "Best Performance", "Auto" };
+
+        /// <summary>
+        /// Windows' other power modes bring their own EPP, which counts instead of ours.
+        /// Not in Auto either: it uses Balanced only at times.
+        /// </summary>
+        private bool IsEppInUse => (osPowerMode?.Value ?? BalancedPowerMode) == BalancedPowerMode;
+
+        /// <summary>The same for the settings saved in a profile.</summary>
+        private bool UsesEpp(PerformanceProfile profile) =>
+            SaveCPUEPP && (SaveOSPowerMode ? profile.OSPowerMode == BalancedPowerMode : IsEppInUse);
+
+        private string GetEppText(PerformanceProfile profile) => UsesEpp(profile) ? $"{profile.CPUEPP}" : "–";
+
+        /// <summary>Shows what belongs to the power mode, for example that EPP counts.</summary>
+        private void ShowPowerMode()
+        {
+            int mode = osPowerMode?.Value ?? BalancedPowerMode;
+            if (mode < 0 || mode >= OSPowerModeNames.Length) return;
+
+            OSPowerModeValue.Text = mode == AutoPowerMode
+                ? $"Auto: {GetPowerModeShortName(osPowerModeInUse.Value)}"
+                : OSPowerModeNames[mode];
+            OSPowerModeAutoHint.Visibility = mode == AutoPowerMode ? Visibility.Visible : Visibility.Collapsed;
+            CPUEPPPanel.Visibility = IsEppInUse ? Visibility.Visible : Visibility.Collapsed;
+            CPUExtrasCaption.Text = IsEppInUse ? "CPU Boost and EPP" : "CPU Boost";
+        }
+
+        /// <summary>Called when Auto switches the mode.</summary>
+        private void OSPowerModeInUse_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (isUnloading) return;
+                ShowPowerMode();
+                UpdateQuickSettingsTileStates();
+            });
+        }
 
         /// <summary>
         /// Called when the OS Power Mode property changes (synced from helper)
@@ -61,8 +101,8 @@ namespace XboxGamingBar
                     if (mode >= 0 && mode < OSPowerModeNames.Length)
                     {
                         OSPowerModeComboBox.SelectedIndex = mode;
-                        OSPowerModeValue.Text = OSPowerModeNames[mode];
                     }
+                    ShowPowerMode();
 
                     // Update Quick Settings tile
                     UpdateQuickSettingsTileStates();
@@ -85,7 +125,7 @@ namespace XboxGamingBar
             if (selectedIndex >= 0 && selectedIndex < OSPowerModeNames.Length)
             {
                 osPowerMode.SetValue(selectedIndex);
-                OSPowerModeValue.Text = OSPowerModeNames[selectedIndex];
+                ShowPowerMode();
                 Logger.Info($"OS Power Mode changed to: {OSPowerModeNames[selectedIndex]}");
 
                 // Save the change to profile

@@ -123,7 +123,7 @@ namespace XboxGamingBar
                 var culture = System.Globalization.CultureInfo.InvariantCulture;
                 bool boost = Convert.ToBoolean(boostValue, culture);
                 int epp = Math.Max(0, Math.Min(100, Convert.ToInt32(eppValue, culture)));
-                int mode = Math.Max(0, Math.Min(2, Convert.ToInt32(modeValue, culture)));
+                int mode = Math.Max(0, Math.Min(AutoPowerMode, Convert.ToInt32(modeValue, culture)));
                 double power = tdpValue != null ? Convert.ToDouble(tdpValue, culture) : 0;
 
                 await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>

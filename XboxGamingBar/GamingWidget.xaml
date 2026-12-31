@@ -1652,7 +1652,14 @@
                                     <ComboBoxItem Content="Best Power Efficiency"/>
                                     <ComboBoxItem Content="Balanced"/>
                                     <ComboBoxItem Content="Best Performance"/>
+                                    <ComboBoxItem Content="Auto"/>
                                 </ComboBox>
+                                <TextBlock x:Name="OSPowerModeAutoHint"
+                                           Text="Gives the power to the CPU or the built-in GPU, whichever holds the game back. If CPU Boost is off, it is switched on while a game needs it."
+                                           Style="{StaticResource CardCaptionStyle}"
+                                           Margin="0,8,0,0"
+                                           TextWrapping="Wrap"
+                                           Visibility="Collapsed"/>
                             </StackPanel>
                         </Border>
 
@@ -1666,7 +1673,8 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="CPU Extras" Style="{StaticResource CardTitleStyle}"/>
-                                        <TextBlock Text="CPU Boost and EPP"
+                                        <TextBlock x:Name="CPUExtrasCaption"
+                                                   Text="CPU Boost and EPP"
                                                    Style="{StaticResource CardCaptionStyle}"/>
                                     </StackPanel>
                                     <ToggleButton x:Name="CPUExtrasExpandToggle"
@@ -1697,8 +1705,8 @@
                                                       Grid.Column="1"/>
                                     </Grid>
 
-                                    <!-- CPU EPP -->
-                                    <StackPanel>
+                                    <!-- CPU EPP, only while the power mode is Balanced -->
+                                    <StackPanel x:Name="CPUEPPPanel">
                                         <Grid>
                                             <TextBlock Text="CPU EPP" FontSize="14" Foreground="#FFFFFF"/>
                                             <TextBlock x:Name="CPUEPPValueText"

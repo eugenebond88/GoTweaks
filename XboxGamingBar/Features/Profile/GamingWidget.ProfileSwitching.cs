@@ -611,12 +611,9 @@ namespace XboxGamingBar
                     try
                     {
                         OSPowerModeComboBox.SelectedIndex = ClampComboIndex(OSPowerModeComboBox, profile.OSPowerMode);
-                        if (profile.OSPowerMode >= 0 && profile.OSPowerMode < OSPowerModeNames.Length)
-                        {
-                            OSPowerModeValue.Text = OSPowerModeNames[profile.OSPowerMode];
-                        }
                         // Send to helper explicitly
                         osPowerMode?.SetValue(profile.OSPowerMode);
+                        ShowPowerMode();
                     }
                     finally
                     {

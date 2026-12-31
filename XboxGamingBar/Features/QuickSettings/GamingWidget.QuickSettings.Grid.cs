@@ -465,6 +465,7 @@ namespace XboxGamingBar
             switch (tile.Id)
             {
                 case "RefreshRate": return GetTileRefreshRates().Count < 2;
+                case "EPP": return !IsEppInUse;
                 case "HDR": return hdrSupported?.Value != true;
                 case "RIS": return amdImageSharpeningSupported?.Value != true;
                 case "AFMF": return amdFluidMotionFrameSupported?.Value != true;

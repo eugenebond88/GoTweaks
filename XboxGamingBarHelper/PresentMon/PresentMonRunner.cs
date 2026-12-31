@@ -379,7 +379,8 @@ namespace XboxGamingBarHelper.PresentMon
                 int app = Interlocked.CompareExchange(ref _applicationRows, 0, 0);
                 int generated = Interlocked.CompareExchange(ref _generatedRows, 0, 0);
                 int rep = Interlocked.CompareExchange(ref _repeatedRows, 0, 0);
-                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, Generated={generated}, Repeated={rep}, FPS={_metrics.RenderedFps}/{_metrics.DisplayedFps}, GPU busy={_metrics.GpuBusyPct}%, busiest thread={_metrics.BusiestThreadPct}%, all threads={_metrics.AllThreadsPct}%, until present={_metrics.CpuBusyPct}%, input delay={_metrics.MeasuredDelayMs} ms");
+                var pacing = _metrics.RecentPacing;
+                Logger.Info($"PresentMonRunner: heartbeat lines={n} (+{delta} in 5s), App={app}, Generated={generated}, Repeated={rep}, FPS={_metrics.RenderedFps}/{_metrics.DisplayedFps}, GPU busy={_metrics.GpuBusyPct}%, busiest thread={_metrics.BusiestThreadPct}%, all threads={_metrics.AllThreadsPct}%, until present={_metrics.CpuBusyPct}%, input delay={_metrics.MeasuredDelayMs} ms, frame={pacing?.AverageMs ?? 0:F1} ms uneven by {pacing?.JumpMs ?? 0:F1} slowest {pacing?.SlowestMs ?? 0:F0}, power mode={Power.PowerManager.GetOSPowerMode()}, boost={(Power.PowerManager.IsCpuBoostOn() == true ? "on" : "off")}");
 
                 // Auto-recover from same-exe game restart. When the user closes
                 // Forza and reopens it, the widget's RunningGame property

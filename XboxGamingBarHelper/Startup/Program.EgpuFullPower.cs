@@ -121,6 +121,7 @@ namespace XboxGamingBarHelper
             {
                 get
                 {
+                    if (powerManager.OSPowerMode.Value == Power.PowerManager.AutoPowerModeValue) return powerManager.OSPowerMode.Value;
                     int mode = Power.PowerManager.GetOSPowerMode();
                     return mode >= 0 ? mode : powerManager.OSPowerMode.Value;
                 }
