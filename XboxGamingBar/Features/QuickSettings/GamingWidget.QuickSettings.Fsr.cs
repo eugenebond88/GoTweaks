@@ -6,10 +6,11 @@ using XboxGamingBar.Data;
 namespace XboxGamingBar
 {
     /// <summary>
-    /// Quick tab tile for the AMD driver's FSR override, which gives games the driver's own FSR 4.
+    /// Quick tab tile "FSR Upgrade" for the AMD driver's FSR override, which gives games the driver's own FSR 4.
     /// </summary>
     public sealed partial class GamingWidget
     {
+        // The tile's place and controller shortcut are saved under this id, so it keeps the tile's first name.
         private const string FsrTileId = "FsrOverride";
 
         private readonly WidgetProperty<bool> amdFsrOverrideSupported;
