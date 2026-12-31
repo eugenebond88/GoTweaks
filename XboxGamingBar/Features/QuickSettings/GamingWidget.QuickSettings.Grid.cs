@@ -461,6 +461,8 @@ namespace XboxGamingBar
             // The helper hasn't told yet what is supported
             if (isInitialSync) return false;
 
+            if (IsAmdFeatureIdle(tile.Id)) return true;
+
             switch (tile.Id)
             {
                 case "Resolution": return GetTileResolutions().Count < 2;

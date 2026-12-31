@@ -2979,9 +2979,15 @@
                                    Foreground="#00C8FF"
                                    FontWeight="SemiBold"
                                    Margin="0,16,0,8"/>
+                        <TextBlock x:Name="AMDCardsHiddenText"
+                                   Text="Features that only work for games on the built-in graphics are hidden while the external graphics card is connected. Your settings are kept."
+                                   FontSize="12"
+                                   Foreground="#A0A0A0"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed"/>
 
                         <!-- Radeon Super Resolution Card -->
-                        <Border Style="{StaticResource CardStyle}">
+                        <Border x:Name="AMDRadeonSuperResolutionCard" Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -3010,7 +3016,7 @@
                         </Border>
 
                         <!-- Fluid Motion Frames Card -->
-                        <Border Style="{StaticResource CardStyle}">
+                        <Border x:Name="AMDFluidMotionFrameCard" Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -3073,7 +3079,7 @@
                         </Border>
 
                         <!-- Anti-Lag Card -->
-                        <Border Style="{StaticResource CardStyle}">
+                        <Border x:Name="AMDRadeonAntiLagCard" Style="{StaticResource CardStyle}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -3091,7 +3097,7 @@
                         </Border>
 
                         <!-- Radeon Boost Card -->
-                        <Border Style="{StaticResource CardStyle}">
+                        <Border x:Name="AMDRadeonBoostCard" Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -3119,7 +3125,7 @@
                         </Border>
 
                         <!-- Radeon Chill Card -->
-                        <Border Style="{StaticResource CardStyle}">
+                        <Border x:Name="AMDRadeonChillCard" Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -3155,7 +3161,7 @@
                         </Border>
 
                         <!-- Image Sharpening Card -->
-                        <Border Style="{StaticResource CardStyle}">
+                        <Border x:Name="AMDImageSharpeningCard" Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>

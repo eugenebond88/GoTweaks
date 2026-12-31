@@ -87,7 +87,7 @@ namespace XboxGamingBarHelper.Devices.Egpu
                 return;
             }
 
-            State.Publish(eject ? "Ejecting" : "Connecting", card.Name, "");
+            State.Publish(eject ? "Ejecting" : "Connecting", card, "");
             if (gameBarOpen && !CloseGameBar())
             {
                 Logger.Warn("eGPU: Game Bar did not close, leaving the card alone");
@@ -149,14 +149,14 @@ namespace XboxGamingBarHelper.Devices.Egpu
             CardRunning = card?.Running == true;
             WindowsGameMode.Update(CardRunning);
             if (notice.Length > 0 && Environment.TickCount - noticeSince > NoticeMs) notice = "";
-            if (card == null) State.Publish("", "", "");
-            else State.Publish(card.Running ? "Connected" : "Ejected", card.Name, notice);
+            State.Publish(card?.Running == true ? "Connected" : "Ejected", card, notice);
         }
     }
 
     /// <summary>
-    /// "state|card name|notice". The state is Connected, Ejected, Ejecting or Connecting. The
-    /// whole value is empty when no external graphics card is plugged in. Read-only for the widget.
+    /// "state|card name|notice|maker". The state is Connected, Ejected, Ejecting or Connecting. The
+    /// maker is AMD or empty. The whole value is empty when no external graphics card is plugged in.
+    /// Read-only for the widget.
     /// </summary>
     internal class EgpuStateProperty : HelperProperty<string, EgpuManager>
     {
@@ -164,9 +164,9 @@ namespace XboxGamingBarHelper.Devices.Egpu
         {
         }
 
-        public void Publish(string state, string name, string notice)
+        public void Publish(string state, EgpuDevice.Info card, string notice)
         {
-            string value = state.Length == 0 ? "" : $"{state}|{name.Replace('|', ' ')}|{notice}";
+            string value = card == null ? "" : $"{state}|{card.Name.Replace('|', ' ')}|{notice}|{(card.IsAmd ? "AMD" : "")}";
             if (value == Value) return;
             Logger.Info($"eGPU state: '{value}'");
             SetValue(value); // also sends it to the widget

@@ -15,7 +15,7 @@ namespace XboxGamingBar
     {
         private const string EgpuTileId = "Egpu";
 
-        // "state|card name|notice" from the helper, empty when no card is plugged in.
+        // "state|card name|notice|maker" from the helper, empty when no card is plugged in.
         private readonly WidgetProperty<string> egpuState;
 
         // Ejecting can crash a running game, so it takes a second press within this time.
@@ -39,6 +39,7 @@ namespace XboxGamingBar
                 {
                     if (GetEgpuStatePart(0) != "Connected") egpuConfirmTimer?.Stop();
                     UpdateEgpuFullPowerVisibility();
+                    UpdateAmdCards();
                     if (!quickSettingsInitialized) return;
 
                     if (egpuTileShown != IsEgpuPluggedIn)

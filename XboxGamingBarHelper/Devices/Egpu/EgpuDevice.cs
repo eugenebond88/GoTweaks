@@ -17,6 +17,8 @@ namespace XboxGamingBarHelper.Devices.Egpu
         {
             public string InstanceId;
             public string Name;
+            /// <summary>AMD's driver features (AFMF, Anti-Lag...) don't reach games on other makers' cards.</summary>
+            public bool IsAmd;
             /// <summary>True while the driver runs. False once ejected, although still plugged in.</summary>
             public bool Running;
             /// <summary>Device Manager problem code: 47 after an eject, 22 when disabled.</summary>
@@ -42,6 +44,7 @@ namespace XboxGamingBarHelper.Devices.Egpu
                 {
                     InstanceId = id,
                     Name = GetString(node, CM_DRP_FRIENDLYNAME) ?? GetString(node, CM_DRP_DEVICEDESC) ?? "eGPU",
+                    IsAmd = id.IndexOf("VEN_1002", StringComparison.OrdinalIgnoreCase) >= 0,
                     Running = (status & DN_STARTED) != 0 && (status & DN_HAS_PROBLEM) == 0,
                     Problem = (status & DN_HAS_PROBLEM) != 0 ? problem : 0,
                 };

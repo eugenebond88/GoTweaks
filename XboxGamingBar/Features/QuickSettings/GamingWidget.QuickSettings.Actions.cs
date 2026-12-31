@@ -84,6 +84,11 @@ namespace XboxGamingBar
                     {
                         _ = SendCustomShortcutAsync(configTile.CustomShortcut, configTile.Name);
                     }
+                    // Only from a controller shortcut, as the tile is hidden
+                    else if (IsAmdFeatureIdle(tileTag))
+                    {
+                        Logger.Info($"{tileTag} left alone, it does nothing with the external graphics card");
+                    }
                     else
                     {
                         switch (tileTag)

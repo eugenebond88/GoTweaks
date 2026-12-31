@@ -51,6 +51,7 @@ That's it. To open GoTweaks later, press `Win + G` and pick it from the widget m
 
 - Eject and connect tile, and the card's own readings in the performance overlay
 - Full power while the card is connected: CPU boost, your highest TDP and the best performance power mode. Your own settings come back when you disconnect the card.
+- AMD features that do nothing for games on a card from another maker (RSR, Anti-Lag, Chill and so on) are hidden while it is connected. Your settings for them are kept.
 - Windows Game Mode is turned off while the card is connected, if it would hold the card back (Ryzen Z2 Extreme: Game Mode puts games on the slow processor cores). Your own setting comes back when you disconnect the card. If you turn Game Mode on again in between, GoTweaks leaves it on.
 
 **On Legion Go, Legion Go S and Legion Go 2**
