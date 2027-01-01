@@ -1047,6 +1047,45 @@ namespace XboxGamingBarHelper.Windows
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
+
+        private const int DWMWA_CLOAKED = 14;
+
+        /// <summary>
+        /// True if one of these programs has a window on the screen. Store apps keep theirs after
+        /// they were closed, but Windows then marks them as cloaked. It also puts the window of
+        /// most Store apps into one of its own, so the windows inside count as well.
+        /// </summary>
+        public static bool HasShownWindow(params string[] processNames)
+        {
+            var ids = new HashSet<int>();
+            foreach (string name in processNames)
+            {
+                foreach (var process in Process.GetProcessesByName(name))
+                {
+                    ids.Add(process.Id);
+                    process.Dispose();
+                }
+            }
+            if (ids.Count == 0) return false;
+
+            IntPtr window = IntPtr.Zero;
+            while ((window = FindWindowEx(IntPtr.Zero, window, null, null)) != IntPtr.Zero)
+            {
+                if (!IsWindowVisible(window)) continue;
+                if (DwmGetWindowAttribute(window, DWMWA_CLOAKED, out int cloaked, sizeof(int)) != 0 || cloaked != 0) continue;
+                if (ids.Contains(GetWindowProcessId(window))) return true;
+
+                IntPtr inner = IntPtr.Zero;
+                while ((inner = FindWindowEx(window, inner, "Windows.UI.Core.CoreWindow", null)) != IntPtr.Zero)
+                {
+                    if (ids.Contains(GetWindowProcessId(inner))) return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>
         /// Asks the windows of a program with this title to close, also hidden ones.
         /// </summary>

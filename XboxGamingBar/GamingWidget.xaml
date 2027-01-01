@@ -635,6 +635,15 @@
                                     <ComboBox x:Name="SetupGuideLegionRComboBox" Grid.Row="1" Grid.Column="1" Width="210" Style="{StaticResource ModernComboBoxStyle}"/>
                                 </Grid>
 
+                                <Grid x:Name="SetupGuideFirstPlacePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Show GoTweaks first" FontSize="14" Foreground="#FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <ToggleSwitch x:Name="SetupGuideFirstPlaceToggle" Grid.Column="1" Style="{StaticResource ModernToggleStyle}"/>
+                                </Grid>
+
                                 <StackPanel x:Name="SetupGuidePowerLimitPanel" Visibility="Collapsed" Margin="0,16,0,0">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -5829,6 +5838,22 @@
                                         <ComboBoxItem Content="Legion"/>
                                         <ComboBoxItem Content="System"/>
                                     </ComboBox>
+                                </Grid>
+
+                                <!-- Game Bar's place for the device maker's widget -->
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="First in Game Bar" FontSize="14" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Puts GoTweaks before the other widgets, in the place meant for your device maker's widget, such as Legion Space. Changes once you close Game Bar."
+                                                   FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="GameBarFirstPlaceToggle"
+                                                  Grid.Column="1"
+                                                  Style="{StaticResource ModernToggleStyle}"/>
                                 </Grid>
 
                                 <!-- Starts the setup guide again -->

@@ -550,7 +550,8 @@ namespace XboxGamingBarHelper.Services
 
         /// <summary>
         /// Restores the original values that were saved before GoTweaks first changed them:
-        /// CPU Boost, EPP, DAService, OS Power Mode, power button, display and sleep timeout.
+        /// CPU Boost, EPP, DAService, OS Power Mode, power button, display and sleep timeout, and
+        /// the first place in Game Bar.
         /// Needs no managers, so the one-shot "--uninstall" mode can use it as well.
         /// </summary>
         internal static void RestoreSavedValues(System.Text.StringBuilder results)
@@ -754,6 +755,11 @@ namespace XboxGamingBarHelper.Services
             {
                 results.AppendLine("- Sleep Timeout: No original value saved (was not modified)");
             }
+
+            // Give back the first place in Game Bar. Errors are in the log.
+            results.AppendLine(GameBarFirstPlace.Apply(false)
+                ? "✓ First place in Game Bar given back"
+                : "- First place in Game Bar: Not ours (was not modified)");
         }
 
         /// <summary>

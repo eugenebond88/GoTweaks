@@ -643,5 +643,8 @@
 
         // The settings that come back after full power: "TdpMode", "Tdp" and "PowerMode", each optional.
         NormalPowerSettings,        // Content of the answer: bool, false if full power is off
+
+        // GoTweaks takes Game Bar's first place, which is meant for the device maker's widget.
+        GameBarFirstPlace,          // bool - persisted helper-side, default false
     }
 }

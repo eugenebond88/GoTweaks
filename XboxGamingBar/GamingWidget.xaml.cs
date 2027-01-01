@@ -1037,6 +1037,7 @@ namespace XboxGamingBar
         private readonly ForceDefaultGameProfileProperty forceDefaultGameProfile;
         private readonly WidgetProperty<int> legionControllerSleepMinutes;
         private readonly WidgetProperty<bool> legionBlockWindowsLighting;
+        private readonly WidgetToggleProperty gameBarFirstPlace;
 
         // TDP Boost properties
         private readonly TDPBoostEnabledProperty tdpBoostEnabled;
@@ -1784,6 +1785,7 @@ namespace XboxGamingBar
             // needs to exist to route the message (was logging "Property ... not found").
             legionControllerSleepMinutes = new WidgetProperty<int>(15, null, Shared.Enums.Function.LegionControllerSleepMinutes);
             legionBlockWindowsLighting = new WidgetProperty<bool>(false, null, Shared.Enums.Function.LegionBlockWindowsLighting);
+            gameBarFirstPlace = new WidgetToggleProperty(false, Shared.Enums.Function.GameBarFirstPlace, GameBarFirstPlaceToggle, this);
 
             // TDP Boost properties (defaults: enabled=false, SPPT=1W, FPPT=3W)
             tdpBoostEnabled = new TDPBoostEnabledProperty(false);
@@ -2104,6 +2106,7 @@ namespace XboxGamingBar
                 forceDefaultGameProfile,
                 legionControllerSleepMinutes,
                 legionBlockWindowsLighting,
+                gameBarFirstPlace,
                 // Profile Detection Settings
                 profileMatchByExe,
                 profileGamesOnly

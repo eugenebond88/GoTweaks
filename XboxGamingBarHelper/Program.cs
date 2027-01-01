@@ -1638,6 +1638,7 @@ namespace XboxGamingBarHelper
                 settingsManager.GoTweaksHapticsConfig,
                 settingsManager.LegionControllerSleepMinutes,
                 settingsManager.LegionBlockWindowsLighting,
+                settingsManager.GameBarFirstPlace,
                 settingsManager.ViiperMirrorLightbarToStick,
                 settingsManager.ViiperStickGyroEnabled,
                 settingsManager.ViiperJoyconGyroPerHalf,
@@ -2128,6 +2129,7 @@ namespace XboxGamingBarHelper
             // After the profile, which would undo them
             StartEgpuFullPower();
             desktopControls?.Start();
+            settingsManager.GameBarFirstPlace.Apply();
 
             // Legion L/R and scroll wheel mappings, after the profile so they can't delay it
             _ = Task.Run(LoadLegionRemapSettingsAsync);

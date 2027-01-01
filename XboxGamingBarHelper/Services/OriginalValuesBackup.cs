@@ -28,6 +28,7 @@ namespace XboxGamingBarHelper.Services
         {
             WindowsGameMode.StateSetting,
             WindowsDynamicLighting.ChangedDevicesSetting,
+            GameBarFirstPlace.StateSetting,
         };
 
         /// <summary>Call after one of the original values was saved.</summary>

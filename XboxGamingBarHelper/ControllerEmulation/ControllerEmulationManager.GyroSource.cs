@@ -98,7 +98,7 @@ namespace XboxGamingBarHelper.ControllerEmulation
                 RequiresVirtualGamepad(mode);
         }
 
-        private static bool IsForegroundXboxGameBarProcess()
+        internal static bool IsForegroundXboxGameBarProcess()
         {
             int foregroundProcessId = User32.GetForegroundProcessId();
             if (foregroundProcessId <= 0)

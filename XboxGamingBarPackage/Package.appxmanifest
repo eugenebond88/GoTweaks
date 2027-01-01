@@ -39,6 +39,10 @@
                 <SettingsSupported AppExtensionId="GamingWidgetSettings" />
                 <ActivateAfterInstall>true</ActivateAfterInstall>
                 <FavoriteAfterInstall>true</FavoriteAfterInstall>
+                <!-- Lets Game Bar use this widget as the one of the device's maker, which only
+                     counts while GoTweaks is entered for that (GameBarFirstPlace in the helper).
+                     Game Bar needs it because this package has two widgets. Not documented. -->
+                <IsDeviceWidget>true</IsDeviceWidget>
                 <Window>
                   <Size>
                     <Height>1080</Height>

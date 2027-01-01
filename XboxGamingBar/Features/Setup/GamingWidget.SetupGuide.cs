@@ -264,6 +264,7 @@ namespace XboxGamingBar
 
             SetupGuideLegionSpacePanel.Visibility = page == SetupGuidePage.LegionSpace ? Visibility.Visible : Visibility.Collapsed;
             SetupGuideButtonsPanel.Visibility = page == SetupGuidePage.LegionButtons ? Visibility.Visible : Visibility.Collapsed;
+            SetupGuideFirstPlacePanel.Visibility = page == SetupGuidePage.FirstPlace ? Visibility.Visible : Visibility.Collapsed;
             SetupGuidePowerLimitPanel.Visibility = page == SetupGuidePage.PowerLimit ? Visibility.Visible : Visibility.Collapsed;
             SetupGuidePowerModePanel.Visibility = page == SetupGuidePage.PowerMode ? Visibility.Visible : Visibility.Collapsed;
             SetupGuideFsrPanel.Visibility = page == SetupGuidePage.FsrUpgrade ? Visibility.Visible : Visibility.Collapsed;
@@ -321,6 +322,7 @@ namespace XboxGamingBar
                 case SetupGuidePage.Programs: all = installButtons; break;
                 case SetupGuidePage.LegionSpace: all = new Control[] { SetupGuideLegionSpaceToggle }; break;
                 case SetupGuidePage.LegionButtons: all = new Control[] { SetupGuideLegionLComboBox, SetupGuideLegionRComboBox }; break;
+                case SetupGuidePage.FirstPlace: all = new Control[] { SetupGuideFirstPlaceToggle }; break;
                 case SetupGuidePage.PowerLimit:
                     all = SetupGuideTdpPanel.Visibility == Visibility.Visible
                         ? new Control[] { SetupGuideTdpModeComboBox, SetupGuideTdpSlider }
@@ -420,6 +422,13 @@ namespace XboxGamingBar
                         "Suggested: Guide on the left and Open GoTweaks on the right. Keyboard shortcuts and commands can be set on the Legion tab.");
                     FillSetupGuideAction(SetupGuideLegionLComboBox, LegionLActionComboBox, isLegionL: true);
                     FillSetupGuideAction(SetupGuideLegionRComboBox, LegionRActionComboBox, isLegionL: false);
+                    break;
+
+                case SetupGuidePage.FirstPlace:
+                    SetSetupGuideText("First in Game Bar",
+                        "Game Bar keeps its first place for the widget of your device's maker, such as Legion Space. GoTweaks can take it, so that it comes before all others.",
+                        "The order changes once you close Game Bar. You can undo this at any time.");
+                    SetupGuideFirstPlaceToggle.IsOn = gameBarFirstPlace.Value;
                     break;
 
                 case SetupGuidePage.PowerLimit:
@@ -534,6 +543,10 @@ namespace XboxGamingBar
                 case SetupGuidePage.LegionButtons:
                     SetSelectedIndex(LegionLActionComboBox, (SetupGuideLegionLComboBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? -1);
                     SetSelectedIndex(LegionRActionComboBox, (SetupGuideLegionRComboBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? -1);
+                    break;
+
+                case SetupGuidePage.FirstPlace:
+                    GameBarFirstPlaceToggle.IsOn = SetupGuideFirstPlaceToggle.IsOn;
                     break;
 
                 case SetupGuidePage.PowerLimit:
@@ -693,6 +706,8 @@ namespace XboxGamingBar
                     return ("Legion Space", legionSpaceStatus == LegionSpaceStartsWithWindows ? "Enabled" : "Disabled", "Legion");
                 case SetupGuidePage.LegionButtons:
                     return ("Legion buttons", $"Left: {GetSetupGuideActionName(LegionLActionComboBox)}, right: {GetSetupGuideActionName(LegionRActionComboBox)}", "Legion");
+                case SetupGuidePage.FirstPlace:
+                    return ("First in Game Bar", gameBarFirstPlace.Value ? "On" : "Off", "System");
                 case SetupGuidePage.PowerLimit:
                     var power = GetNormalPowerSettings();
                     string mode = GetItemText(TDPModeComboBox, power.TdpModeIndex);

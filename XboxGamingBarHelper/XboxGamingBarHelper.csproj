@@ -530,6 +530,8 @@
     <Compile Include="Services\UninstallService.cs" />
     <Compile Include="Services\WindowsDynamicLighting.cs" />
     <Compile Include="Services\WindowsGameMode.cs" />
+    <Compile Include="Services\GameBarFirstPlace.cs" />
+    <Compile Include="Services\GameBarRestart.cs" />
     <Compile Include="Devices\Egpu\EgpuDevice.cs" />
     <Compile Include="Devices\Egpu\EgpuFullPower.cs" />
     <Compile Include="Devices\Egpu\EgpuManager.cs" />
@@ -620,6 +622,7 @@
     <Compile Include="Settings\GoTweaksHapticsConfigProperty.cs" />
     <Compile Include="Settings\LegionControllerSleepMinutesProperty.cs" />
     <Compile Include="Settings\LegionBlockWindowsLightingProperty.cs" />
+    <Compile Include="Settings\GameBarFirstPlaceProperty.cs" />
     <Compile Include="Settings\ViiperMirrorLightbarToStickProperty.cs" />
     <Compile Include="Settings\ViiperStickGyroEnabledProperty.cs" />
     <Compile Include="Settings\ViiperStickTriggerConfigProperty.cs" />

@@ -11,6 +11,7 @@ namespace XboxGamingBar
         Programs,
         LegionSpace,
         LegionButtons,
+        FirstPlace,
         PowerLimit,
         PowerMode,
         FsrUpgrade,
