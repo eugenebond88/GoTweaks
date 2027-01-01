@@ -631,7 +631,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Don't start Legion Space with Windows" FontSize="14" Foreground="#FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <TextBlock Text="Disable Legion Space" FontSize="14" Foreground="#FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                     <ToggleSwitch x:Name="SetupGuideLegionSpaceToggle" Grid.Column="1" Style="{StaticResource ModernToggleStyle}"/>
                                 </Grid>
 
@@ -7551,6 +7551,32 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Disable Legion Space Card (only shown if Legion Space is installed, see
+                             ShowLegionSpaceStatus; the setup guide uses the same texts) -->
+                        <Border x:Name="LegionSpaceCard" Style="{StaticResource CardStyle}" Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Disable Legion Space" Style="{StaticResource CardTitleStyle}"/>
+                                    <TextBlock x:Name="LegionSpaceReasonText"
+                                               Text="Required to choose what the Legion buttons do. While Legion Space runs in the background, it handles them itself, and it can change your power limit and fan curve."
+                                               Style="{StaticResource CardCaptionStyle}"
+                                               TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="LegionSpaceReversibleText"
+                                               Text="You can undo this at any time: Legion Space stays installed, and you can still open it."
+                                               Style="{StaticResource CardCaptionStyle}"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch x:Name="LegionSpaceDisableToggle"
+                                              Grid.Column="1"
+                                              Style="{StaticResource ModernToggleStyle}"
+                                              Toggled="LegionSpaceDisableToggle_Toggled"/>
+                            </Grid>
+                        </Border>
+
                         <!-- Controller Settings Section -->
                         <TextBlock Text="Controller Settings" Style="{StaticResource SectionHeaderStyle}"/>
 
@@ -9925,42 +9951,6 @@
                                               Style="{StaticResource ModernToggleStyle}"
                                               IsOn="False"/>
                             </Grid>
-                        </Border>
-
-                        <!-- LABS Section Header -->
-                        <TextBlock Text="Labs" Style="{StaticResource SectionHeaderStyle}"/>
-
-                        <!-- Labs Description -->
-                        <TextBlock Text="Experimental features - use at your own risk"
-                                   Style="{StaticResource CardCaptionStyle}"
-                                   Margin="0,4,0,8"/>
-
-                        <!-- Disable Legion Space Card -->
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock Text="Disable Legion Space Service" Style="{StaticResource CardTitleStyle}"/>
-                                        <TextBlock Text="Removes Legion L/R handling. May override TDP, remaps, fan curve. You can still open Legion Space for updates."
-                                                   Style="{StaticResource CardCaptionStyle}"
-                                                   TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <Button x:Name="ToggleDAServiceButton"
-                                            Grid.Column="1"
-                                            Content="Disable"
-                                            Style="{StaticResource ModernButtonStyle}"
-                                            Click="ToggleDAServiceButton_Click"/>
-                                </Grid>
-                                <TextBlock x:Name="DAServiceStatusText"
-                                           Text="Checking..."
-                                           FontSize="14"
-                                           Foreground="#A0A0A0"
-                                           Margin="0,8,0,0"/>
-                            </StackPanel>
                         </Border>
 
                         <!-- Driver Updates Card (Lenovo): machine type + installed BIOS +

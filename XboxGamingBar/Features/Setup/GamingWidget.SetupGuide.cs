@@ -26,11 +26,6 @@ namespace XboxGamingBar
         private const string SetupGuideLeftSetting = "SetupGuideLeft"; // the user went to another tab meanwhile
         private const string SetupGuideDoneSetting = "SetupGuideDone"; // finished or declined
 
-        // As reported for Legion Space's service
-        private const int LegionSpaceStartsManually = 0;
-        private const int LegionSpaceStartsWithWindows = 1;
-        private const int LegionSpaceNotInstalled = 2;
-
         // By the number of the action, see SetupGuide
         private static readonly string[] SetupGuideActionNames =
         {
@@ -41,7 +36,6 @@ namespace XboxGamingBar
         private SetupGuide setupGuide; // null when there is none in progress
         private bool setupGuideOpen;   // the tab shows it, which has to wait for the first sync
         private bool setupGuideDone;
-        private int legionSpaceStatus = LegionSpaceNotInstalled;
 
         /// <summary>Call at startup, once it is known whether this is a new install.</summary>
         private void LoadSetupGuide()
@@ -101,7 +95,8 @@ namespace XboxGamingBar
             try
             {
                 Logger.Info($"Setup guide: opening ({setupGuide.Save()})");
-                legionSpaceStatus = await GetDAServiceStatusAsync() ?? LegionSpaceNotInstalled;
+                int? legionSpace = await GetDAServiceStatusAsync();
+                if (legionSpace.HasValue) ShowLegionSpaceStatus(legionSpace.Value);
                 if (isUnloading || setupGuide == null) return;
 
                 setupGuideOpen = true;
@@ -416,9 +411,7 @@ namespace XboxGamingBar
                     break;
 
                 case SetupGuidePage.LegionSpace:
-                    SetSetupGuideText("Legion Space",
-                        "Lenovo's Legion Space controls the same things as GoTweaks, so the two can get in each other's way. It stays installed, and you can still open it.",
-                        "Suggested: on");
+                    SetSetupGuideText("Legion Space", $"{LegionSpaceReasonText.Text} {LegionSpaceReversibleText.Text}", "Suggested: on");
                     SetupGuideLegionSpaceToggle.IsOn = setupGuide.UseSuggestion || legionSpaceStatus != LegionSpaceStartsWithWindows;
                     break;
 
@@ -574,24 +567,6 @@ namespace XboxGamingBar
             if (index >= 0 && index < comboBox.Items.Count && comboBox.SelectedIndex != index) comboBox.SelectedIndex = index;
         }
 
-        private async void SetLegionSpaceStart(bool withWindows)
-        {
-            int before = legionSpaceStatus;
-            legionSpaceStatus = withWindows ? LegionSpaceStartsWithWindows : LegionSpaceStartsManually;
-            try
-            {
-                int? status = await SetDAServiceAutoStartAsync(withWindows);
-                legionSpaceStatus = status ?? before;
-                if (status.HasValue) OnDAServiceStatusReceived(status.Value);
-            }
-            catch (Exception ex)
-            {
-                legionSpaceStatus = before;
-                Logger.Error($"Setup guide: Legion Space couldn't be changed: {ex.Message}");
-            }
-            if (setupGuideOpen && setupGuide.Page == SetupGuidePage.Finished) FillSetupGuideSummary();
-        }
-
         /// <summary>
         /// The TDP mode, the watts of Custom mode and the power mode. With full power for an eGPU
         /// those that come back after it.
@@ -715,7 +690,7 @@ namespace XboxGamingBar
             switch (page)
             {
                 case SetupGuidePage.LegionSpace:
-                    return ("Legion Space", legionSpaceStatus == LegionSpaceStartsWithWindows ? "Starts with Windows" : "Doesn't start with Windows", "Legion");
+                    return ("Legion Space", legionSpaceStatus == LegionSpaceStartsWithWindows ? "Enabled" : "Disabled", "Legion");
                 case SetupGuidePage.LegionButtons:
                     return ("Legion buttons", $"Left: {GetSetupGuideActionName(LegionLActionComboBox)}, right: {GetSetupGuideActionName(LegionRActionComboBox)}", "Legion");
                 case SetupGuidePage.PowerLimit:

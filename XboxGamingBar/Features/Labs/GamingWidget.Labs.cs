@@ -43,6 +43,13 @@ namespace XboxGamingBar
 {
     public sealed partial class GamingWidget
     {
+        // As reported for Legion Space's service
+        private const int LegionSpaceStartsManually = 0;
+        private const int LegionSpaceStartsWithWindows = 1;
+        private const int LegionSpaceNotInstalled = 2;
+
+        private int legionSpaceStatus = LegionSpaceNotInstalled;
+
         private void InitializeLabsSection()
         {
             // Create DAService status polling timer (only runs when Legion tab is visible)
@@ -93,6 +100,7 @@ namespace XboxGamingBar
                     {
                         ApplyLegionRemapSettingsToHelper();
                         ApplyScrollRemapSettingsToHelper();
+                        UpdateDAServiceStatus(); // so that the card is there when the Legion tab opens
                     });
                 }
             });
@@ -111,7 +119,7 @@ namespace XboxGamingBar
             try
             {
                 int? status = await GetDAServiceStatusAsync();
-                if (status.HasValue) OnDAServiceStatusReceived(status.Value);
+                if (status.HasValue) ShowLegionSpaceStatus(status.Value);
             }
             catch (Exception ex)
             {
@@ -119,7 +127,7 @@ namespace XboxGamingBar
             }
         }
 
-        /// <summary>Whether Legion Space starts with Windows, see OnDAServiceStatusReceived. Null without an answer.</summary>
+        /// <summary>Whether Legion Space starts with Windows, as one of the LegionSpace constants. Null without an answer.</summary>
         private Task<int?> GetDAServiceStatusAsync()
         {
             return SendDAServiceRequestAsync(new Windows.Foundation.Collections.ValueSet
@@ -146,76 +154,36 @@ namespace XboxGamingBar
             return response != null && response.TryGetValue("Content", out object status) ? Convert.ToInt32(status) : (int?)null;
         }
 
-        private void OnDAServiceStatusReceived(int status)
+        /// <summary>Shows on the Legion tab whether Legion Space is disabled. Without Legion Space there is nothing to show.</summary>
+        private void ShowLegionSpaceStatus(int status)
         {
-            // Status reflects the startup state: 0 = Disabled (no boot auto-start; Legion Space
-            // still launchable on demand), 1 = Enabled (auto-starts at boot), 2 = Not Found.
-            // (3/4 are legacy transient codes the helper no longer sends.)
-            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-            {
-                if (DAServiceStatusText == null || ToggleDAServiceButton == null)
-                    return;
-
-                switch (status)
-                {
-                    case 0: // Disabled (no auto-start; still launchable on demand)
-                        daServiceIsRunning = false;
-                        DAServiceStatusText.Text = "Auto-start off - Legion Space won't run at boot (still launchable)";
-                        DAServiceStatusText.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 200, 83)); // Green
-                        ToggleDAServiceButton.Content = "Enable";
-                        ToggleDAServiceButton.IsEnabled = true;
-                        break;
-                    case 1: // Enabled (auto-starts at boot)
-                        daServiceIsRunning = true;
-                        DAServiceStatusText.Text = "Auto-start on - Legion Space runs at boot";
-                        DAServiceStatusText.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 170, 0)); // Orange
-                        ToggleDAServiceButton.Content = "Disable";
-                        ToggleDAServiceButton.IsEnabled = true;
-                        break;
-                    case 2: // Not Found
-                        daServiceIsRunning = false;
-                        DAServiceStatusText.Text = "DAService not found on this system";
-                        DAServiceStatusText.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 128, 128, 128)); // Gray
-                        ToggleDAServiceButton.IsEnabled = false;
-                        break;
-                    case 3: // Stopping
-                        daServiceIsRunning = true; // Still technically running
-                        DAServiceStatusText.Text = "Service stopping... please wait";
-                        DAServiceStatusText.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 200, 0)); // Yellow
-                        ToggleDAServiceButton.Content = "...";
-                        ToggleDAServiceButton.IsEnabled = false;
-                        break;
-                    case 4: // Starting
-                        daServiceIsRunning = false; // Still technically stopped
-                        DAServiceStatusText.Text = "Service starting... please wait";
-                        DAServiceStatusText.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 200, 0)); // Yellow
-                        ToggleDAServiceButton.Content = "...";
-                        ToggleDAServiceButton.IsEnabled = false;
-                        break;
-                }
-            });
+            legionSpaceStatus = status; // before the switch, which reports the change below as well
+            LegionSpaceCard.Visibility = status == LegionSpaceNotInstalled ? Visibility.Collapsed : Visibility.Visible;
+            LegionSpaceDisableToggle.IsOn = status != LegionSpaceStartsWithWindows;
         }
 
-        private async void ToggleDAServiceButton_Click(object sender, RoutedEventArgs e)
+        private void LegionSpaceDisableToggle_Toggled(object sender, RoutedEventArgs e)
         {
-            if (!App.IsConnected)
-                return;
+            bool withWindows = !LegionSpaceDisableToggle.IsOn;
+            if (withWindows != (legionSpaceStatus == LegionSpaceStartsWithWindows)) SetLegionSpaceStart(withWindows);
+        }
 
+        /// <summary>For the switch on the Legion tab and for the setup guide. If it can't be changed, the switch goes back.</summary>
+        private async void SetLegionSpaceStart(bool withWindows)
+        {
+            int before = legionSpaceStatus;
+            legionSpaceStatus = withWindows ? LegionSpaceStartsWithWindows : LegionSpaceStartsManually;
+            int? status = null;
             try
             {
-                // Update button text immediately for responsiveness
-                ToggleDAServiceButton.Content = "...";
-                DAServiceStatusText.Text = daServiceIsRunning ? "Disabling service..." : "Enabling service...";
-
-                int? status = await SetDAServiceAutoStartAsync(!daServiceIsRunning);
-                if (status.HasValue) OnDAServiceStatusReceived(status.Value);
+                status = await SetDAServiceAutoStartAsync(withWindows);
             }
             catch (Exception ex)
             {
-                Logger.Error($"Failed to control DAService: {ex.Message}");
-                // Reset UI on error
-                UpdateDAServiceStatus();
+                Logger.Error($"Legion Space couldn't be changed: {ex.Message}");
             }
+            ShowLegionSpaceStatus(status ?? before);
+            if (setupGuideOpen && setupGuide.Page == SetupGuidePage.Finished) FillSetupGuideSummary();
         }
 
         // Legion L event handlers

@@ -688,9 +688,8 @@ namespace XboxGamingBar
         // Power source change TDP reapply timer
         private DispatcherTimer powerSourceTdpReapplyTimer = null;
 
-        // Labs section - DAService status timer
+        // Legion Space card - DAService status timer
         private DispatcherTimer daServiceStatusTimer = null;
-        private bool daServiceIsRunning = false;
         private bool labsSectionInitialized = false;
 
         // Update check
