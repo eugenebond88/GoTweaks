@@ -11,6 +11,8 @@ namespace XboxGamingBarHelper.Performance
     /// Computer.IsGpuEnabled: LibreHardwareMonitor asks the NVIDIA driver for access only once per
     /// process and keeps a "no" for good, so a card connected after that would never be listed.
     /// This class lets it ask only when the driver is ready, and lists the other cards until then.
+    /// It also looks at the processor to list Intel's built-in graphics, and that opens the PawnIO
+    /// driver if it is installed. So that is left out on other processors.
     /// </summary>
     internal sealed class GpuSensorList
     {
@@ -18,7 +20,8 @@ namespace XboxGamingBarHelper.Performance
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
         private readonly Computer computer;
-        private readonly List<object> groupsWithoutNvidia = new List<object>();
+        private readonly List<object> groups = new List<object>();
+        private bool hasNvidia;
 
         public GpuSensorList(Computer computer)
         {
@@ -28,44 +31,49 @@ namespace XboxGamingBarHelper.Performance
         /// <summary>Lists the cards that can be read now. Call after Computer.Open.</summary>
         public void Enable()
         {
-            if (computer.IsGpuEnabled) return;
+            if (hasNvidia || computer.IsGpuEnabled) return;
             Disable();
-            if (!NvidiaDriver.IsReady())
+            try
             {
-                try
-                {
-                    AddGroupsWithoutNvidia();
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn($"GPU sensors: an NVIDIA card connected later won't be readable: {(ex.InnerException ?? ex).Message}");
-                    Disable();
-                }
+                bool nvidiaReady = NvidiaDriver.IsReady();
+                AddGroups(nvidiaReady);
+                hasNvidia = nvidiaReady;
             }
-            computer.IsGpuEnabled = true;
+            catch (Exception ex)
+            {
+                Logger.Warn($"GPU sensors: an NVIDIA card connected later won't be readable: {(ex.InnerException ?? ex).Message}");
+                Disable();
+                computer.IsGpuEnabled = true;
+            }
         }
 
         public void Disable()
         {
             computer.IsGpuEnabled = false;
-            foreach (object group in groupsWithoutNvidia) Call("Remove", group);
-            groupsWithoutNvidia.Clear();
+            foreach (object group in groups) Call("Remove", group);
+            groups.Clear();
+            hasNvidia = false;
         }
 
-        /// <summary>The same as setting Computer.IsGpuEnabled, but without its NvidiaGroup.</summary>
-        private void AddGroupsWithoutNvidia()
+        /// <summary>The same as setting Computer.IsGpuEnabled, but only with the groups that are of use.</summary>
+        private void AddGroups(bool withNvidia)
         {
             object settings = typeof(Computer).GetField("_settings", Members).GetValue(computer);
             Add("LibreHardwareMonitor.Hardware.Gpu.AmdGpuGroup", settings);
-            Add("LibreHardwareMonitor.Hardware.Gpu.IntelGpuGroup", Call("GetIntelCpus"), settings);
+            if (withNvidia) Add("LibreHardwareMonitor.Hardware.Gpu.NvidiaGroup", settings);
+            if (HasIntelProcessor()) Add("LibreHardwareMonitor.Hardware.Gpu.IntelGpuGroup", Call("GetIntelCpus"), settings);
+        }
+
+        private static bool HasIntelProcessor()
+        {
+            return Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER")?.Contains("GenuineIntel") == true;
         }
 
         private void Add(string typeName, params object[] arguments)
         {
             Type type = typeof(Computer).Assembly.GetType(typeName, throwOnError: true);
             object group = Activator.CreateInstance(type, Members, null, arguments, null);
-            groupsWithoutNvidia.Add(group);
+            groups.Add(group);
             Call("Add", group);
         }
 
