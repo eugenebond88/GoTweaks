@@ -18,7 +18,7 @@ namespace XboxGamingBarHelper.Services
     internal static class SystemRestoreService
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-        private static readonly string RestoreFilePath;
+        internal static readonly string RestoreFilePath;
         private static SystemRestoreData _restoreData;
         private static bool _isLoaded = false;
 
@@ -143,6 +143,7 @@ namespace XboxGamingBarHelper.Services
                 string json = JsonSerializer.Serialize(_restoreData, options);
                 File.WriteAllText(RestoreFilePath, json);
                 Logger.Debug("Saved system restore data");
+                OriginalValuesBackup.Update();
             }
             catch (Exception ex)
             {

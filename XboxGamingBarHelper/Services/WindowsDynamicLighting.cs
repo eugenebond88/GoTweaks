@@ -19,7 +19,7 @@ namespace XboxGamingBarHelper.Services
     {
         private const string DevicesKeyPath = @"Software\Microsoft\Lighting\Devices";
         private const string EnabledValueName = "AmbientLightingEnabled";
-        private const string ChangedDevicesSetting = "LegionWindowsLightingChangedDevices";
+        internal const string ChangedDevicesSetting = "LegionWindowsLightingChangedDevices";
 
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
         private static readonly object SyncRoot = new object();
@@ -131,6 +131,7 @@ namespace XboxGamingBarHelper.Services
         private static void SaveChangedDevices(Dictionary<string, int?> devices)
         {
             LocalSettingsHelper.SetValue(ChangedDevicesSetting, string.Join("\n", devices.Select(d => d.Key + "=" + d.Value)));
+            OriginalValuesBackup.Update();
         }
     }
 }

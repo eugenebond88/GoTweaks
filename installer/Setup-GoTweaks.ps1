@@ -241,6 +241,14 @@ function Uninstall-GoTweaks([string]$CertificatePath) {
         Remove-AppxPackage -Package $package.PackageFullName
         Write-Log "Package $($package.PackageFullName) removed."
     }
+    else {
+        # Windows deleted the data of the app with it, but the helper needed the folder again.
+        # Not Remove-Item, which can follow links out of the folder.
+        foreach ($folder in Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter "${PackageName}_*" -ErrorAction SilentlyContinue) {
+            try { [IO.Directory]::Delete($folder.FullName, $true); Write-Log "Deleted $($folder.FullName)." }
+            catch { Write-Log "Could not delete $($folder.FullName): $($_.Exception.Message)" }
+        }
+    }
 
     # Exactly the certificate this setup came with, nothing else.
     if (Test-Path -LiteralPath $CertificatePath) {

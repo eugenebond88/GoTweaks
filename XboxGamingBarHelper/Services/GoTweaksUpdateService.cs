@@ -163,7 +163,7 @@ namespace XboxGamingBarHelper.Services
                 CheckSetup(setup, CertificatePath, update.CurrentVersion);
 
                 Report("installing");
-                StartSetup(setup);
+                RunInOwnTask(setup, "/SILENT /NORESTART /UPDATE=1");
                 await Task.Delay(SetupTimeout);
                 throw new UpdateException("The setup didn't finish. Details are in %TEMP%\\GoTweaks-Setup.log.");
             }
@@ -233,10 +233,10 @@ namespace XboxGamingBarHelper.Services
         }
 
         /// <summary>
-        /// Runs the setup from a one-time task. Made from XML, because a task made with
-        /// schtasks parameters doesn't start on battery.
+        /// Runs the setup or the uninstaller from a one-time task. Made from XML, because a task
+        /// made with schtasks parameters doesn't start on battery.
         /// </summary>
-        internal static void StartSetup(string setup)
+        internal static void RunInOwnTask(string program, string arguments)
         {
             string user = WindowsIdentity.GetCurrent().User.Value;
             string xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
@@ -256,16 +256,17 @@ namespace XboxGamingBarHelper.Services
   </Settings>
   <Actions Context=""Author"">
     <Exec>
-      <Command>{System.Security.SecurityElement.Escape(setup)}</Command>
-      <Arguments>/SILENT /NORESTART /UPDATE=1</Arguments>
+      <Command>{System.Security.SecurityElement.Escape(program)}</Command>
+      <Arguments>{System.Security.SecurityElement.Escape(arguments)}</Arguments>
     </Exec>
   </Actions>
 </Task>";
-            string xmlPath = Path.Combine(Path.GetDirectoryName(setup), "task.xml");
+            Directory.CreateDirectory(UpdateFolder);
+            string xmlPath = Path.Combine(UpdateFolder, "task.xml");
             File.WriteAllText(xmlPath, xml, Encoding.Unicode);
             RunSchtasks($"/Create /TN \"{UpdateTaskName}\" /XML \"{xmlPath}\" /F");
             RunSchtasks($"/Run /TN \"{UpdateTaskName}\"");
-            Logger.Info("Setup started");
+            Logger.Info($"Started {program} {arguments}");
         }
 
         private static void RunSchtasks(string arguments)

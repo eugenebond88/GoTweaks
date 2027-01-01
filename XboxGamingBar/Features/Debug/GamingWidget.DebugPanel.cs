@@ -873,9 +873,8 @@ namespace XboxGamingBar
                     "• Re-enable the touchscreen (if disabled)\n" +
                     "• Release any active custom fan curve\n" +
                     "• Stop controller emulation and clear HidHide rules\n\n" +
-                    "This does not remove drivers (PawnIO, usbip-win2, HidHide) or the deployed " +
-                    "helper copy - for a full cleanup, run Uninstall-GoTweaks.ps1 after uninstalling.\n\n" +
-                    "After this, you can safely uninstall the app.",
+                    "Uninstalling GoTweaks in the Windows settings does this too, except for the touchscreen. " +
+                    "Drivers (PawnIO, usbip-win2, HidHide) stay installed.",
                     "Prepare for Uninstall");
 
                 dialog.Commands.Add(new Windows.UI.Popups.UICommand("Continue"));

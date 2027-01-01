@@ -34,7 +34,7 @@ On a new install, the setup guide opens by itself and takes you through the most
 
 **Update:** when a new version is out, a banner appears on the Quick tab. Tap it to install. You can also check yourself under **System → About**. Your settings are kept.
 
-**Uninstall:** go to Windows **Settings → Apps** and uninstall **GoTweaks (full uninstall)**. This also removes your GoTweaks profiles.
+**Uninstall:** go to Windows **Settings → Apps** and uninstall **GoTweaks**. This also removes your GoTweaks profiles. Within about a minute, GoTweaks also puts the Windows settings it changed back and removes the rest of itself.
 
 ### If something doesn't work
 

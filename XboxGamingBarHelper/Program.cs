@@ -220,7 +220,8 @@ namespace XboxGamingBarHelper
         private static int focusWidgetRequest;
 
         private static DateTime lastUninstallCheck = DateTime.MinValue;
-        private const int UninstallCheckIntervalMs = 60000; // Check every 60 seconds
+        private const int UninstallCheckIntervalMs = 5000;
+        private static bool wasPackageMissing; // at the last check
 
         /// <summary>
         /// Screen saver idle monitoring - triggers Windows screen saver after idle timeout
@@ -285,7 +286,8 @@ namespace XboxGamingBarHelper
             if (Services.HelperDeploymentService.IsRunningFromDeployedLocation() && ElevationBootstrapper.IsRunningAsAdmin()
                 && !args.Contains("--setup") && !args.Contains("--uninstall") && !IsPackageInstalled())
             {
-                RemoveLeftoversOfUninstalledPackage();
+                Thread.Sleep(UninstallCheckIntervalMs);
+                if (!IsPackageInstalled()) RemoveLeftoversOfUninstalledPackage();
                 return;
             }
 
@@ -435,6 +437,7 @@ namespace XboxGamingBarHelper
             if (args.Contains("--uninstall"))
             {
                 Logger.Info("=== Uninstall Mode ===");
+                Services.OriginalValuesBackup.RestoreIfLost();
                 Services.UninstallService.Run(removeDrivers: args.Contains("--remove-drivers"));
                 LogManager.Flush();
                 return;
@@ -592,6 +595,9 @@ namespace XboxGamingBarHelper
 
             Logger.Info("Single instance mutex acquired. Starting helper.");
             LogManager.Flush(); // Ensure mutex acquisition log is written before Initialize
+
+            Services.OriginalValuesBackup.RestoreIfLost();
+            Services.OriginalValuesBackup.Update();
 
             try
             {

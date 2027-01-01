@@ -28,7 +28,7 @@ namespace XboxGamingBarHelper.Services
 
         // What to do once the card is gone. Stored, so that it survives a restart. Empty while no
         // card is connected or Game Mode does no harm.
-        private const string StateSetting = "GameModeBeforeEgpu";
+        internal const string StateSetting = "GameModeBeforeEgpu";
         private const string WasOn = "on";
         private const string WasNotSet = "unset"; // Windows treats that as on
         private const string LeaveAlone = "keep"; // it was off already, or the user changed it since
@@ -140,6 +140,7 @@ namespace XboxGamingBarHelper.Services
         {
             state = value;
             LocalSettingsHelper.SetValue(StateSetting, value);
+            OriginalValuesBackup.Update();
         }
     }
 }

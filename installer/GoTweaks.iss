@@ -38,8 +38,8 @@ CloseApplications=no
 SetupMutex=GoTweaksSetup
 SetupLogging=yes
 UninstallDisplayIcon={app}\GoTweaks.ico
-; Windows lists the app package as "GoTweaks" too. This one also undoes the system changes.
-UninstallDisplayName=GoTweaks (full uninstall)
+; Not shown, see CurStepChanged.
+UninstallDisplayName=GoTweaks
 
 [Messages]
 ReadyLabel1=GoTweaks is ready to install.
@@ -89,11 +89,14 @@ Type: filesandordirs; Name: "{app}\Helper.old"
 ; Installers downloaded by the helper, for drivers and for the update inside the app
 Type: filesandordirs; Name: "{app}\Downloads"
 Type: filesandordirs; Name: "{app}\Update"
+; Written by the helper
+Type: files; Name: "{app}\original-values.json"
 
 [Code]
 const
   RESULT_OK = 0;
   RESULT_WARNING = 2;
+  UNINSTALL_MUTEX = 'GoTweaksUninstall';
 
 var
   ProgressPage: TOutputProgressWizardPage;
@@ -149,6 +152,33 @@ begin
   if (Result <> RESULT_OK) and (Message = '') then
     Message := 'Unknown error (exit code ' + IntToStr(Result) + ').';
   Log(Action + ': exit code ' + IntToStr(Result) + ' ' + Message);
+end;
+
+{ After the app was removed in Windows, the helper starts the uninstaller without a window. Let it
+  finish first, or it would remove what this setup installs. }
+function InitializeSetup: Boolean;
+var
+  I: Integer;
+begin
+  I := 0;
+  while CheckForMutexes(UNINSTALL_MUTEX) and (I < 120) do
+  begin
+    Sleep(500);
+    I := I + 1;
+  end;
+  Result := not CheckForMutexes(UNINSTALL_MUTEX);
+  if not Result then
+    SuppressibleMsgBox('GoTweaks is still being uninstalled. Please run this setup again in a minute.', mbError, MB_OK, IDOK);
+end;
+
+{ Windows always lists the app itself, and removing that also removes everything else (see
+  Program.PackageLifecycle.cs). So the entry of this setup is hidden. Setup writes its entry
+  anew each time and has done that by now. }
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    if not RegWriteDWordValue(HKLM64, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{C584773D-5645-497C-B536-10E0C73FFF36}_is1', 'SystemComponent', 1) then
+      Log('Could not hide the uninstall entry.');
 end;
 
 procedure InitializeWizard;
@@ -227,6 +257,12 @@ begin
   if Failed <> '' then
     SuppressibleMsgBox('GoTweaks is installed, but these extra programs are not:' + #13#10 + Failed + #13#10#13#10
       + 'You can install them yourself later.', mbInformation, MB_OK, IDOK);
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  CreateMutex(UNINSTALL_MUTEX);
+  Result := True;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

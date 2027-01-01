@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using NLog;
 using Shared.Constants;
 using Shared.Data;
@@ -39,19 +40,17 @@ namespace XboxGamingBarHelper
 {
     internal partial class Program
     {
+        private const string SetupMutexName = "GoTweaksSetup"; // SetupMutex in GoTweaks.iss
 
         /// <summary>
         /// Whether Windows still has the app. The helper is in Program Files, so it is still there
-        /// when the app was removed in the Windows settings instead of with the uninstaller.
+        /// after the app was removed in the Windows settings or the Start menu.
         /// </summary>
         private static bool IsPackageInstalled()
         {
             try
             {
-                // Quick answer for the normal case: Windows removes this folder with the app. It
-                // is missing for a moment while the app is reset, so then Windows is asked too.
-                if (Directory.Exists(Services.AppFolders.LocalState)) return true;
-
+                // Not the folder of the app: what is still running could have made it again.
                 int count = 0, length = 0;
                 int result = GetPackagesByPackageFamily(Services.AppFolders.PackageFamilyName, ref count, IntPtr.Zero, ref length, IntPtr.Zero);
                 return result != 0 || count > 0;
@@ -67,8 +66,8 @@ namespace XboxGamingBarHelper
         private static extern int GetPackagesByPackageFamily(string familyName, ref int count, IntPtr fullNames, ref int bufferLength, IntPtr buffer);
 
         /// <summary>
-        /// Periodic check for package uninstallation.
-        /// If uninstalled, cleans up the scheduled task and exits.
+        /// Periodic check for package uninstallation. If the app is missing twice in a row, removes
+        /// the rest of GoTweaks and exits.
         /// </summary>
         private static void CheckForPackageUninstall()
         {
@@ -77,32 +76,75 @@ namespace XboxGamingBarHelper
 
             lastUninstallCheck = DateTime.Now;
 
-            if (IsPackageInstalled()) return;
+            bool isMissing = !IsPackageInstalled();
+            bool isGone = isMissing && wasPackageMissing;
+            wasPackageMissing = isMissing;
+            if (!isGone || !RemoveLeftoversOfUninstalledPackage()) return;
 
-            RemoveLeftoversOfUninstalledPackage();
             _isShuttingDown = true;
             Environment.Exit(0);
         }
 
         /// <summary>
-        /// Removes the startup task and the files that are left when only the app was removed.
-        /// The helper has to exit after this.
+        /// Removes the rest of GoTweaks when only the app was removed, which is all that Windows
+        /// does. Its entry is the only one in the list of installed apps, so this is the normal way
+        /// to uninstall. The helper has to exit after this.
         /// </summary>
-        private static void RemoveLeftoversOfUninstalledPackage()
+        /// <returns>False if the setup is running, which may be installing the app again.</returns>
+        private static bool RemoveLeftoversOfUninstalledPackage()
         {
+            if (IsSetupRunning()) return false;
+
             Logger.Info("=== Package uninstall detected! Cleaning up... ===");
             try
             {
-                Services.ScheduledTaskService.RemoveTask();
-                Services.ScheduledTaskService.RemoveLegacyTaskIfExists();
                 DeleteHeartbeatFile();
-                DeleteFilesAfterExit();
-                Logger.Info("Cleanup complete. Exiting helper.");
+                string uninstaller = GetUninstaller();
+                if (uninstaller != null)
+                {
+                    // Puts the changed Windows settings back and removes everything else. It closes
+                    // this helper and its task, so it can't be a child process.
+                    Services.GoTweaksUpdateService.RunInOwnTask(uninstaller, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART");
+                }
+                else
+                {
+                    Services.ScheduledTaskService.RemoveTask();
+                    Services.ScheduledTaskService.RemoveLegacyTaskIfExists();
+                    DeleteFilesAfterExit();
+                }
+                Logger.Info("Cleanup started. Exiting helper.");
                 LogManager.Flush();
             }
             catch (Exception ex)
             {
+                // The startup task is still there, so the next sign-in tries it again.
                 Logger.Error($"Error during uninstall cleanup: {ex.Message}");
+            }
+            return true;
+        }
+
+        private static bool IsSetupRunning()
+        {
+            try
+            {
+                if (!Mutex.TryOpenExisting(SetupMutexName, out var mutex)) return false;
+                mutex.Dispose();
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true; // it exists
+            }
+        }
+
+        /// <summary>The uninstaller that belongs to the setup, or null without the setup.</summary>
+        private static string GetUninstaller()
+        {
+            using (var key = Registry.LocalMachine.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{C584773D-5645-497C-B536-10E0C73FFF36}_is1"))
+            {
+                string path = (key?.GetValue("UninstallString") as string)?.Trim('"');
+                return path != null && File.Exists(path) ? path : null;
             }
         }
 

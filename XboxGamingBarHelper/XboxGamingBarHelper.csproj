@@ -545,6 +545,7 @@
     <Compile Include="Devices\Egpu\EgpuManager.cs" />
     <Compile Include="Devices\Egpu\EgpuUsage.cs" />
     <Compile Include="Services\ScheduledTaskService.cs" />
+    <Compile Include="Services\OriginalValuesBackup.cs" />
     <Compile Include="Services\SystemRestoreService.cs" />
     <Compile Include="IPC\NamedPipeServer.cs" />
     <Compile Include="IPC\WidgetIdentity.cs" />
