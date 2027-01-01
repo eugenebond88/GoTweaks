@@ -153,9 +153,6 @@ namespace XboxGamingBar
                             case "EPP":
                                 CycleEPP();
                                 break;
-                            case "ScreenSaver":
-                                ToggleScreenSaver();
-                                break;
                             case "Keyboard":
                                 TriggerOnScreenKeyboard();
                                 break;

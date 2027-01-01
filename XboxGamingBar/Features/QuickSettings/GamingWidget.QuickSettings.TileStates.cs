@@ -1125,24 +1125,6 @@ namespace XboxGamingBar
                     vibrationModeTile.TileButton.Background = tileOnBrush;
                 }
 
-                // Screen Saver tile
-                if (qsTileMap.TryGetValue("ScreenSaver", out var screenSaverTile) && screenSaverTile.TileButton != null)
-                {
-                    bool enabled = screenSaverEnabled;
-                    if (enabled)
-                    {
-                        // Don't overwrite countdown text — let the timer handle it
-                        screenSaverTile.StateText.Foreground = accentForeground;
-                    }
-                    else
-                    {
-                        screenSaverTile.StateText.Text = "Off";
-                        screenSaverTile.StateText.Foreground = offForeground;
-                    }
-                    SetTileAccentBar(screenSaverTile, enabled);
-                    screenSaverTile.TileButton.Background = enabled ? tileOnBrush : tileOffBrush;
-                }
-
                 // Battery tile - device battery in title, controllers in state text
                 if (qsTileMap.TryGetValue("Battery", out var batteryTile) && batteryTile.TileButton != null)
                 {

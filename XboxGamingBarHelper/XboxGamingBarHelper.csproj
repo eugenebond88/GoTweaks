@@ -553,7 +553,6 @@
     <Compile Include="Startup\Program.PowerSourceHandler.cs" />
     <Compile Include="Startup\Program.HotkeyHandlers.cs" />
     <Compile Include="Startup\Program.Labs.cs" />
-    <Compile Include="Startup\Program.ScreenSaver.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="RTSS\OSDItem.cs" />
     <Compile Include="RTSS\OSDItems\OSDItemBattery.cs" />

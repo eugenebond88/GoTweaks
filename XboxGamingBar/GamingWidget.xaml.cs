@@ -520,16 +520,6 @@ namespace XboxGamingBar
     /// </summary>
     public sealed partial class GamingWidget : Page, INotifyPropertyChanged
     {
-        [DllImport("user32.dll")]
-        private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct LASTINPUTINFO
-        {
-            public uint cbSize;
-            public uint dwTime;
-        }
-
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
         private static readonly List<string> BlackListAppTrackerNames = new List<string>()
@@ -5120,10 +5110,9 @@ namespace XboxGamingBar
                     Logger.Info($"[PIPE] Updated TDP slider enabled state after sync");
                 });
 
-                // Send Quick Metrics and Screen Saver enabled states to helper (fire-and-forget)
-                Logger.Info("[PIPE] Sending Quick Metrics and Screen Saver enabled states to helper...");
+                // Send Quick Metrics enabled state to helper (fire-and-forget)
+                Logger.Info("[PIPE] Sending Quick Metrics enabled state to helper...");
                 SendQuickMetricsEnabledToHelper();
-                SendScreenSaverEnabledToHelper();
                 SendProfileSaveFlagsToHelper();
                 SendPowerSourceProfileValuesToHelper();
                 // Without this, the helper's ControllerHotkeyMonitor only learns the

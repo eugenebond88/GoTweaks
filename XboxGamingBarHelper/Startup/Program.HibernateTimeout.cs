@@ -11,8 +11,7 @@ namespace XboxGamingBarHelper
     /// GoTweaks-owned idle-to-hibernate timer. Windows only exposes a "sleep after X"
     /// idle timeout via the standard power-plan API (Program.PowerButtonAction/Display
     /// Timeout both read/write real Windows settings) - there's no equivalent reliable
-    /// "hibernate after X" setting to piggyback on, so this polls idle time the same
-    /// way the existing Screen Saver feature does (Program.ScreenSaver.cs) and calls
+    /// "hibernate after X" setting to piggyback on, so this polls idle time and calls
     /// PowrProf.SetSuspendState directly once the configured AC/DC threshold is
     /// exceeded. 0 minutes = disabled for that power state.
     ///
@@ -31,7 +30,7 @@ namespace XboxGamingBarHelper
     internal partial class Program
     {
         private static System.Threading.Timer hibernateTimeoutTimer;
-        private const int HibernateTimeoutCheckIntervalMs = 5000; // Same cadence as Screen Saver
+        private const int HibernateTimeoutCheckIntervalMs = 5000;
         private static volatile bool hibernateTimeoutTriggered = false;
         private static uint _resumeBaselineTickCount = 0;
 

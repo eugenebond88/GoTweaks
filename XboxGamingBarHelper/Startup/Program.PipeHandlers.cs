@@ -968,16 +968,6 @@ namespace XboxGamingBarHelper
                         Logger.Info($"Pipe: Quick Metrics enabled set to: {enabled}");
                     }
                 }
-                // Screen Saver: Enable/disable idle-triggered screen saver
-                else if (functionValue == (int)Function.ScreenSaverEnabled)
-                {
-                    if (request.Content != null)
-                    {
-                        bool enabled = request.Content.ToString().ToLower() == "true";
-                        SetScreenSaverEnabled(enabled);
-                        Logger.Info($"Pipe: Screen Saver enabled set to: {enabled}");
-                    }
-                }
                 // The widget has the controller's input: Reactive Haptics only clicks then
                 else if (functionValue == (int)Function.WidgetHasInput)
                 {

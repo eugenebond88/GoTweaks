@@ -120,10 +120,6 @@ namespace XboxGamingBar
         // Quick Metrics row state
         private bool quickMetricsEnabled = true;  // on by default; a saved choice (QS_MetricsEnabled) overrides
         private bool isUpdatingMetricCheckboxes = false;
-        private bool screenSaverEnabled = false;
-        private const string ScreenSaverEnabledKey = "QS_ScreenSaverEnabled";
-        private const int ScreenSaverTimeoutSeconds = 60;
-        private DispatcherTimer screenSaverCountdownTimer;
         private const string QuickMetricsEnabledKey = "QS_MetricsEnabled";
         private const string PanelBrightnessShowKey = "QS_ShowBrightness";
         private bool panelBrightnessShow = true;
@@ -354,7 +350,6 @@ namespace XboxGamingBar
             AddTileDefinition("Overlay", "Overlay", "\uE9D9", order: order++);
 
             // Row 6 - Input & Interaction
-            AddTileDefinition("ScreenSaver", "Idle Screen Off", "\uE7E8", order: order++);
             AddTileDefinition("Keyboard", "Keyboard", "\uE765", isTrigger: true, order: order++);
             AddTileDefinition("LegionTouchpad", "Touchpad", "\uE962", order: order++);
             AddTileDefinition("Touchscreen", "Touchscreen", "\uE815", order: order++);
@@ -584,16 +579,6 @@ namespace XboxGamingBar
                 if (VolumeShowToggle != null) VolumeShowToggle.IsOn = volumeShow;
                 UpdateQuickSliders();
 
-                // Load Screen Saver toggle state
-                if (settings.Values.TryGetValue(ScreenSaverEnabledKey, out object ssVal) && ssVal is bool ssEnabled)
-                {
-                    screenSaverEnabled = ssEnabled;
-                    if (screenSaverEnabled)
-                    {
-                        StartScreenSaverCountdown();
-                    }
-                }
-
                 // Load Quick Metrics selection
                 selectedMetrics.Clear();
                 if (settings.Values.TryGetValue(QuickMetricsSelectionKey, out object selectionVal) && selectionVal is string selectionStr)
@@ -777,29 +762,6 @@ namespace XboxGamingBar
             catch (Exception ex)
             {
                 Logger.Error($"Error sending Quick Metrics enabled state: {ex.Message}");
-            }
-        }
-
-        private void SendScreenSaverEnabledToHelper()
-        {
-            try
-            {
-                if (!App.IsConnected) return;
-
-                var request = new Windows.Foundation.Collections.ValueSet
-                {
-                    { "Command", (int)Shared.Enums.Command.Set },
-                    { "Function", (int)Shared.Enums.Function.ScreenSaverEnabled },
-                    { "Content", screenSaverEnabled }
-                };
-                // Fire-and-forget: helper processes this but doesn't send a response,
-                // so using SendRequestAsync would timeout after 10s for no reason
-                App.PipeClient?.SendValueSet(request);
-                Logger.Info($"Sent Screen Saver enabled state to helper: {screenSaverEnabled}");
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Error sending Screen Saver enabled state: {ex.Message}");
             }
         }
 

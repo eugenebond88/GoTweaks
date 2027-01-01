@@ -78,12 +78,9 @@ namespace XboxGamingBarHelper
         [DllImport("kernel32.dll")]
         private static extern uint GetCurrentThreadId();
 
-        // P/Invoke for screen saver idle detection and monitor power control
+        // Keyboard and mouse idle time, for Program.HibernateTimeout.cs
         [DllImport("user32.dll")]
         private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool PostThreadMessage(uint idThread, uint Msg, IntPtr wParam, IntPtr lParam);
@@ -95,11 +92,7 @@ namespace XboxGamingBarHelper
             public uint dwTime;
         }
 
-        private static readonly IntPtr HWND_BROADCAST = new IntPtr(0xFFFF);
-        private const uint WM_SYSCOMMAND = 0x0112;
         private const uint WM_QUIT = 0x0012;
-        private static readonly IntPtr SC_MONITORPOWER = new IntPtr(0xF170);
-        private static readonly IntPtr MONITOR_OFF = new IntPtr(2);
 
         // Managers
         private static PerformanceManager performanceManager;
@@ -222,15 +215,6 @@ namespace XboxGamingBarHelper
         private static DateTime lastUninstallCheck = DateTime.MinValue;
         private const int UninstallCheckIntervalMs = 5000;
         private static bool wasPackageMissing; // at the last check
-
-        /// <summary>
-        /// Screen saver idle monitoring - triggers Windows screen saver after idle timeout
-        /// </summary>
-        private static volatile bool screenSaverEnabled = false;
-        private static volatile bool screenSaverTriggered = false;
-        private static System.Threading.Timer screenSaverTimer;
-        private const int ScreenSaverIdleTimeoutMs = 60000; // 60 seconds idle before triggering
-        private const int ScreenSaverCheckIntervalMs = 5000; // Check every 5 seconds
 
         /// <summary>
         /// Setup/environment health re-check (conflicting OEM software can be

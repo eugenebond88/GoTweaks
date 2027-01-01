@@ -347,8 +347,8 @@
         PawnIOGetCpuInfo,
         PawnIOApplySettings,
 
-        // Screen Saver (idle display off for gaming)
-        ScreenSaverEnabled,             // bool - when true, helper monitors idle time and triggers Windows screen saver
+        // Not used anymore
+        ScreenSaverEnabled,
 
         // Auto Hibernate — RETIRED, replaced by SystemHibernateTimeoutAC/DC (Power & Sleep
         // card); do not reuse, enum values are positional wire IDs. Stored settings are
