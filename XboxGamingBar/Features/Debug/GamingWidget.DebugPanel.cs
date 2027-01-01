@@ -343,60 +343,6 @@ namespace XboxGamingBar
             }
         }
 
-        private bool isAboutExpanded = false;
-
-        private void AboutExpandButton_Click(object sender, RoutedEventArgs e)
-        {
-            isAboutExpanded = !isAboutExpanded;
-
-            if (AboutContent != null)
-            {
-                AboutContent.Visibility = isAboutExpanded ? Visibility.Visible : Visibility.Collapsed;
-            }
-
-            if (AboutExpandIcon != null)
-            {
-                AboutExpandIcon.Glyph = isAboutExpanded ? "\uE70E" : "\uE70D";
-            }
-
-            // Update version text dynamically
-            if (isAboutExpanded && AboutVersionText != null)
-            {
-                try
-                {
-                    var version = Windows.ApplicationModel.Package.Current.Id.Version;
-                    AboutVersionText.Text = $"{version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
-                }
-                catch
-                {
-                    // Keep default version text
-                }
-            }
-        }
-
-        private async void DonateButton_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                // Send message to helper to launch URL (Game Bar blocks direct URL launching)
-                if (App.IsConnected)
-                {
-                    var message = new Windows.Foundation.Collections.ValueSet();
-                    message.Add("LaunchUrl", "https://paypal.me/corando98");
-                    await App.SendMessageAsync(message);
-                    Logger.Info("Sent LaunchUrl request to helper");
-                }
-                else
-                {
-                    Logger.Warn("Cannot launch donate URL - no connection to helper");
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Failed to send donate link request: {ex.Message}");
-            }
-        }
-
         private async void RestartHelperButton_Click(object sender, RoutedEventArgs e)
         {
             try

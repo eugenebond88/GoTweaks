@@ -115,7 +115,7 @@ namespace XboxGamingBarHelper
                     return;
                 }
 
-                // Handle LaunchUrl request (for Donate button, etc.)
+                // Handle LaunchUrl request (the About card's buttons)
                 if (pipeMsg.Extra.TryGetValue("LaunchUrl", out object urlValue) && urlValue is string url)
                 {
                     try

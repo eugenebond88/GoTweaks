@@ -6426,33 +6426,6 @@
                                             Style="{StaticResource StandaloneButtonStyle}"
                                             Click="ExportLogsButton_Click"/>
 
-                                    <!-- Check for Update Button -->
-                                    <Button x:Name="CheckForUpdateButton"
-                                            Content="Check for Update"
-                                            HorizontalAlignment="Stretch"
-                                            Margin="0,8,0,0"
-                                            Style="{StaticResource StandaloneButtonStyle}"
-                                            Click="CheckForUpdateButton_Click"/>
-
-                                    <!-- Update Status Text -->
-                                    <TextBlock x:Name="UpdateStatusText"
-                                               Text=""
-                                               FontSize="12"
-                                               Foreground="#A0A0A0"
-                                               TextWrapping="Wrap"
-                                               Margin="0,8,0,0"
-                                               Visibility="Collapsed"/>
-
-                                    <!-- Update Button (shown when update available) -->
-                                    <Button x:Name="UpdateButton"
-                                            Content="Update"
-                                            HorizontalAlignment="Stretch"
-                                            Margin="0,8,0,0"
-                                            Style="{StaticResource StandaloneButtonStyle}"
-                                            Background="#107C10"
-                                            Click="UpdateButton_Click"
-                                            Visibility="Collapsed"/>
-
                                     <!-- (GoTweaks self-update preference toggles moved to the
                                          Customization card on the System tab, 2026-07-30.) -->
 
@@ -6698,7 +6671,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock Text="About" Style="{StaticResource CardTitleStyle}"/>
-                                        <TextBlock Text="Version and credits"
+                                        <TextBlock Text="Version, updates and credits"
                                                    Style="{StaticResource CardCaptionStyle}"
                                                    TextWrapping="Wrap"/>
                                     </StackPanel>
@@ -6723,7 +6696,6 @@
                                                    Foreground="#FFFFFF"
                                                    VerticalAlignment="Center"/>
                                         <TextBlock x:Name="AboutVersionText"
-                                                   Text="0.3.98.0"
                                                    FontSize="14"
                                                    Foreground="#4CAF50"
                                                    FontWeight="SemiBold"
@@ -6736,36 +6708,84 @@
                                                    FontSize="14"
                                                    Foreground="#FFFFFF"
                                                    VerticalAlignment="Center"/>
-                                        <TextBlock Text="LtChipotle"
+                                        <TextBlock Text="eugenebond88"
                                                    FontSize="14"
                                                    Foreground="#00C8FF"
                                                    FontWeight="SemiBold"
                                                    HorizontalAlignment="Right"/>
                                     </Grid>
 
-                                    <!-- Special Thanks -->
-                                    <Grid Margin="0,0,0,12">
-                                        <TextBlock Text="Special Thanks"
+                                    <!-- License -->
+                                    <Grid Margin="0,0,0,8">
+                                        <TextBlock Text="License"
                                                    FontSize="14"
                                                    Foreground="#FFFFFF"
                                                    VerticalAlignment="Center"/>
-                                        <TextBlock Text="Mute, GameTechPlanet"
+                                        <TextBlock Text="Open source (GPL-3.0)"
                                                    FontSize="14"
                                                    Foreground="#B0B0B0"
                                                    HorizontalAlignment="Right"/>
                                     </Grid>
 
-                                    <!-- Donate Button -->
-                                    <Button x:Name="DonateButton"
-                                            Content="Support Development - Donate"
-                                            Click="DonateButton_Click"
+                                    <!-- Credits. Above the buttons: a controller can't scroll to text below the last one. -->
+                                    <TextBlock Text="Based on the awesome work of corando98."
+                                               FontSize="14"
+                                               Foreground="#FFFFFF"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0"/>
+                                    <TextBlock Text="Thanks also to namquang93, who started the project, and to Mute and GameTechPlanet."
+                                               FontSize="12"
+                                               Foreground="#A0A0A0"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,4"/>
+
+                                    <!-- Check for Update Button -->
+                                    <Button x:Name="CheckForUpdateButton"
+                                            Content="Check for Update"
                                             HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Center"
-                                            Padding="12,8"
-                                            Background="#40107C10"
-                                            Foreground="#88FF88"
-                                            FontSize="14"
-                                            CornerRadius="4"/>
+                                            Margin="0,8,0,0"
+                                            Style="{StaticResource StandaloneButtonStyle}"
+                                            Click="CheckForUpdateButton_Click"/>
+
+                                    <!-- Update Status Text -->
+                                    <TextBlock x:Name="UpdateStatusText"
+                                               Text=""
+                                               FontSize="12"
+                                               Foreground="#A0A0A0"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0"
+                                               Visibility="Collapsed"/>
+
+                                    <!-- Update Button (shown when update available) -->
+                                    <Button x:Name="UpdateButton"
+                                            Content="Update"
+                                            HorizontalAlignment="Stretch"
+                                            Margin="0,8,0,0"
+                                            Style="{StaticResource StandaloneButtonStyle}"
+                                            Background="#107C10"
+                                            Click="UpdateButton_Click"
+                                            Visibility="Collapsed"/>
+
+                                    <!-- Report a problem / What's new (side by side) -->
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="ReportProblemButton"
+                                                Grid.Column="0"
+                                                Content="Report a problem"
+                                                HorizontalAlignment="Stretch"
+                                                Style="{StaticResource StandaloneButtonStyle}"
+                                                Click="ReportProblemButton_Click"/>
+                                        <Button x:Name="WhatsNewButton"
+                                                Grid.Column="2"
+                                                Content="What's new"
+                                                HorizontalAlignment="Stretch"
+                                                Style="{StaticResource StandaloneButtonStyle}"
+                                                Click="WhatsNewButton_Click"/>
+                                    </Grid>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

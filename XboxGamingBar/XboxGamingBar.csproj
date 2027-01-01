@@ -421,6 +421,9 @@
     <Compile Include="Features\Debug\GamingWidget.GoTweaksLighting.cs">
       <DependentUpon>GamingWidget.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Features\About\GamingWidget.About.cs">
+      <DependentUpon>GamingWidget.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Features\Debug\GamingWidget.DebugPanel.cs">
       <DependentUpon>GamingWidget.xaml</DependentUpon>
     </Compile>

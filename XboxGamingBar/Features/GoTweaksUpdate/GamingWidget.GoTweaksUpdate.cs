@@ -102,14 +102,14 @@ namespace XboxGamingBar
 
         private async void CheckForUpdateButton_Click(object sender, RoutedEventArgs e)
         {
-            CheckForUpdateButton.IsEnabled = false;
+            // Not disabled meanwhile: that would move the controller's focus to another button.
+            if ((string)CheckForUpdateButton.Content == "Checking...") return;
             CheckForUpdateButton.Content = "Checking...";
             UpdateStatusText.Visibility = Visibility.Collapsed;
             await Task.Delay(500); // The answer can come so fast that pressing again seems to do nothing.
             await CheckGoTweaksUpdateAsync(userAsked: true);
             (UpdateButton.Visibility == Visibility.Visible ? (FrameworkElement)UpdateButton : UpdateStatusText).StartBringIntoView();
             CheckForUpdateButton.Content = "Check for Update";
-            CheckForUpdateButton.IsEnabled = true;
         }
 
         private async void UpdateButton_Click(object sender, RoutedEventArgs e)
@@ -167,7 +167,6 @@ namespace XboxGamingBar
             bool available = root.GetNamedBoolean("isUpdateAvailable", false);
             QuickGoTweaksUpdateTile.Visibility = available && !GoTweaksHideBanner ? Visibility.Visible : Visibility.Collapsed;
             UpdateButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-            string current = JsonString(root, "currentVersion");
 
             if (!available)
             {
@@ -175,7 +174,7 @@ namespace XboxGamingBar
                 if (root.GetNamedBoolean("checkFailed", false))
                     ShowUpdateStatus("Couldn't check for updates. Is this device online?", Colors.Orange);
                 else
-                    ShowUpdateStatus($"You're up to date! ({current})", Color.FromArgb(255, 160, 160, 160));
+                    ShowUpdateStatus("You're up to date!", Color.FromArgb(255, 160, 160, 160));
                 return;
             }
 
@@ -190,7 +189,7 @@ namespace XboxGamingBar
             QuickGoTweaksSubtitleText.Text = progress ?? (error != "" ? $"{error} Tap to try again." : "Tap to install");
             UpdateButton.IsEnabled = progress == null;
             string details = progress ?? error;
-            ShowUpdateStatus($"New version available: {latest}\nCurrent: {current}" + (details != "" ? "\n" + details : ""),
+            ShowUpdateStatus($"New version available: {latest}" + (details != "" ? "\n" + details : ""),
                 error != "" ? Colors.Orange : Color.FromArgb(255, 0x6C, 0xCB, 0x5F));
         }
 
