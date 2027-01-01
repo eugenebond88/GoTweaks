@@ -15,7 +15,7 @@ namespace XboxGamingBar.Data
     {
         // Goes true once the helper has pushed the real Windows value via BatchSync.
         // Until then the ComboBox's XAML-mount SelectionChanged is a default-render
-        // artifact, not a user action (same guard as TdpMethodProperty).
+        // artifact, not a user action.
         private bool hasReceivedHelperSync;
 
         // Set true while NotifyPropertyChanged programmatically updates SelectedIndex,
@@ -26,7 +26,23 @@ namespace XboxGamingBar.Data
         {
             if (UI != null)
             {
+                // Equal values raise no change, so the menu would stay empty on Sleep
+                SelectValue();
                 UI.SelectionChanged += ComboBox_SelectionChanged;
+            }
+        }
+
+        private void SelectValue()
+        {
+            string targetTag = Value.ToString();
+            for (int i = 0; i < UI.Items.Count; i++)
+            {
+                if (!(UI.Items[i] is ComboBoxItem item) || item.Tag as string != targetTag) continue;
+                if (UI.SelectedIndex == i) return;
+                isUpdatingUI = true;
+                try { UI.SelectedIndex = i; }
+                finally { isUpdatingUI = false; }
+                return;
             }
         }
 
@@ -69,23 +85,7 @@ namespace XboxGamingBar.Data
 
             if (UI != null && Owner != null)
             {
-                await Owner.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                {
-                    string targetTag = Value.ToString();
-                    for (int i = 0; i < UI.Items.Count; i++)
-                    {
-                        if (UI.Items[i] is ComboBoxItem item && item.Tag as string == targetTag)
-                        {
-                            if (UI.SelectedIndex != i)
-                            {
-                                isUpdatingUI = true;
-                                try { UI.SelectedIndex = i; }
-                                finally { isUpdatingUI = false; }
-                            }
-                            break;
-                        }
-                    }
-                });
+                await Owner.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, SelectValue);
             }
         }
     }
