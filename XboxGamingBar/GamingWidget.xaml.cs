@@ -2831,8 +2831,8 @@ namespace XboxGamingBar
                 // VID:PID can arrive before battery/connected data does — re-evaluate the
                 // top status line so it doesn't sit on "Not detected" longer than necessary.
                 UpdateLegionControllerOverallStatus(
-                    controllerConnectedLeft?.Value ?? false,
-                    controllerConnectedRight?.Value ?? false,
+                    controllerDockedLeft?.Value ?? false,
+                    controllerDockedRight?.Value ?? false,
                     controllerBatteryLeft?.Value ?? -1,
                     controllerBatteryRight?.Value ?? -1);
             }
