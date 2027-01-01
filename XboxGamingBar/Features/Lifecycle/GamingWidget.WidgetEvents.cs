@@ -86,8 +86,12 @@ namespace XboxGamingBar
                     // silently swallows - leaving the UI stuck on stale/blank values even though the
                     // data itself is fine. This gives the paint a guaranteed second chance on the
                     // next open instead of requiring the user to notice and manually reopen.
-                    UpdateLegionControllerBatteryDisplay();
-                    UpdateLegionControllerVidPidDisplay();
+                    // Game Bar raises this event on another thread, so it has to go through the dispatcher.
+                    _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                    {
+                        UpdateLegionControllerBatteryDisplay();
+                        UpdateLegionControllerVidPidDisplay();
+                    });
 
                     var ignoreFocus = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () =>
                     {
