@@ -104,17 +104,16 @@ namespace XboxGamingBar
         }
 
         /// <summary>
-        /// Send a custom shortcut by first closing Game Bar (if in widget mode), then sending the shortcut.
-        /// Sequence: Win+G (close Game Bar) → Custom shortcut
+        /// Closes Game Bar with Win+G if it is open, then sends the shortcut. A tile started by a
+        /// controller shortcut can come here with Game Bar closed: Win+G would open it then.
         /// </summary>
-        private async Task SendCustomShortcutAsync(string shortcut, string tileName)
+        private async Task SendShortcutWithoutGameBarAsync(string shortcut, string tileName)
         {
             try
             {
-                Logger.Info($"Custom shortcut tile clicked: {tileName} -> {shortcut}");
+                Logger.Info($"Shortcut tile clicked: {tileName} -> {shortcut}");
 
-                // Only close Game Bar if we're running as a widget
-                if (widget != null)
+                if (widget != null && isGameBarInFront) // without widget, GoTweaks runs in a window of its own
                 {
                     // First close Game Bar with Win+G
                     await SendKeyboardShortcutViaHelper("Win+G");
@@ -126,11 +125,11 @@ namespace XboxGamingBar
 
                 // Now send the actual shortcut
                 await SendKeyboardShortcutViaHelper(shortcut);
-                Logger.Info($"Custom shortcut sent: {shortcut}");
+                Logger.Info($"Shortcut sent: {shortcut}");
             }
             catch (Exception ex)
             {
-                Logger.Error($"Error sending custom shortcut '{shortcut}': {ex.Message}");
+                Logger.Error($"Error sending shortcut '{shortcut}': {ex.Message}");
             }
         }
 

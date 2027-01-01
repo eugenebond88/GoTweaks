@@ -75,14 +75,14 @@ namespace XboxGamingBar
                     // First check if it's in our local qsTileMap (includes custom shortcuts with GUID IDs)
                     if (qsTileMap.TryGetValue(tileTag, out var mappedTile) && !string.IsNullOrEmpty(mappedTile.CustomShortcut))
                     {
-                        _ = SendCustomShortcutAsync(mappedTile.CustomShortcut, mappedTile.Name);
+                        _ = SendShortcutWithoutGameBarAsync(mappedTile.CustomShortcut, mappedTile.Name);
                     }
                     // Fallback: Check QuickSettingsConfig by ID (tile IDs are now GUIDs)
                     else if (QuickSettings.QuickSettingsConfig.Instance.GetTile(tileTag) is QuickSettings.QuickSettingsTile configTile
                              && configTile.Type == QuickSettings.TileType.CustomShortcut
                              && !string.IsNullOrEmpty(configTile.CustomShortcut))
                     {
-                        _ = SendCustomShortcutAsync(configTile.CustomShortcut, configTile.Name);
+                        _ = SendShortcutWithoutGameBarAsync(configTile.CustomShortcut, configTile.Name);
                     }
                     // Only from a controller shortcut, as the tile is hidden
                     else if (IsAmdFeatureIdle(tileTag))
@@ -175,6 +175,10 @@ namespace XboxGamingBar
                                 ToggleLegionChargeLimit();
                                 break;
                             // Action tiles
+                            case "ActionShowDesktop":
+                                // With Game Bar open, Win+D would only close Game Bar.
+                                _ = SendShortcutWithoutGameBarAsync("Win+D", "To Desktop");
+                                break;
                             case "ActionTaskManager":
                                 LaunchTaskManager();
                                 break;

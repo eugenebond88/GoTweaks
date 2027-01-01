@@ -377,7 +377,9 @@ namespace XboxGamingBar
             LoadCustomShortcutTiles();
 
             // Row 8 - Quick Actions (high order numbers to keep at bottom)
-            int actionOrder = 1000;
+            // Starts at 999, so that it comes before Task Mgr in layouts saved without it, too.
+            int actionOrder = 999;
+            AddTileDefinition("ActionShowDesktop", "To Desktop", "\uE80F", isAction: true, order: actionOrder++); // Home
             AddTileDefinition("ActionTaskManager", "Task Mgr", "\uE7EF", isAction: true, order: actionOrder++);
             AddTileDefinition("ActionExplorer", "Explorer", "\uEC50", isAction: true, order: actionOrder++);
             AddTileDefinition("ActionEndTask", "End Task", "\uE711", isAction: true, order: actionOrder++);
