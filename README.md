@@ -28,7 +28,7 @@ Developed by [eugenebond88](https://github.com/eugenebond88), based on the aweso
 2. Open it. Windows will probably show **"Windows protected your PC"**. That's expected, because the installer isn't signed with a paid certificate. Choose **More info → Run anyway**.
 3. Click **Yes** when Windows asks for permission, then **Install**.
 
-That's it. To open GoTweaks later, press `Win + G` and pick it from the widget menu.
+That's it. To open GoTweaks later, press `Win + G` and pick it from the widget menu. If you want it to come before all other widgets, turn on **First in Game Bar** on the **System** tab, under **Customization**.
 
 On a new install, the setup guide opens by itself and takes you through the most important settings, such as the Legion buttons, the power limit and the overlay. You can start it again on the **System** tab, under **Customization**.
 
@@ -61,7 +61,7 @@ Still stuck? [Report the problem](https://github.com/eugenebond88/GoTweaks/issue
 - Resolution and refresh rate, also on an external monitor, plus HDR and colors
 - Volume, and the brightness of the built-in screen
 - Scaling and frame generation with [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (sold separately)
-- Your own keyboard shortcuts as tiles
+- Tiles for the desktop, Task Manager, Explorer and hibernating, and for your own keyboard shortcuts
 
 ### Performance overlay
 
