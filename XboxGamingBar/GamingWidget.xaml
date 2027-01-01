@@ -5883,7 +5883,6 @@
                                         <ComboBoxItem Content="Display"/>
                                         <ComboBoxItem Content="Scale"/>
                                         <ComboBoxItem Content="Legion"/>
-                                        <ComboBoxItem Content="GPD"/>
                                         <ComboBoxItem Content="System"/>
                                     </ComboBox>
                                 </Grid>
@@ -6075,7 +6074,8 @@
                                         </Button>
                                         <ToggleSwitch Grid.Column="3" x:Name="TabShow_Legion" Tag="Legion" IsOn="True" Toggled="TabShow_Toggled" Style="{StaticResource ModernToggleStyle}" Margin="8,0,0,0"/>
                                     </Grid>
-                                    <Grid x:Name="TabRow_GPD" Margin="0,2,0,2">
+                                    <!-- GPD is hidden for now, see DefaultTabOrder -->
+                                    <Grid x:Name="TabRow_GPD" Margin="0,2,0,2" Visibility="Collapsed">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>

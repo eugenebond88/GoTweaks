@@ -44,18 +44,11 @@ namespace XboxGamingBar
     public sealed partial class GamingWidget
     {
         /// <summary>
-        /// Sets GPD tab visibility based on device detection.
+        /// Updates the GPD tab when a GPD device is detected. The tab itself stays hidden for
+        /// now, see DefaultTabOrder.
         /// </summary>
         private void SetGPDTabVisibility(bool visible)
         {
-            if (GPDNavItem != null)
-            {
-                // Through the tab-settings layer so a user-hidden GPD tab isn't
-                // resurrected every time device detection re-runs.
-                SetNavTabDeviceAvailability("GPD", visible);
-                Logger.Info($"GPD tab device availability set to: {visible}");
-            }
-
             // Update connection status text
             if (GPDConnectionStatusText != null)
             {

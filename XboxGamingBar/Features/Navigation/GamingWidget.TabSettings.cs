@@ -22,7 +22,10 @@ namespace XboxGamingBar
         // after sync can never resurrect a tab the user hid, and hiding can never
         // force-show a tab the device doesn't have.
 
-        private static readonly string[] DefaultTabOrder = { "Setup", "Quick", "Performance", "Game", "AMD", "Scaling", "Legion", "GPD", "System" };
+        // The GPD tab is hidden on purpose, so it is missing here. To bring it back, add it before
+        // "System", add it to DefaultTabComboBox in the same place, show TabRow_GPD and call
+        // SetNavTabDeviceAvailability in SetGPDTabVisibility.
+        private static readonly string[] DefaultTabOrder = { "Setup", "Quick", "Performance", "Game", "AMD", "Scaling", "Legion", "System" };
 
         private List<string> userTabOrder = new List<string>(DefaultTabOrder);
         private readonly HashSet<string> userHiddenTabs = new HashSet<string>();
