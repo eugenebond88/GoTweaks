@@ -924,12 +924,7 @@ namespace XboxGamingBar
             {
                 var settings = ApplicationData.Current.LocalSettings;
 
-                // Default to TRUE for new installs (key won't exist)
-                bool enabled = true;
-                if (settings.Values.TryGetValue("StickyTDPEnabled", out object enabledVal) && enabledVal is bool val)
-                {
-                    enabled = val;
-                }
+                bool enabled = IsStickyTDPWanted();
                 StickyTDPToggle.IsOn = enabled;
 
                 // Load interval setting (default 5 seconds)

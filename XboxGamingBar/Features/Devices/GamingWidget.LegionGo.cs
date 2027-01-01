@@ -2093,20 +2093,12 @@ namespace XboxGamingBar
                         }
                     }
 
-                    if (StickyTDPToggle != null && settings.Values.TryGetValue("StickyTDPEnabled", out object stickyVal) && stickyVal is bool stickyEnabled)
+                    if (StickyTDPToggle != null)
                     {
+                        bool stickyEnabled = IsStickyTDPWanted();
                         StickyTDPToggle.IsOn = stickyEnabled;
-                        if (stickyEnabled)
-                        {
-                            targetTDPLimit = TDPSlider.Value;
-                            StartStickyTDPTimer();
-                            Logger.Debug($"Restored Sticky TDP enabled - monitoring TDP: {targetTDPLimit}W");
-                        }
-                        else
-                        {
-                            StopStickyTDPTimer();
-                        }
-                        Logger.Debug($"Restored Sticky TDP toggle state from LocalSettings: {stickyEnabled}");
+                        if (stickyEnabled) StartStickyTDPTimer();
+                        else StopStickyTDPTimer();
                     }
                 }
                 finally

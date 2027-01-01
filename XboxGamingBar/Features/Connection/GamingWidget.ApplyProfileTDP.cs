@@ -141,13 +141,6 @@ namespace XboxGamingBar
                         // value matches but was never sent to hardware
                         tdp.SetValueSilent(-1);
                         tdp.SetValue(targetTDP, DateTime.Now.Ticks);
-
-                        // Update Sticky TDP target if enabled
-                        if (StickyTDPToggle?.IsOn == true)
-                        {
-                            targetTDPLimit = profile.TDP;
-                            Logger.Info($"Sticky TDP target set to: {targetTDPLimit}W");
-                        }
                     }
                     else if (tdp != null && !isCustomMode)
                     {

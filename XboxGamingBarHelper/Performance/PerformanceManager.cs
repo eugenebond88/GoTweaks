@@ -1147,7 +1147,7 @@ namespace XboxGamingBarHelper.Performance
                     int fpptBoost = tdpBoostFPPT?.Value ?? 3;
                     sppt = tdp + spptBoost;
                     fppt = tdp + fpptBoost;
-                    Logger.Info($"TDP Boost enabled: SPL={spl}W, SPPT={sppt}W (+{spptBoost}), FPPT={fppt}W (+{fpptBoost})");
+                    Logger.Debug($"TDP Boost enabled: SPL={spl}W, SPPT={sppt}W (+{spptBoost}), FPPT={fppt}W (+{fpptBoost})");
                 }
 
                 // Note: CurrentSPL/SPPT/FPPT are now updated from actual hardware values

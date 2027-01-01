@@ -56,7 +56,8 @@ namespace XboxGamingBarHelper
             try
             {
                 var pipeMsg = Shared.IPC.PipeMessage.FromJson(e.Message);
-                Logger.Info($"Helper received pipe message: {pipeMsg}");
+                // Sticky TDP sends this one every few seconds
+                Logger.Log(pipeMsg.Extra.ContainsKey("ReapplyTDP") ? NLog.LogLevel.Debug : NLog.LogLevel.Info, $"Helper received pipe message: {pipeMsg}");
 
                 // Convert to ValueSet for compatibility with existing handlers
                 var valueSet = pipeMsg.ToValueSet();
@@ -730,7 +731,7 @@ namespace XboxGamingBarHelper
                         if (performanceManager != null && !performanceManager.IsAutoTDPActive)
                         {
                             int currentTdp = performanceManager.TDP.Value;
-                            Logger.Info($"Pipe: ReapplyTDP request — re-pushing current {currentTdp}W to hardware");
+                            Logger.Debug($"Pipe: ReapplyTDP request — re-pushing current {currentTdp}W to hardware");
                             performanceManager.SetTDP(currentTdp);
                         }
                     }

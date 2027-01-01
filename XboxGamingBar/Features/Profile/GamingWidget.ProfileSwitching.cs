@@ -302,7 +302,8 @@ namespace XboxGamingBar
             // Sticky TDP
             if (SaveStickyTDP && StickyTDPToggle != null)
             {
-                profile.StickyTDPEnabled = StickyTDPToggle.IsOn;
+                // The switch is off while a mode other than Custom is used
+                if (StickyTDPToggle.IsEnabled) profile.StickyTDPEnabled = StickyTDPToggle.IsOn;
                 profile.StickyTDPInterval = (int)(StickyTDPIntervalSlider?.Value ?? 5);
             }
             // Overlay Level
@@ -438,12 +439,6 @@ namespace XboxGamingBar
                     if (legionGoDetected?.Value != true && !isApplyingHelperUpdate && !isInitialSync && !fullPower)
                     {
                         tdp?.ForceSetValue((int)profile.TDP);
-                    }
-                    // Update Sticky TDP target when loading profile
-                    if (StickyTDPToggle?.IsOn == true)
-                    {
-                        targetTDPLimit = profile.TDP;
-                        Logger.Info($"Sticky TDP target updated to: {targetTDPLimit}W (profile load)");
                     }
                     // Load TDP Boost toggle state from profile
                     // For Legion devices switching to Custom mode: defer sending to helper until mode change is applied
@@ -938,7 +933,6 @@ namespace XboxGamingBar
                         // Update timer state based on profile
                         if (profile.StickyTDPEnabled)
                         {
-                            targetTDPLimit = profile.TDP;
                             StartStickyTDPTimer();
                         }
                         else

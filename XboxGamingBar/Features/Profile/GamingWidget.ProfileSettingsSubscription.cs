@@ -170,14 +170,6 @@ namespace XboxGamingBar
 
         private void SettingChanged(object sender, object e)
         {
-            // Update Sticky TDP target if TDP slider changed and Sticky TDP is enabled
-            // But ONLY if the change is from the user, not from helper sync/updates
-            if (sender == TDPSlider && StickyTDPToggle?.IsOn == true && !isApplyingHelperUpdate)
-            {
-                targetTDPLimit = TDPSlider.Value;
-                Logger.Info($"Sticky TDP target updated to: {targetTDPLimit}W (user change)");
-            }
-
             // Don't save during profile loading, switching, initial sync, when helper is updating values,
             // when any property is syncing from helper pipe, or when Default Game Profile is active
             if (isLoadingProfile || isSwitchingProfile || isApplyingHelperUpdate || isInitialSync
@@ -198,12 +190,6 @@ namespace XboxGamingBar
 
         private void SettingChangedDebounced(object sender, object e)
         {
-            // Sticky TDP target tracking must stay immediate (not debounced).
-            if (sender == TDPSlider && StickyTDPToggle?.IsOn == true && !isApplyingHelperUpdate)
-            {
-                targetTDPLimit = TDPSlider.Value;
-            }
-
             if (isLoadingProfile || isSwitchingProfile || isApplyingHelperUpdate || isInitialSync
                 || WidgetSliderProperty.HelperSyncCount > 0 || defaultGameProfileEnabled?.Value == true)
             {

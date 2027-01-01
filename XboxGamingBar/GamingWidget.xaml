@@ -1711,8 +1711,8 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                             <TextBlock Text="Sticky TDP" FontSize="14" Foreground="#FFFFFF"/>
-                                            <TextBlock Text="Restore TDP limits if changed by other apps"
-                                                       FontSize="11" Foreground="#888888"/>
+                                            <TextBlock Text="Sets the limit again every few seconds, in case Lenovo's firmware or another app changed it"
+                                                       FontSize="11" Foreground="#888888" TextWrapping="Wrap" Margin="0,0,12,0"/>
                                         </StackPanel>
                                         <ToggleSwitch x:Name="StickyTDPToggle"
                                                       Grid.Column="1"

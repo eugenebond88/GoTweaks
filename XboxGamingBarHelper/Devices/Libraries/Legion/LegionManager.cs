@@ -1675,7 +1675,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
                 LegionCustomTDPSlow.SetValueSilent(slow);
                 LegionCustomTDPFast.SetValueSilent(fast);
                 LegionCustomTDPPeak.SetValueSilent(peak);
-                Logger.Info($"Synced Legion Custom TDP cache (internal): Slow={slow}W, Fast={fast}W, Peak={peak}W");
+                Logger.Debug($"Synced Legion Custom TDP cache (internal): Slow={slow}W, Fast={fast}W, Peak={peak}W");
             }
             catch (Exception ex)
             {
@@ -1693,6 +1693,8 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
             int previousSlow = customTDPSlow;
             int previousFast = customTDPFast;
             int previousPeak = customTDPPeak;
+            // Sticky TDP sets the same values again every few seconds
+            bool isChange = slow != previousSlow || fast != previousFast || peak != previousPeak;
 
             // Step 1: Set Slow TDP (SPL)
             var slowResult = wmiService.SetCPUShortTermPowerLimit(slow);
@@ -1701,7 +1703,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
                 Logger.Error($"Failed to set Slow TDP: {slowResult.Message}");
                 return; // Nothing to rollback yet
             }
-            Logger.Info($"Slow TDP (SPL) set to {slow}W");
+            Logger.Debug($"Slow TDP (SPL) set to {slow}W");
 
             // Step 2: Set Fast TDP (SPPL)
             var fastResult = wmiService.SetCPULongTermPowerLimit(fast);
@@ -1713,7 +1715,7 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
                 wmiService.SetCPUShortTermPowerLimit(previousSlow);
                 return;
             }
-            Logger.Info($"Fast TDP (SPPL) set to {fast}W");
+            Logger.Debug($"Fast TDP (SPPL) set to {fast}W");
 
             // Step 3: Set Peak TDP (FPPT)
             var peakResult = wmiService.SetCPUPeakPowerLimit(peak);
@@ -1726,13 +1728,13 @@ namespace XboxGamingBarHelper.Devices.Libraries.Legion
                 wmiService.SetCPULongTermPowerLimit(previousFast);
                 return;
             }
-            Logger.Info($"Peak TDP (FPPT) set to {peak}W");
+            Logger.Debug($"Peak TDP (FPPT) set to {peak}W");
 
             // All succeeded - update cached values
             customTDPSlow = slow;
             customTDPFast = fast;
             customTDPPeak = peak;
-            Logger.Info($"All TDP values applied successfully: SPL={slow}W, SPPL={fast}W, FPPT={peak}W");
+            Logger.Log(isChange ? LogLevel.Info : LogLevel.Debug, $"All TDP values applied successfully: SPL={slow}W, SPPL={fast}W, FPPT={peak}W");
         }
 
         /// <summary>

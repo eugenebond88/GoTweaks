@@ -681,9 +681,7 @@ namespace XboxGamingBar
 
         // Sticky TDP monitoring
         private DispatcherTimer stickyTDPTimer = null;
-        private double targetTDPLimit = 15; // Stores the TDP limit we want to maintain
         private int stickyTDPCheckIntervalSeconds = 5;
-        private bool isStickyTDPReapplying = false; // Prevents slider flicker during reapply
 
         // Power source change TDP reapply timer
         private DispatcherTimer powerSourceTdpReapplyTimer = null;
@@ -1056,7 +1054,8 @@ namespace XboxGamingBar
         private readonly TDPBoostFPPTProperty tdpBoostFPPT;
         private bool isTDPBoostExpanded = false;
         private bool isLoadingTDPBoostSettings = false;
-        private bool isLoadingStickyTDPSettings = false;
+        // True until the settings are read. Creating the page moves the slider, which must not be saved.
+        private bool isLoadingStickyTDPSettings = true;
         private bool isUpdatingTDPMode = false; // Prevents saving toggle states during mode changes
 
         // OS Power Mode
