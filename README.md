@@ -47,7 +47,7 @@ On a new install, a short setup guide opens the first time. It takes you through
 **With AMD Radeon graphics**
 
 - Radeon Super Resolution, Fluid Motion Frames, Anti-Lag, Boost, Chill and Image Sharpening
-- FSR Upgrade tile: games with FSR 3.1 or newer can use the FSR 4 of the graphics driver. The overlay shows when FSR 4 is running, and whether it is the Lite model.
+- FSR Upgrade tile (Ryzen Z2 Extreme, Z2 A, AI 9 or AI Max, with Adrenalin driver 26.12.1 or newer): games with FSR 3.1 or newer can use the FSR 4 of the graphics driver. The overlay shows when FSR 4 is running, and whether it is the Lite model.
 
 **With an external graphics card (eGPU)**
 

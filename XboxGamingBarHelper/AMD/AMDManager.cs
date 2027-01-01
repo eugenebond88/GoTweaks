@@ -1,6 +1,7 @@
 ﻿using Microsoft.Win32;
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 //using XboxGamingBarHelper.Windows;
 //using System.Windows.Forms;
 using XboxGamingBarHelper.AMD.Properties;
@@ -746,7 +747,13 @@ namespace XboxGamingBarHelper.AMD
             if (adlxInternalGPU == null) return;
             try
             {
-                Logger.Info("Get AMD FSR override.");
+                var driverKey = AMDUtilities.GetInterface(p => adlxInternalGPU.DriverPath(new SWIGTYPE_p_p_char(p, false)));
+                string processor = FsrUpgradeSupport.GetProcessor();
+                string driver = FsrUpgradeSupport.GetDriver(Marshal.PtrToStringAnsi(driverKey));
+                bool isOffered = FsrUpgradeSupport.IsOffered(processor, driver);
+                Logger.Info($"Get AMD FSR override: {processor}, driver {driver ?? "unknown"}, offered={isOffered}");
+                if (!isOffered) return;
+
                 var services = AMDUtilities.GetInterface(p => adlx3DSettingsServices.QueryInterface(
                     IADLX3DSettingsServices3.IID(), new SWIGTYPE_p_p_void(p, false)));
                 if (services == IntPtr.Zero) return;
