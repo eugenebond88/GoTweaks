@@ -250,7 +250,11 @@ namespace XboxGamingBarHelper.Services
         }
 
         /// <summary>
-        /// Configures additional task settings (battery, time limit, multiple instances).
+        /// Configures additional task settings (battery, time limit, multiple instances, priority).
+        ///
+        /// Priority 5 is normal. A task's default of 7 is below normal, and then the helper hardly
+        /// gets a turn while a game keeps every thread busy: the Legion buttons stop for seconds.
+        /// What the helper starts, such as RTSS, would get the low priority too.
         ///
         /// Why the script does more than mutate $task.Settings:
         /// - The original mutate-and-Set-ScheduledTask formulation could silently leave
@@ -286,7 +290,8 @@ $settings = New-ScheduledTaskSettingsSet `
     -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Seconds 0) `
     -MultipleInstances IgnoreNew `
-    -StartWhenAvailable
+    -StartWhenAvailable `
+    -Priority 5
 Set-ScheduledTask -TaskName 'GoTweaksHelper' -TaskPath '\GoTweaks\' -Settings $settings | Out-Null
 $verify = Get-ScheduledTask -TaskName 'GoTweaksHelper' -TaskPath '\GoTweaks\'
 if ($verify.Settings.DisallowStartIfOnBatteries -or $verify.Settings.StopIfGoingOnBatteries) {
