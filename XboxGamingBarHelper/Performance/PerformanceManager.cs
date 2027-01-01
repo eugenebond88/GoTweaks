@@ -13,7 +13,6 @@ using Windows.System.Power;
 using Shared.Enums;
 using XboxGamingBarHelper.Core;
 using XboxGamingBarHelper.Devices.Libraries.Legion;
-using XboxGamingBarHelper.PawnIO;
 using XboxGamingBarHelper.Performance.Sensors;
 using XboxGamingBarHelper.Settings;
 
@@ -89,25 +88,6 @@ namespace XboxGamingBarHelper.Performance
 
     internal class PerformanceManager : Manager
     {
-        // Native methods for fast PawnIO driver detection
-        private const string PAWNIO_DEVICE_PATH = @"\\.\PawnIO";
-        private const uint GENERIC_READ = 0x80000000;
-        private const uint FILE_SHARE_READ = 0x00000001;
-        private const uint OPEN_EXISTING = 3;
-
-        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-        private static extern IntPtr CreateFile(
-            string lpFileName,
-            uint dwDesiredAccess,
-            uint dwShareMode,
-            IntPtr lpSecurityAttributes,
-            uint dwCreationDisposition,
-            uint dwFlagsAndAttributes,
-            IntPtr hTemplateFile);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool CloseHandle(IntPtr hObject);
-
         private Computer computer;
         private GpuSensorList gpuSensors; // switches the graphics cards of computer on and off
         // Held while the sensor hardware is read or its list changes.
@@ -119,33 +99,18 @@ namespace XboxGamingBarHelper.Performance
         private volatile GpuReadings externalGpu; // null while the external card isn't the one in use
         private Func<int> gameProcessId;
         private IVisitor updateVisitor;
-        private IntPtr ryzenAdjHandle;
-        public IntPtr RyzenAdjHandle
-        {
-            get { return ryzenAdjHandle; }
-        }
+        private readonly WindowsReadings windows = new WindowsReadings();
 
-        public CPUUsageSensor CPUUsage { get; }
-        public CPUClockSensor CPUClock { get; }
-        // Wattage typed as base HardwareSensor so we can swap CPU<->GPU
-        // sources on devices where LibreHardwareMonitor reports them swapped
-        // (e.g. LeGo2 / Ryzen Z2 Extreme — see PerformanceManager constructor).
-        public HardwareSensor CPUWattage { get; private set; }
-        public CPUTemperatureSensor CPUTemperature { get; }
-        public VRMTemperatureSensor VRMTemperature { get; }
+        // Filled from WindowsReadings and, for the temperature, Lenovo's firmware.
+        public HardwareSensor CPUUsage { get; } = new HardwareSensor();
+        public HardwareSensor CPUClock { get; } = new HardwareSensor();
+        public HardwareSensor CPUWattage { get; } = new HardwareSensor();
+        public HardwareSensor CPUTemperature { get; } = new HardwareSensor();
 
         public GPUUsageSensor GPUUsage { get; }
         public GPUClockSensor GPUClock { get; }
-        public HardwareSensor GPUWattage { get; private set; }
+        public GPUWattageSensor GPUWattage { get; }
         public GPUTemperatureSensor GPUTemperature { get; }
-
-        // The sensor object that always queries GPU-hardware power sensors, regardless of
-        // which public property (CPUWattage/GPUWattage) currently exposes it after the
-        // device-specific swap in the constructor. Used by the ADLX GPU fallback — see the
-        // swap comment for why the GPUWattage property alone isn't a safe target.
-        private HardwareSensor gpuHardwareWattageSensor;
-        // Likewise the one that always reads the processor's own package power.
-        private HardwareSensor cpuHardwareWattageSensor;
 
         /// <summary>
         /// Readings of the graphics card in use: the external one while the game (or, without a
@@ -165,10 +130,10 @@ namespace XboxGamingBarHelper.Performance
 
         /// <summary>
         /// Processor power to show next to ActiveGpu. While the external card works, the built-in
-        /// graphics idle, so the package power is the processor's. On the Legion Go 2 CPUWattage
-        /// comes from the built-in graphics (see the constructor) and would then read 0 W.
+        /// graphics idle, so the whole chip's power is the processor's, and that is what the power
+        /// limit counts. Otherwise the built-in graphics have a reading of their own.
         /// </summary>
-        public float ActiveCpuWattage => (externalGpu != null ? cpuHardwareWattageSensor : CPUWattage).Value;
+        public float ActiveCpuWattage => externalGpu != null ? windows.PackagePower : CPUWattage.Value;
 
         /// <summary>Tells how to find the program whose graphics card matters, see ActiveGpu.</summary>
         public void SetGameProcessId(Func<int> getProcessId)
@@ -176,9 +141,9 @@ namespace XboxGamingBarHelper.Performance
             gameProcessId = getProcessId;
         }
 
-        public MemoryUsageSensor MemoryUsage { get; }
-        public MemoryUsedSensor MemoryUsed { get; }
-        public MemoryAvailableSensor MemoryAvailable { get; }
+        public HardwareSensor MemoryUsage { get; } = new HardwareSensor();
+        public HardwareSensor MemoryUsed { get; } = new HardwareSensor();
+        public HardwareSensor MemoryAvailable { get; } = new HardwareSensor();
 
         public GPUMemoryUsedSensor GPUMemoryUsed { get; }
         public GPUMemoryFreeSensor GPUMemoryFree { get; }
@@ -378,7 +343,6 @@ namespace XboxGamingBarHelper.Performance
 
         private System.Timers.Timer currentTdpTimer;
         private string lastTdpString = "";
-        private int consecutiveReadFailures = 0;
 
         // Legion Go support for manufacturer WMI TDP
         private LegionManager legionManager;
@@ -393,149 +357,8 @@ namespace XboxGamingBarHelper.Performance
         // line every tick.
         private long lastAdlxFallbackLogTicksUtc;
 
-        // PawnIO/RyzenSMU support for anti-cheat compatible TDP control
-        private RyzenSmuService ryzenSmuService;
-        private bool pawnIOAvailable;
-
-        // WinRing0 removed - deprecated TDP method, no longer bundled
-        // private bool winRing0Available;
-        // private const string WinRing0BackupFolder = @"C:\GoTweaks";
-
-        // PawnIO driver installation status
-        private bool pawnIOInstalled;
-
-        // RyzenAdj lazy loading - only load when user disables Manufacturer WMI
-        private bool ryzenAdjInitialized = false;
-        private bool ryzenAdjInitAttempted = false;
-
         // Thread synchronization locks to prevent race conditions
         private readonly object tdpLock = new object();
-        private readonly object ryzenAdjInitLock = new object();
-
-        // Properties for TDP method availability
-        // private TdpMethodAvailableProperty winRing0AvailableProperty; // WinRing0 removed
-        private TdpMethodAvailableProperty pawnIOAvailableProperty;
-        private TdpMethodAvailableProperty pawnIOInstalledProperty;
-        private InstallPawnIOProperty installPawnIOProperty;
-
-        /// <summary>
-        /// Gets whether PawnIO is available for TDP control.
-        /// </summary>
-        public bool IsPawnIOAvailable => pawnIOAvailable;
-
-        // WinRing0 removed - deprecated TDP method
-        // /// <summary>
-        // /// Gets whether WinRing0 files are available in C:\GoTweaks.
-        // /// </summary>
-        // public bool IsWinRing0Available => winRing0Available;
-
-        // /// <summary>
-        // /// Property for WinRing0 availability (exposed to widget).
-        // /// </summary>
-        // public TdpMethodAvailableProperty WinRing0AvailableProperty => winRing0AvailableProperty;
-
-        /// <summary>
-        /// Property for PawnIO availability (exposed to widget).
-        /// </summary>
-        public TdpMethodAvailableProperty PawnIOAvailableProperty => pawnIOAvailableProperty;
-
-        /// <summary>
-        /// Gets whether PawnIO driver is installed (may not work for TDP yet).
-        /// </summary>
-        public bool IsPawnIOInstalled => pawnIOInstalled;
-
-        /// <summary>
-        /// Property for PawnIO driver installed status (exposed to widget).
-        /// </summary>
-        public TdpMethodAvailableProperty PawnIOInstalledProperty => pawnIOInstalledProperty;
-
-        /// <summary>
-        /// Property to trigger PawnIO installation (exposed to widget).
-        /// </summary>
-        public InstallPawnIOProperty InstallPawnIOProperty => installPawnIOProperty;
-
-        #region PawnIO Debug Tools
-
-        /// <summary>
-        /// Gets CPU info string for PawnIO debug display.
-        /// </summary>
-        public string GetPawnIOCpuInfo()
-        {
-            if (ryzenSmuService == null || !ryzenSmuService.IsInitialized)
-            {
-                return "PawnIO not initialized";
-            }
-
-            var cpuName = ryzenSmuService.CpuCodeName.ToString();
-            var smuVer = $"0x{ryzenSmuService.SmuVersion:X8}";
-            var capabilities = new System.Collections.Generic.List<string>();
-
-            if (ryzenSmuService.CanSetCurveOptimizerAll()) capabilities.Add("CO");
-            if (ryzenSmuService.CanSetCurveOptimizerGfx()) capabilities.Add("CO-GFX");
-            if (ryzenSmuService.CanSetGfxClock()) capabilities.Add("GfxClk");
-            if (ryzenSmuService.CanSetTctlTemp()) capabilities.Add("Tctl");
-            if (ryzenSmuService.CanSetStapmTime()) capabilities.Add("StapmTime");
-
-            return $"{cpuName} (SMU: {smuVer}) | {string.Join(", ", capabilities)}";
-        }
-
-        /// <summary>
-        /// Applies PawnIO debug settings (Curve Optimizer, GfxClk, Tctl).
-        /// </summary>
-        public string ApplyPawnIODebugSettings(int coAll, int coGfx, int gfxClk, int tctlTemp)
-        {
-            if (ryzenSmuService == null || !ryzenSmuService.IsInitialized)
-            {
-                return "Error: PawnIO not initialized";
-            }
-
-            var results = new System.Collections.Generic.List<string>();
-
-            try
-            {
-                // Apply Curve Optimizer All
-                if (coAll != 0 && ryzenSmuService.CanSetCurveOptimizerAll())
-                {
-                    bool success = ryzenSmuService.SetCurveOptimizerAll(coAll);
-                    results.Add($"CO All ({coAll}): {(success ? "OK" : "FAIL")}");
-                }
-
-                // Apply Curve Optimizer iGPU
-                if (coGfx != 0 && ryzenSmuService.CanSetCurveOptimizerGfx())
-                {
-                    bool success = ryzenSmuService.SetCurveOptimizerGfx(coGfx);
-                    results.Add($"CO GFX ({coGfx}): {(success ? "OK" : "FAIL")}");
-                }
-
-                // Apply iGPU Clock
-                if (gfxClk > 0 && ryzenSmuService.CanSetGfxClock())
-                {
-                    bool success = ryzenSmuService.SetGfxClock((uint)gfxClk);
-                    results.Add($"GfxClk ({gfxClk} MHz): {(success ? "OK" : "FAIL")}");
-                }
-
-                // Apply Tctl Temperature
-                if (tctlTemp > 0 && ryzenSmuService.CanSetTctlTemp())
-                {
-                    bool success = ryzenSmuService.SetTctlTemp((uint)tctlTemp);
-                    results.Add($"Tctl ({tctlTemp}°C): {(success ? "OK" : "FAIL")}");
-                }
-
-                if (results.Count == 0)
-                {
-                    return "No settings applied (all values at default or unsupported)";
-                }
-
-                return string.Join(" | ", results);
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"PawnIO debug apply failed: {ex.Message}");
-                return $"Error: {ex.Message}";
-            }
-        }
-
-        #endregion
 
         /// <summary>
         /// Sets the Legion Manager reference for WMI TDP support.
@@ -596,45 +419,7 @@ namespace XboxGamingBarHelper.Performance
         /// </summary>
         public bool IsAnyMetricsConsumerActive => AnyMetricsConsumerActive();
 
-        /// <summary>
-        /// Initializes PawnIO/RyzenSMU for anti-cheat compatible TDP control.
-        /// Call this after the helper is initialized.
-        /// </summary>
-        public void InitializePawnIO()
-        {
-            try
-            {
-                Logger.Info("Attempting to initialize PawnIO/RyzenSMU...");
-                ryzenSmuService = new RyzenSmuService();
-
-                if (ryzenSmuService.Initialize())
-                {
-                    pawnIOAvailable = true;
-                    Logger.Info($"PawnIO/RyzenSMU initialized successfully. CPU: {ryzenSmuService.CpuCodeName}, SMU: 0x{ryzenSmuService.SmuVersion:X8}");
-                }
-                else
-                {
-                    pawnIOAvailable = false;
-                    Logger.Warn("PawnIO/RyzenSMU initialization failed. PawnIO driver may not be installed.");
-                    ryzenSmuService?.Dispose();
-                    ryzenSmuService = null;
-                }
-            }
-            catch (Exception ex)
-            {
-                pawnIOAvailable = false;
-                Logger.Error($"Exception initializing PawnIO: {ex.Message}");
-                ryzenSmuService?.Dispose();
-                ryzenSmuService = null;
-            }
-
-            // Update the availability property if already initialized
-            pawnIOAvailableProperty?.SetAvailable(pawnIOAvailable);
-            Logger.Info($"PawnIO availability updated: {pawnIOAvailable}");
-        }
-        private const int MaxConsecutiveFailuresBeforeReinit = 5;
         private const double NormalTimerInterval = 2000; // 2 seconds
-        private const double BackoffTimerInterval = 10000; // 10 seconds during failures
         private const int VerificationDelayMs = 500; // Delay before verification read after SetTDP
         private const int TDPDebounceDelayMs = 150; // Debounce delay for rapid TDP changes
 
@@ -657,8 +442,8 @@ namespace XboxGamingBarHelper.Performance
             Logger.Info("PerformanceManager: Creating Computer object...");
             computer = new Computer
             {
-                IsCpuEnabled = true,        // CPU usage, clock, temp, wattage
-                IsMemoryEnabled = true,     // RAM usage
+                IsCpuEnabled = false,         // DISABLED - needs the PawnIO driver, WindowsReadings has it all
+                IsMemoryEnabled = false,      // DISABLED - also opens PawnIO if it is installed
                 IsMotherboardEnabled = false, // DISABLED - not used, can hang on SuperIO
                 IsControllerEnabled = false,  // DISABLED - not used, Legion has own fan control
                 IsNetworkEnabled = false,     // DISABLED - not used in OSD
@@ -676,50 +461,11 @@ namespace XboxGamingBarHelper.Performance
 
             // Initialize hardware sensors immediately (they'll work once hardware is detected)
             Logger.Info("Initializing hardware sensors...");
-            CPUClock = new CPUClockSensor();
-            CPUUsage = new CPUUsageSensor();
-            CPUWattage = new CPUWattageSensor();
-            CPUTemperature = new CPUTemperatureSensor();
-            VRMTemperature = new VRMTemperatureSensor();
             GPUUsage = new GPUUsageSensor();
             GPUClock = new GPUClockSensor();
             GPUTemperature = new GPUTemperatureSensor();
             GPUWattage = new GPUWattageSensor();
 
-            // Remember the sensor object that actually queries GPU hardware ("GPU Core" /
-            // "GPU Package" / "GPU Power") BEFORE the LeGo2 swap below can reassign the
-            // GPUWattage property to something else. FillGpuSensorsFromAdlxFallback needs this
-            // fixed reference — it fills in ADLX data specifically when the GPU-hardware LHM
-            // sensor is absent (a known LeGo2/Z2 gap), and must keep targeting that same
-            // sensor object regardless of which public property currently exposes it.
-            gpuHardwareWattageSensor = GPUWattage;
-            cpuHardwareWattageSensor = CPUWattage;
-
-            // LeGo2 (Ryzen Z2 Extreme): LibreHardwareMonitor's CPU "Package" sensor
-            // reports what AMD Adrenalin's overlay labels GPU Power, and the GPU
-            // "GPU Core" sensor reports CPU package power — they're swapped vs.
-            // their labels. Confirmed live by Diego on 2026-05-31 (GoTweaks CPU
-            // showed 25 W at the same time AMD Adrenalin showed 25 W on GPU).
-            // Swap the two sensor references so OSD labels match what the user
-            // expects (and what AMD's overlay shows).
-            try
-            {
-                var detected = Devices.DeviceDetector.DetectDevice();
-                if (detected != null && detected.DeviceType == Shared.Enums.DeviceType.LegionGo2)
-                {
-                    var tmpW = CPUWattage;
-                    CPUWattage = GPUWattage;
-                    GPUWattage = tmpW;
-                    Logger.Info("PerformanceManager: LeGo2 detected — swapped CPU/GPU wattage sensors (Adrenalin agrees)");
-                }
-            }
-            catch (System.Exception swapEx)
-            {
-                Logger.Warn($"PerformanceManager: LeGo2 wattage swap check failed: {swapEx.Message}");
-            }
-            MemoryUsage = new MemoryUsageSensor();
-            MemoryUsed = new MemoryUsedSensor();
-            MemoryAvailable = new MemoryAvailableSensor();
             GPUMemoryUsed = new GPUMemoryUsedSensor();
             GPUMemoryFree = new GPUMemoryFreeSensor();
             GPUMemoryClock = new GPUMemoryClockSensor();
@@ -734,18 +480,10 @@ namespace XboxGamingBarHelper.Performance
 
             hardwareSensors = new List<HardwareSensor>()
             {
-                CPUClock,
-                CPUUsage,
-                CPUWattage,
-                CPUTemperature,
-                VRMTemperature,
                 GPUUsage,
                 GPUClock,
                 GPUTemperature,
                 GPUWattage,
-                MemoryUsage,
-                MemoryUsed,
-                MemoryAvailable,
                 GPUMemoryUsed,
                 GPUMemoryFree,
                 GPUMemoryClock,
@@ -759,9 +497,6 @@ namespace XboxGamingBarHelper.Performance
                 NetworkUpload,
             };
 
-            // RyzenAdj initialization deferred - WinRing0 no longer bundled
-            // Use PawnIO for TDP control instead (anti-cheat compatible)
-            Logger.Info("RyzenAdj initialization deferred (deprecated - PawnIO preferred for TDP control)");
             var initialTDP = 25;
             var initialCurrentTDP = "-- W";
 
@@ -783,22 +518,6 @@ namespace XboxGamingBarHelper.Performance
             currentTdpTimer.Start();
             Logger.Info("CurrentTDP timer started, updating every 3 seconds");
 
-            // WinRing0 removed - deprecated TDP method, no longer bundled
-            // CheckWinRing0Availability();
-
-            // Check PawnIO driver installation status
-            CheckPawnIODriverInstalled();
-
-            // Initialize TDP method availability properties
-            // winRing0AvailableProperty = new TdpMethodAvailableProperty(winRing0Available, Function.TdpMethod_WinRing0Available, this); // WinRing0 removed
-            pawnIOAvailableProperty = new TdpMethodAvailableProperty(pawnIOAvailable, Function.TdpMethod_PawnIOAvailable, this);
-            pawnIOInstalledProperty = new TdpMethodAvailableProperty(pawnIOInstalled, Function.TdpMethod_PawnIOInstalled, this);
-            installPawnIOProperty = new InstallPawnIOProperty(this);
-            // pawnIOAvailable is always false here — InitializePawnIO() runs
-            // after manager init (Program.cs) and logs "PawnIO availability
-            // updated" with the real value. Label this line accordingly so a
-            // "PawnIO=False" at startup isn't misread as a broken install.
-            Logger.Info($"TDP method availability (pre-init snapshot): PawnIO={pawnIOAvailable}, PawnIOInstalled={pawnIOInstalled} — final availability logged after InitializePawnIO");
         }
 
         /// <summary>
@@ -810,6 +529,7 @@ namespace XboxGamingBarHelper.Performance
             try
             {
                 Logger.Info("PerformanceManager: Background hardware detection starting...");
+                windows.Open();
 
                 // Call computer.Open() - this is the slow part
                 try
@@ -867,8 +587,7 @@ namespace XboxGamingBarHelper.Performance
                         Logger.Info($"Found hardware {hardware.HardwareType}: Name={hardware.Name}, Type={hardware.HardwareType}, Id={hardware.Identifier}, Properties={properties}");
 
                         // Log sensors for key hardware types
-                        if (hardware.HardwareType == HardwareType.Cpu ||
-                            hardware.HardwareType == HardwareType.Battery ||
+                        if (hardware.HardwareType == HardwareType.Battery ||
                             hardware.HardwareType == HardwareType.GpuNvidia ||
                             hardware.HardwareType == HardwareType.GpuIntel ||
                             hardware.HardwareType == HardwareType.GpuAmd)
@@ -891,124 +610,6 @@ namespace XboxGamingBarHelper.Performance
                 Logger.Error($"PerformanceManager: Background hardware detection failed: {ex.Message}");
                 timer.Stop();
             }
-        }
-
-        // WinRing0 removed - deprecated TDP method, no longer bundled
-        // /// <summary>
-        // /// Checks if WinRing0 files exist in C:\GoTweaks folder.
-        // /// </summary>
-        // private void CheckWinRing0Availability()
-        // {
-        //     try
-        //     {
-        //         // Check for bundled WinRing0 files in helper's directory
-        //         string helperDir = AppDomain.CurrentDomain.BaseDirectory;
-        //         string dllPath = Path.Combine(helperDir, "WinRing0x64.dll");
-        //         string sysPath = Path.Combine(helperDir, "WinRing0x64.sys");
-        //         string libRyzenAdjPath = Path.Combine(helperDir, "libryzenadj.dll");
-        //
-        //         winRing0Available = File.Exists(dllPath) && File.Exists(sysPath) && File.Exists(libRyzenAdjPath);
-        //
-        //         if (winRing0Available)
-        //         {
-        //             Logger.Info($"WinRing0 files found (bundled) in {helperDir}");
-        //
-        //             // Also copy to backup folder for external access if needed
-        //             try
-        //             {
-        //                 if (!Directory.Exists(WinRing0BackupFolder))
-        //                     Directory.CreateDirectory(WinRing0BackupFolder);
-        //
-        //                 CopyFileIfNewer(dllPath, Path.Combine(WinRing0BackupFolder, "WinRing0x64.dll"));
-        //                 CopyFileIfNewer(sysPath, Path.Combine(WinRing0BackupFolder, "WinRing0x64.sys"));
-        //                 CopyFileIfNewer(libRyzenAdjPath, Path.Combine(WinRing0BackupFolder, "libryzenadj.dll"));
-        //             }
-        //             catch (Exception ex)
-        //             {
-        //                 Logger.Warn($"Could not copy WinRing0 files to backup folder: {ex.Message}");
-        //             }
-        //         }
-        //         else
-        //         {
-        //             Logger.Info($"WinRing0 files not bundled in {helperDir} (WinRing0 TDP method will be hidden)");
-        //         }
-        //     }
-        //     catch (Exception ex)
-        //     {
-        //         winRing0Available = false;
-        //         Logger.Warn($"Error checking WinRing0 availability: {ex.Message}");
-        //     }
-        // }
-
-        private void CopyFileIfNewer(string source, string dest)
-        {
-            if (!File.Exists(source)) return;
-
-            bool needsCopy = !File.Exists(dest);
-            if (!needsCopy)
-            {
-                var sourceInfo = new FileInfo(source);
-                var destInfo = new FileInfo(dest);
-                needsCopy = sourceInfo.Length != destInfo.Length || sourceInfo.LastWriteTimeUtc > destInfo.LastWriteTimeUtc;
-            }
-
-            if (needsCopy)
-            {
-                File.Copy(source, dest, true);
-            }
-        }
-
-        /// <summary>
-        /// Checks if PawnIO driver is installed on the system.
-        /// Uses fast CreateFile check instead of slow WMI query.
-        /// </summary>
-        private void CheckPawnIODriverInstalled()
-        {
-            Logger.Info("Checking PawnIO driver installation status...");
-
-            try
-            {
-                // Try to open the PawnIO device - this is much faster than WMI
-                IntPtr handle = CreateFile(
-                    PAWNIO_DEVICE_PATH,
-                    GENERIC_READ,
-                    FILE_SHARE_READ,
-                    IntPtr.Zero,
-                    OPEN_EXISTING,
-                    0,
-                    IntPtr.Zero);
-
-                if (handle != IntPtr.Zero && handle.ToInt64() != -1)
-                {
-                    // Successfully opened - driver is installed
-                    CloseHandle(handle);
-                    pawnIOInstalled = true;
-                    Logger.Info("PawnIO driver is installed (device opened successfully)");
-                }
-                else
-                {
-                    // Failed to open - driver not installed or not running
-                    pawnIOInstalled = false;
-                    int error = Marshal.GetLastWin32Error();
-                    Logger.Info($"PawnIO driver is not installed (error code: {error})");
-                }
-            }
-            catch (Exception ex)
-            {
-                pawnIOInstalled = false;
-                Logger.Warn($"Error checking PawnIO driver: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Refreshes the PawnIO driver installation status.
-        /// Called after installation attempt to update the UI.
-        /// </summary>
-        public void RefreshPawnIOInstalledStatus()
-        {
-            CheckPawnIODriverInstalled();
-            pawnIOInstalledProperty?.SetAvailable(pawnIOInstalled);
-            Logger.Info($"PawnIO driver installation status refreshed: {pawnIOInstalled}");
         }
 
         /// <summary>
@@ -1190,29 +791,19 @@ namespace XboxGamingBarHelper.Performance
 
         // Tick counter for fast/slow tier split. The main helper loop ticks Update()
         // every 1 s, but a full per-second refresh of CPU% / RAM / Battery / temperature
-        // is overkill for what consumes the data downstream (sidebar / OSD redraw, EC
-        // fan loop at 3 s, AutoTDP at its own cadence). FastTickEvery throttles the
+        // is overkill for what consumes the data downstream (sidebar / OSD redraw,
+        // AutoTDP at its own cadence). FastTickEvery throttles the
         // entire walk to every 2 s; SlowTickEvery within that lands the GPU + ADLX
         // refresh on every 4 s (every 4th raw tick = every 2nd walk), keeping OSD GPU
         // temp / clock readouts current enough for users running the overlay live.
         private long sensorTickCounter;
+        private bool processorReadingsLogged;
         private const int FastTickEvery = 2;
         private const int SlowTickEvery = 4;
 
         public override void Update()
         {
             base.Update();
-
-            /*if (ryzenAdjHandle != IntPtr.Zero)
-            {
-                Logger.Info($"get_core_clk={RyzenAdj.get_core_clk(ryzenAdjHandle, 0)} get_core_power={RyzenAdj.get_core_power(ryzenAdjHandle, 0)} get_fclk={RyzenAdj.get_fclk(ryzenAdjHandle)} get_gfx_clk={RyzenAdj.get_gfx_clk(ryzenAdjHandle)} get_soc_power={RyzenAdj.get_soc_power(ryzenAdjHandle)} get_socket_power={RyzenAdj.get_socket_power(ryzenAdjHandle)}");
-                var setMaxResult = RyzenAdj.set_max_gfxclk_freq(ryzenAdjHandle, 2000);
-                var setMinResult = RyzenAdj.set_min_gfxclk_freq(ryzenAdjHandle, 1000);
-                //var nan2 = float.NaN;
-                //var setResult = RyzenAdj.set_gfx_clk(ryzenAdjHandle, (uint)nan2);
-
-                Logger.Info($"set_max={setMaxResult} set_min={setMinResult} set={"123"}");
-            }*/
 
             if (computer == null)
                 return;
@@ -1230,8 +821,7 @@ namespace XboxGamingBarHelper.Performance
             // cheap CPU/Memory/Battery refresh lands at ~2 s rather than 1 s. The very
             // first active tick still walks so the sidebar/OSD don't sit on "—" while
             // they wait for fresh data. (kayti #88 #1/#2 follow-up: idle helper cost
-            // was the dominant CPU draw; this trims it ~50 % without affecting the EC
-            // fan loop, which reads CPUTemperature on its own 3 s cadence.)
+            // was the dominant CPU draw; this trims it ~50 %.)
             if (sensorTickCounter != 1 && sensorTickCounter % FastTickEvery != 0)
                 return;
 
@@ -1299,6 +889,7 @@ namespace XboxGamingBarHelper.Performance
             {
                 kvp.Key.Value = kvp.Value;
             }
+            UpdateProcessorAndMemory();
 
             // Override battery level with Windows API value
             // LibreHardwareMonitor calculates battery % from capacity values which can be stale after sleep
@@ -1333,6 +924,22 @@ namespace XboxGamingBarHelper.Performance
             }
         }
 
+        private void UpdateProcessorAndMemory()
+        {
+            windows.Update();
+            CPUUsage.Value = windows.CpuUsage;
+            CPUClock.Value = windows.CpuClock;
+            CPUWattage.Value = windows.CpuPower;
+            CPUTemperature.Value = legionManager?.ReadCpuTemperature() ?? -1;
+            MemoryUsage.Value = windows.MemoryUsage;
+            MemoryUsed.Value = windows.MemoryUsed;
+            MemoryAvailable.Value = windows.MemoryAvailable;
+
+            if (processorReadingsLogged || windows.PackagePower < 0 && sensorTickCounter < 10) return;
+            processorReadingsLogged = true;
+            Logger.Info($"Processor and memory readings from Windows: {windows}, temperature from Lenovo: {CPUTemperature.Value:F0} C");
+        }
+
         // Map hardware type → refresh tier. Cheap hardware refreshes every tick; GPU
         // hardware (and anything we don't explicitly classify) defers to the slow tier
         // because ADL/NVML round-trips dominate the per-tick budget.
@@ -1340,8 +947,6 @@ namespace XboxGamingBarHelper.Performance
         {
             switch (type)
             {
-                case HardwareType.Cpu:
-                case HardwareType.Memory:
                 case HardwareType.Battery:
                     return true;
                 case HardwareType.GpuAmd:
@@ -1383,7 +988,7 @@ namespace XboxGamingBarHelper.Performance
             bool needAny =
                 IsMissing(pendingValues, GPUUsage) ||
                 IsMissing(pendingValues, GPUClock) ||
-                IsMissing(pendingValues, gpuHardwareWattageSensor) ||
+                IsMissing(pendingValues, GPUWattage) ||
                 IsMissing(pendingValues, GPUTemperature) ||
                 IsMissing(pendingValues, GPUMemoryClock);
             if (!needAny)
@@ -1408,9 +1013,9 @@ namespace XboxGamingBarHelper.Performance
                 pendingValues[GPUClock] = snap.GpuClockMHz;
                 filled++;
             }
-            if (IsMissing(pendingValues, gpuHardwareWattageSensor) && snap.HasPowerW)
+            if (IsMissing(pendingValues, GPUWattage) && snap.HasPowerW)
             {
-                pendingValues[gpuHardwareWattageSensor] = (float)snap.GpuPowerW;
+                pendingValues[GPUWattage] = (float)snap.GpuPowerW;
                 filled++;
             }
             if (IsMissing(pendingValues, GPUTemperature) && snap.HasTemperatureC)
@@ -1449,7 +1054,7 @@ namespace XboxGamingBarHelper.Performance
             foreach (ISensor sensor in hardware.Sensors)
             {
                 // Match ALL sensors that match this hardware sensor (don't break on first)
-                // This allows sensors like GPUTemperature and VRMTemperature to share the same reading
+                // This allows several sensors to share the same reading
                 float newValue = sensor.Value ?? -1;
                 foreach (var hardwareSensor in hardwareSensors)
                 {
@@ -1477,18 +1082,6 @@ namespace XboxGamingBarHelper.Performance
                     }
                 }
             }
-        }
-
-        public int GetTDP()
-        {
-            if (ryzenAdjHandle == IntPtr.Zero)
-            {
-                Logger.Info("RyzenAdj not initialized");
-                return 10;
-            }
-
-            RyzenAdj.refresh_table(ryzenAdjHandle);
-            return (int)RyzenAdj.get_fast_limit(ryzenAdjHandle);
         }
 
         public void SetTDP(int tdp)
@@ -1541,10 +1134,6 @@ namespace XboxGamingBarHelper.Performance
             // (widget slider, AutoTDP, TDP Boost changes, profile switches)
             lock (tdpLock)
             {
-                var settingsManager = SettingsManager.GetInstance();
-                TdpMethod tdpMethod = settingsManager?.TdpMethod?.Method ?? TdpMethod.ManufacturerWMI;
-                bool legionDetected = legionManager?.LegionGoDetected?.Value ?? false;
-
                 // Calculate actual TDP values based on TDP Boost settings
                 // When boost is enabled: SPPT = TDP + boost_sppt, FPPT = TDP + boost_fppt
                 // SPL/STAPM stays at base TDP value
@@ -1564,90 +1153,15 @@ namespace XboxGamingBarHelper.Performance
                 // Note: CurrentSPL/SPPT/FPPT are now updated from actual hardware values
                 // in UpdateCurrentTDP, which is called via ScheduleVerificationRead after SetTDP
 
-                Logger.Info($"SetTDP: method={tdpMethod}, legionDetected={legionDetected}, pawnIOAvailable={pawnIOAvailable}");
-
-                // Use the selected TDP method
-                switch (tdpMethod)
+                if (legionManager?.LegionGoDetected?.Value != true)
                 {
-                    case TdpMethod.ManufacturerWMI:
-                        if (legionDetected && legionManager != null)
-                        {
-                            // Note: SetCustomTDP will automatically switch to Custom mode (255) if needed
-                            Logger.Info($"Using Legion WMI to set TDP (SPL={spl}W, SPPL={sppt}W, FPPT={fppt}W)");
-                            legionManager.SetCustomTDP(spl, sppt, fppt);
-                            ScheduleVerificationRead();
-                            return;
-                        }
-                        // Legion not detected - fall through to PawnIO
-                        Logger.Warn("ManufacturerWMI selected but Legion not detected, trying PawnIO");
-                        goto case TdpMethod.PawnIO;
-
-                    case TdpMethod.PawnIO:
-                        if (pawnIOAvailable && ryzenSmuService != null && ryzenSmuService.IsInitialized)
-                        {
-                            if (legionDetected)
-                            {
-                                // #94 (Marctraider): SMU writes on Legion devices get
-                                // re-asserted by the embedded controller within seconds —
-                                // his log shows SetAllLimits(35W) "succeeding" while the
-                                // EC kept SPL at 25W. The write is accepted by the SMU
-                                // but the platform owns the power table.
-                                Logger.Warn("PawnIO TDP method selected on a Legion device: the Lenovo EC typically re-asserts its own power limits over SMU writes within seconds. Lenovo WMI is the supported method on this hardware.");
-                            }
-                            Logger.Info($"Using PawnIO/RyzenSMU to set TDP (SPL={spl}W, SPPT={sppt}W, FPPT={fppt}W)");
-                            if (ryzenSmuService.SetAllLimits(spl, sppt, fppt))
-                            {
-                                Logger.Info($"PawnIO: TDP set commands accepted");
-                                if (legionDetected && legionManager != null)
-                                {
-                                    // On Legion hardware the WMI read shows what the EC
-                                    // actually enforces — let the verification read fill
-                                    // Current* so the OSD/widget report the truth instead
-                                    // of echoing the requested values.
-                                    ScheduleLegionPawnIOVerificationRead();
-                                    return;
-                                }
-                                // No independent read-back path on non-Legion hardware —
-                                // assume the requested values took effect.
-                                CurrentSPL = spl;
-                                CurrentSPPT = sppt;
-                                CurrentFPPT = fppt;
-                                // Update the currentTdp property for widget display
-                                var newTdpString = $"SPL:{spl}W SPPT:{sppt}W FPPT:{fppt}W";
-                                if (newTdpString != lastTdpString)
-                                {
-                                    currentTdp.SetValue(newTdpString);
-                                    lastTdpString = newTdpString;
-                                }
-                                return;
-                            }
-                            Logger.Warn("PawnIO: Failed to set TDP");
-                        }
-                        else
-                        {
-                            Logger.Warn("PawnIO not available");
-                        }
-                        Logger.Warn("SetTDP: No TDP control method available");
-                        return;
-
-                    // WinRing0 removed - deprecated TDP method, no longer bundled
-                    // case TdpMethod.WinRing0:
-                    //     // RyzenAdj (deprecated - WinRing0 no longer bundled)
-                    //     if (!EnsureRyzenAdjInitialized())
-                    //     {
-                    //         Logger.Warn("SetTDP: WinRing0/RyzenAdj unavailable");
-                    //         return;
-                    //     }
-                    //     Logger.Info($"Using RyzenAdj to set TDP (STAPM={spl}W, SLOW={sppt}W, FAST={fppt}W) (deprecated)");
-                    //     RyzenAdj.set_fast_limit(ryzenAdjHandle, (uint)(fppt * 1000));
-                    //     RyzenAdj.set_slow_limit(ryzenAdjHandle, (uint)(sppt * 1000));
-                    //     RyzenAdj.set_stapm_limit(ryzenAdjHandle, (uint)(spl * 1000));
-                    // #if DEBUG
-                    //     RyzenAdj.refresh_table(ryzenAdjHandle);
-                    //     Logger.Info($"Set TDP, current fast limit is {RyzenAdj.get_fast_limit(ryzenAdjHandle)}");
-                    // #endif
-                    //     break;
+                    Logger.Warn($"Power limit of {tdp}W not set: that needs Lenovo's firmware, and this device isn't a Legion");
+                    return;
                 }
+
+                // Note: SetCustomTDP will automatically switch to Custom mode (255) if needed
+                Logger.Debug($"Using Legion WMI to set TDP (SPL={spl}W, SPPL={sppt}W, FPPT={fppt}W)");
+                legionManager.SetCustomTDP(spl, sppt, fppt);
             }
 
             // Schedule a verification read after a short delay to confirm the TDP was applied
@@ -1675,181 +1189,11 @@ namespace XboxGamingBarHelper.Performance
             });
         }
 
-        /// <summary>
-        /// Delayed Legion-WMI read used specifically after a PawnIO/RyzenSMU write on Legion
-        /// hardware, where the Lenovo EC silently re-asserts its own power table over the SMU
-        /// write within seconds. Deliberately does NOT go through UpdateCurrentTDP — that method
-        /// only reads Legion WMI when TdpMethod==ManufacturerWMI (its "Priority 1" gate), so
-        /// calling it here (TdpMethod==PawnIO) would hit the dead WinRing0-removed fallback and
-        /// silently do nothing, leaving the OSD stuck on the last value instead of showing what
-        /// the EC actually enforces.
-        /// </summary>
-        private void ScheduleLegionPawnIOVerificationRead()
-        {
-            System.Threading.Tasks.Task.Run(async () =>
-            {
-                try
-                {
-                    await System.Threading.Tasks.Task.Delay(VerificationDelayMs);
-                    if (legionManager == null) return;
-
-                    var (slow, fast, peak) = legionManager.GetCurrentTDPValues();
-                    if (!slow.HasValue || !fast.HasValue || !peak.HasValue)
-                    {
-                        Logger.Debug("ScheduleLegionPawnIOVerificationRead: Could not read all TDP values from Legion WMI");
-                        return;
-                    }
-
-                    CurrentSPL = slow.Value;
-                    CurrentSPPT = fast.Value;
-                    CurrentFPPT = peak.Value;
-
-                    var newTdpString = $"SPL:{slow}W SPPT:{fast}W FPPT:{peak}W";
-                    if (newTdpString != lastTdpString)
-                    {
-                        Logger.Info($"ScheduleLegionPawnIOVerificationRead: EC-enforced TDP is '{newTdpString}' (PawnIO write may not have stuck)");
-                        currentTdp.SetValue(newTdpString);
-                        lastTdpString = newTdpString;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.Debug($"ScheduleLegionPawnIOVerificationRead: Error during verification read: {ex.Message}");
-                }
-            });
-        }
-
-        // WinRing0 removed - deprecated TDP method, no longer bundled
-        // /// <summary>
-        // /// Lazy-loads RyzenAdj when needed. RyzenAdj is deprecated as WinRing0 is no longer bundled.
-        // /// This will only succeed if the user has WinRing0 files in C:\GoTweaks.
-        // /// Copies libryzenadj.dll from app bundle to C:\GoTweaks so all files are together.
-        // /// </summary>
-        // /// <returns>True if RyzenAdj is available</returns>
-        // private bool EnsureRyzenAdjInitialized()
-        // {
-        //     // Lock to prevent double-initialization race condition when multiple threads
-        //     // try to initialize RyzenAdj simultaneously
-        //     lock (ryzenAdjInitLock)
-        //     {
-        //         if (ryzenAdjInitialized)
-        //             return ryzenAdjHandle != IntPtr.Zero;
-        //
-        //         if (ryzenAdjInitAttempted)
-        //             return false; // Already tried and failed
-        //
-        //         ryzenAdjInitAttempted = true;
-        //
-        //         // Check if WinRing0 files are bundled
-        //         if (!winRing0Available)
-        //         {
-        //             Logger.Warn("EnsureRyzenAdjInitialized: WinRing0 files not bundled");
-        //             return false;
-        //         }
-        //
-        //         try
-        //         {
-        //             // Load from helper's bundled directory (all files are together)
-        //             string helperDir = AppDomain.CurrentDomain.BaseDirectory;
-        //             RyzenAdj.LoadFromFolder(helperDir);
-        //             ryzenAdjHandle = RyzenAdj.init_ryzenadj();
-        //
-        //             if (ryzenAdjHandle == IntPtr.Zero)
-        //             {
-        //                 // Get WinRing0 status for diagnostics
-        //                 uint finalStatus = RyzenAdj.GetLastWinRing0Status();
-        //                 string statusDesc = RyzenAdj.GetWinRing0StatusDescription(finalStatus);
-        //                 Logger.Warn($"RyzenAdj initialization failed - WinRing0 status: {finalStatus} ({statusDesc})");
-        //                 return false;
-        //             }
-        //
-        //             RyzenAdj.refresh_table(ryzenAdjHandle);
-        //             var stapm = (int)RyzenAdj.get_stapm_limit(ryzenAdjHandle);
-        //             var fast = (int)RyzenAdj.get_fast_limit(ryzenAdjHandle);
-        //             var slow = (int)RyzenAdj.get_slow_limit(ryzenAdjHandle);
-        //
-        //             if (stapm > 0 && fast > 0 && slow > 0 &&
-        //                 stapm != int.MinValue && fast != int.MinValue && slow != int.MinValue)
-        //             {
-        //                 Logger.Info($"RyzenAdj initialized successfully - STAPM:{stapm}W FAST:{fast}W SLOW:{slow}W");
-        //                 ryzenAdjInitialized = true;
-        //                 return true;
-        //             }
-        //             else
-        //             {
-        //                 Logger.Warn($"RyzenAdj returned invalid values - STAPM:{stapm}W FAST:{fast}W SLOW:{slow}W");
-        //                 return false;
-        //             }
-        //         }
-        //         catch (Exception ex)
-        //         {
-        //             Logger.Error($"RyzenAdj initialization failed: {ex.Message}");
-        //             ryzenAdjHandle = IntPtr.Zero;
-        //             return false;
-        //         }
-        //     }
-        // }
-
-        // WinRing0 removed - deprecated TDP method, no longer bundled
-        // private void ReinitializeRyzenAdj()
-        // {
-        //     // Lock to ensure thread-safe reinitialization
-        //     lock (ryzenAdjInitLock)
-        //     {
-        //         Logger.Info("ReinitializeRyzenAdj: Attempting to reinitialize RyzenAdj handle");
-        //
-        //         // Clean up old handle if it exists
-        //         if (ryzenAdjHandle != IntPtr.Zero)
-        //         {
-        //             try
-        //             {
-        //                 RyzenAdj.cleanup_ryzenadj(ryzenAdjHandle);
-        //                 Logger.Info("ReinitializeRyzenAdj: Old handle cleaned up");
-        //             }
-        //             catch (Exception ex)
-        //             {
-        //                 Logger.Warn($"ReinitializeRyzenAdj: Error cleaning up old handle: {ex.Message}");
-        //             }
-        //         }
-        //
-        //         // Reset flags and try again
-        //         ryzenAdjInitialized = false;
-        //         ryzenAdjInitAttempted = false;
-        //     }
-        //
-        //     // Call outside lock since EnsureRyzenAdjInitialized acquires the same lock
-        //     if (EnsureRyzenAdjInitialized())
-        //     {
-        //         consecutiveReadFailures = 0;
-        //     }
-        // }
-        //
-        // private (int stapm, int fast, int slow) TryReadTdpValues()
-        // {
-        //     RyzenAdj.refresh_table(ryzenAdjHandle);
-        //     var stapm = (int)RyzenAdj.get_stapm_limit(ryzenAdjHandle);
-        //     var fast = (int)RyzenAdj.get_fast_limit(ryzenAdjHandle);
-        //     var slow = (int)RyzenAdj.get_slow_limit(ryzenAdjHandle);
-        //     return (stapm, fast, slow);
-        // }
-        //
-        // private bool AreValuesValid(int stapm, int fast, int slow)
-        // {
-        //     return stapm > 0 && fast > 0 && slow > 0 &&
-        //            stapm != int.MinValue && fast != int.MinValue && slow != int.MinValue;
-        // }
-
         private void UpdateCurrentTDP(object sender, System.Timers.ElapsedEventArgs e)
         {
             try
             {
-                // Check selected TDP method
-                var settingsManager = SettingsManager.GetInstance();
-                TdpMethod tdpMethod = settingsManager?.TdpMethod?.Method ?? TdpMethod.ManufacturerWMI;
-                bool legionDetected = legionManager?.LegionGoDetected?.Value ?? false;
-
-                // Priority 1: Legion WMI (when ManufacturerWMI selected and Legion is detected)
-                if (tdpMethod == TdpMethod.ManufacturerWMI && legionDetected && legionManager != null)
+                if (legionManager?.LegionGoDetected?.Value == true)
                 {
                     // Check current performance mode - if not Custom, show mode name instead of TDP values
                     int performanceMode = legionManager.CurrentPerformanceMode;
@@ -1905,112 +1249,13 @@ namespace XboxGamingBarHelper.Performance
                     {
                         Logger.Debug("UpdateCurrentTDP (Legion WMI): Could not read all TDP values");
                     }
-                    return;
                 }
-
-                // WinRing0 removed - deprecated TDP method, no longer bundled
-                // RyzenAdj/WinRing0 TDP reading is no longer available
-                return;
-
-                // // Only use RyzenAdj when WinRing0 method is explicitly selected
-                // if (tdpMethod != TdpMethod.WinRing0)
-                // {
-                //     Logger.Debug("UpdateCurrentTDP: TDP method is not WinRing0, skipping RyzenAdj");
-                //     return;
-                // }
-                //
-                // // Initialize RyzenAdj (lazy-load, copies WinRing0 files from C:\GoTweaks)
-                // if (!EnsureRyzenAdjInitialized())
-                // {
-                //     Logger.Debug("UpdateCurrentTDP: RyzenAdj not available");
-                //     return;
-                // }
-                //
-                // Logger.Debug("UpdateCurrentTDP: Reading TDP limits from hardware");
-                //
-                // // Try reading values with retry
-                // var (stapm, fastVal, slowVal) = TryReadTdpValues();
-                //
-                // // If first read fails, retry up to 2 more times with small delay
-                // int retryCount = 0;
-                // while (!AreValuesValid(stapm, fastVal, slowVal) && retryCount < 2)
-                // {
-                //     retryCount++;
-                //     Logger.Debug($"UpdateCurrentTDP: Read attempt {retryCount + 1} failed, retrying...");
-                //     System.Threading.Thread.Sleep(100); // Brief delay before retry
-                //     (stapm, fastVal, slowVal) = TryReadTdpValues();
-                // }
-                //
-                // // Check for invalid values (int.MinValue indicates read failure)
-                // if (!AreValuesValid(stapm, fastVal, slowVal))
-                // {
-                //     consecutiveReadFailures++;
-                //     Logger.Debug($"UpdateCurrentTDP: Invalid values read (STAPM:{stapm}, FAST:{fastVal}, SLOW:{slowVal}), failure count: {consecutiveReadFailures}");
-                //
-                //     // Backoff timer to reduce CPU usage during failures
-                //     if (currentTdpTimer != null && currentTdpTimer.Interval != BackoffTimerInterval)
-                //     {
-                //         currentTdpTimer.Interval = BackoffTimerInterval;
-                //         Logger.Info($"UpdateCurrentTDP: Backing off timer to {BackoffTimerInterval}ms due to failures");
-                //     }
-                //
-                //     // If we've had too many consecutive failures, try reinitializing
-                //     if (consecutiveReadFailures >= MaxConsecutiveFailuresBeforeReinit)
-                //     {
-                //         Logger.Warn($"UpdateCurrentTDP: {consecutiveReadFailures} consecutive read failures, reinitializing RyzenAdj");
-                //         ReinitializeRyzenAdj();
-                //     }
-                //     return;
-                // }
-                //
-                // // Reset failure counter on successful read
-                // if (consecutiveReadFailures > 0)
-                // {
-                //     Logger.Info($"UpdateCurrentTDP: Read succeeded after {consecutiveReadFailures} failures");
-                //     consecutiveReadFailures = 0;
-                //
-                //     // Restore normal timer interval
-                //     if (currentTdpTimer != null && currentTdpTimer.Interval != NormalTimerInterval)
-                //     {
-                //         currentTdpTimer.Interval = NormalTimerInterval;
-                //         Logger.Info($"UpdateCurrentTDP: Restored timer to {NormalTimerInterval}ms");
-                //     }
-                // }
-                //
-                // // Update actual hardware limits for OSD display
-                // // RyzenAdj: STAPM=SPL (base), SLOW=SPPT, FAST=FPPT
-                // CurrentSPL = stapm;
-                // CurrentSPPT = slowVal;
-                // CurrentFPPT = fastVal;
-                //
-                // // Only show limits (power consumption methods not working on this hardware)
-                // var newTdpStringRyzen = $"STAPM:{stapm}W FAST:{fastVal}W SLOW:{slowVal}W";
-                // Logger.Debug($"UpdateCurrentTDP: Read values - {newTdpStringRyzen}");
-                //
-                // // Only update if value has changed to reduce IPC traffic
-                // if (newTdpStringRyzen != lastTdpString)
-                // {
-                //     Logger.Info($"UpdateCurrentTDP: Value changed from '{lastTdpString}' to '{newTdpStringRyzen}', sending update");
-                //     currentTdp.SetValue(newTdpStringRyzen);
-                //     lastTdpString = newTdpStringRyzen;
-                // }
-                // else
-                // {
-                //     Logger.Debug($"UpdateCurrentTDP: Value unchanged ({newTdpStringRyzen}), skipping update");
-                // }
             }
             catch (Exception ex)
             {
-                consecutiveReadFailures++;
                 Logger.Error($"Error updating current TDP: {ex.Message}");
                 Logger.Error($"Stack trace: {ex.StackTrace}");
 
-                // WinRing0 removed - RyzenAdj no longer used
-                // if (consecutiveReadFailures >= MaxConsecutiveFailuresBeforeReinit)
-                // {
-                //     Logger.Warn($"UpdateCurrentTDP: {consecutiveReadFailures} consecutive failures with exceptions, reinitializing RyzenAdj");
-                //     ReinitializeRyzenAdj();
-                // }
             }
         }
 
@@ -2085,36 +1330,7 @@ namespace XboxGamingBarHelper.Performance
                     Logger.Info("PerformanceManager: Timer disposed");
                 }
 
-                // Clean up PawnIO/RyzenSMU
-                if (ryzenSmuService != null)
-                {
-                    try
-                    {
-                        ryzenSmuService.Dispose();
-                        Logger.Info("PerformanceManager: PawnIO/RyzenSMU disposed");
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warn($"PerformanceManager: Error disposing PawnIO: {ex.Message}");
-                    }
-                    ryzenSmuService = null;
-                    pawnIOAvailable = false;
-                }
-
-                // Clean up RyzenAdj handle
-                if (ryzenAdjHandle != IntPtr.Zero)
-                {
-                    try
-                    {
-                        RyzenAdj.cleanup_ryzenadj(ryzenAdjHandle);
-                        Logger.Info("PerformanceManager: RyzenAdj handle cleaned up");
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warn($"PerformanceManager: Error cleaning up RyzenAdj: {ex.Message}");
-                    }
-                    ryzenAdjHandle = IntPtr.Zero;
-                }
+                windows.Close();
 
                 // Dispose LibreHardwareMonitor computer
                 if (computer != null)

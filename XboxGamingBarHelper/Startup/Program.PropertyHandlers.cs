@@ -68,11 +68,6 @@ namespace XboxGamingBarHelper
             // Force refresh hardware sensors (battery values can be stale after hibernation)
             performanceManager?.ForceRefreshHardware();
 
-            // Rebuild the EC fan override path if the PawnIO handle died during
-            // sleep — otherwise the custom fan curve silently stops applying
-            // until three tick-level write failures trigger the self-heal.
-            legionManager?.RecoverEcFanOverrideAfterResume();
-
             // Re-apply the user's controller lighting after the controllers finish
             // re-enumerating. The firmware wakes with whatever its active RGB profile
             // slot holds — Legion Space leftovers or a mid-reactive-flash frame — so

@@ -48,9 +48,8 @@ https://github.com/corando98/VIIPER, where the fork was developed.
 
 | Component | Files | License | Source |
 |---|---|---|---|
-| RyzenAdj | `libryzenadj.dll` | [LGPL-3.0](licenses/LGPL-3.0.txt) | https://github.com/FlyGoat/RyzenAdj |
 | RTSSSharedMemoryNET | `RTSSSharedMemoryNET.dll` | [LGPL-3.0](licenses/LGPL-3.0.txt) | https://github.com/spencerhakim/RTSSSharedMemoryNET |
-| PawnIO modules | `RyzenSMU.bin`, `LpcIO.bin` (inside `XboxGamingBarHelper.exe`), and the modules inside `LibreHardwareMonitorLib.dll` | [LGPL-2.1](licenses/LGPL-2.1.txt) | https://github.com/namazso/PawnIO.Modules |
+| PawnIO modules | Inside `LibreHardwareMonitorLib.dll`, not used by GoTweaks | [LGPL-2.1](licenses/LGPL-2.1.txt) | https://github.com/namazso/PawnIO.Modules |
 | LibreHardwareMonitorLib 0.9.5-pre472 | `LibreHardwareMonitorLib.dll` | [MPL-2.0](licenses/MPL-2.0.txt) | https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/4534276fb6b9484c5959ab042aeaadfe8eb5eac8 |
 | RAMSPDToolkit-NDD 1.3.2 | `RAMSPDToolkit-NDD.dll` | [MPL-2.0](licenses/MPL-2.0.txt) | https://github.com/Blacktempel/RAMSPDToolkit/tree/558228f480aa30fc02ed09631e2176a977e9a3a8 |
 | HidSharp 2.1.0 | `HidSharp.dll` | [Apache-2.0](licenses/Apache-2.0.txt) ([notice](licenses/HidSharp-NOTICE.txt)) | https://www.nuget.org/packages/HidSharp/2.1.0 |
@@ -63,9 +62,8 @@ https://github.com/corando98/VIIPER, where the fork was developed.
 | Nefarius.Utilities.DeviceManagement 4.0.0 | `Nefarius.Utilities.DeviceManagement.dll` | [MIT](licenses/Nefarius.Utilities.DeviceManagement-MIT.txt) | https://github.com/nefarius/Nefarius.Utilities.DeviceManagement |
 | .NET libraries | `System.*.dll`, `Microsoft.Bcl.AsyncInterfaces.dll`, `Microsoft.Win32.Registry.dll` | [MIT](licenses/dotnet-MIT.txt) | https://github.com/dotnet/runtime |
 
-`libryzenadj.dll` and `RTSSSharedMemoryNET.dll` are separate files, so you can
-replace them with your own build. Their exact versions weren't recorded when they
-were added.
+`RTSSSharedMemoryNET.dll` is a separate file, so you can replace it with your own
+build. Its exact version wasn't recorded when it was added.
 
 ## Microsoft components
 
@@ -91,20 +89,13 @@ These come from Microsoft and are distributed under Microsoft's own terms.
 
 ## Source code based on other projects
 
-These parts of the GoTweaks source say that they are based on other projects:
+This part of the GoTweaks source says that it is based on another project:
 
 | Part of GoTweaks | Based on | License |
 |---|---|---|
-| `PawnIO/PawnIOWrapper.cs` | [ZenStates-Core](https://github.com/irusanov/ZenStates-Core) | [GPL-3.0](COPYING) |
-| Legion Go 2 fan control | [LeGo2-Fan-Control](https://github.com/Rodpad/LeGo2-Fan-Control) | [GPL-3.0](COPYING) |
 | `LegionGoSController.cs` | [hhd](https://github.com/hhd-dev/hhd) | [LGPL-2.1](licenses/LGPL-2.1.txt) |
-
-## Only in the source repository
-
-`WinRing0x64.dll` ([BSD](licenses/WinRing0-BSD.txt), © OpenLibSys.org) is in the
-repository but not in the released builds.
 
 ---
 
-GoTweaks can also install or link to other programs, such as usbip-win2, HidHide,
-PawnIO and RTSS. They aren't part of GoTweaks and come with their own licenses.
+GoTweaks can also install or link to other programs, such as usbip-win2, HidHide
+and RTSS. They aren't part of GoTweaks and come with their own licenses.

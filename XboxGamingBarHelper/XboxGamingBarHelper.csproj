@@ -482,27 +482,17 @@
     <Compile Include="Performance\GpuSensorList.cs" />
     <Compile Include="Performance\NvidiaDriver.cs" />
     <Compile Include="Performance\PerformanceManager.cs" />
-    <Compile Include="Performance\TdpMethodAvailableProperty.cs" />
-    <Compile Include="Performance\InstallPawnIOProperty.cs" />
-    <Compile Include="Performance\RyzenAdj.cs" />
+    <Compile Include="Performance\WindowsReadings.cs" />
     <Compile Include="Performance\Sensors\BatteryChargeRateSensor.cs" />
     <Compile Include="Performance\Sensors\BatteryDischargeRateSensor.cs" />
     <Compile Include="Performance\Sensors\BatteryFullChargeCapacitySensor.cs" />
     <Compile Include="Performance\Sensors\BatteryLevelSensor.cs" />
     <Compile Include="Performance\Sensors\BatteryRemainingCapacitySensor.cs" />
     <Compile Include="Performance\Sensors\BatteryRemainingTimeSensor.cs" />
-    <Compile Include="Performance\Sensors\CPUClockSensor.cs" />
-    <Compile Include="Performance\Sensors\CPUTemperatureSensor.cs" />
-    <Compile Include="Performance\Sensors\VRMTemperatureSensor.cs" />
-    <Compile Include="Performance\Sensors\CPUUsageSensor.cs" />
-    <Compile Include="Performance\Sensors\CPUWattageSensor.cs" />
     <Compile Include="Performance\Sensors\GPUClockSensor.cs" />
     <Compile Include="Performance\Sensors\GPUTemperatureSensor.cs" />
     <Compile Include="Performance\Sensors\GPUUsageSensor.cs" />
     <Compile Include="Performance\Sensors\GPUWattageSensor.cs" />
-    <Compile Include="Performance\Sensors\MemoryUsageSensor.cs" />
-    <Compile Include="Performance\Sensors\MemoryUsedSensor.cs" />
-    <Compile Include="Performance\Sensors\MemoryAvailableSensor.cs" />
     <Compile Include="Performance\Sensors\GPUMemoryUsedSensor.cs" />
     <Compile Include="Performance\Sensors\GPUMemoryFreeSensor.cs" />
     <Compile Include="Performance\Sensors\GPUMemoryClockSensor.cs" />
@@ -598,8 +588,6 @@
     <Compile Include="RTSS\RTSSKeeper.cs" />
     <Compile Include="RTSS\RTSSManager.cs" />
     <Compile Include="Settings\AutoStartRTSSProperty.cs" />
-    <Compile Include="Settings\UseManufacturerWMIProperty.cs" />
-    <Compile Include="Settings\TdpMethodProperty.cs" />
     <Compile Include="Settings\EmulationBackendProperty.cs" />
     <Compile Include="ControllerEmulation\Viiper\LibViiper.cs" />
     <Compile Include="ControllerEmulation\Viiper\ViiperService.cs" />
@@ -659,8 +647,6 @@
     <Compile Include="Settings\OldUserSettings.cs" />
     <Compile Include="Settings\SettingsManager.cs" />
     <Compile Include="Systems\ForegroundAppProperty.cs" />
-    <Compile Include="PawnIO\PawnIOWrapper.cs" />
-    <Compile Include="PawnIO\RyzenSmuService.cs" />
     <Compile Include="AutoTDP\AutoTDPManager.cs" />
     <Compile Include="AutoTDP\AutoTDPProperties.cs" />
     <Compile Include="AutoTDP\QLearningController.cs" />
@@ -717,7 +703,7 @@
     <Compile Include="Devices\Libraries\Legion\LegionManager.JoystickAsMouse.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionManager.ControllerBattery.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionManager.LightingGuard.cs" />
-    <Compile Include="Devices\Libraries\Legion\LegionGo2EcAccess.cs" />
+    <Compile Include="Devices\Libraries\Legion\OldFanUnlock.cs" />
     <Compile Include="Devices\Libraries\Legion\LegionProperties.cs" />
     <Compile Include="Devices\EC\EcController.cs" />
     <Compile Include="Devices\Libraries\GPD\GPDManager.cs" />
@@ -774,23 +760,12 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="libryzenadj.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
     <None Include="libviiper.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="PresentMon.exe">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- WinRing0 files removed - deprecated TDP method
-    <None Include="WinRing0x64.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Include="WinRing0x64.sys">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    -->
   </ItemGroup>
   <ItemGroup>
     <BootstrapperPackage Include=".NETFramework,Version=v4.8">
@@ -819,13 +794,7 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <!-- PawnIO modules embedded as resources (like ZenStates-Core) -->
-    <EmbeddedResource Include="Resources\PawnIO\RyzenSMU.bin" />
     <EmbeddedResource Include="Resources\GoTweaksTray.ico" />
-    <!-- Signed LpcIO module from namazso/PawnIO.Modules 0.2.5. Exposes Super-IO
-         port indexed access (0x2e/0x2f or 0x4e/0x4f) — used to drive the Legion
-         Go 2 EC mailbox protocol for direct fan RPM override (Rodpad-style). -->
-    <EmbeddedResource Include="Resources\PawnIO\LpcIO.bin" />
     <!-- Bundled default game profiles for systems without Xbox FSE -->
     <EmbeddedResource Include="Resources\DefaultGameProfiles\bundled_profiles.json" />
   </ItemGroup>

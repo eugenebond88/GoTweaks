@@ -56,75 +56,18 @@ namespace XboxGamingBar
                 Logger.Info($"Legion tab device availability set to: {visible}");
             }
 
-            // TDP Mode card is always visible for all devices
-            // Legion devices: uses hardware presets (Quiet/Balanced/Performance/Custom)
-            // Generic devices: uses TDP value presets (8W/15W/25W/Custom)
-            if (TDPModeCard != null)
+            // The power limit is set through Lenovo's firmware
+            var onlyOnLegion = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (TDPModeCard != null) TDPModeCard.Visibility = onlyOnLegion;
+            if (TDPExtrasCard != null) TDPExtrasCard.Visibility = onlyOnLegion;
+            if (TDPLimitsSection != null) TDPLimitsSection.Visibility = onlyOnLegion;
+            UpdatePerformanceTabXYFocus(visible);
+
+            // Sync TDP Mode with Legion Performance Mode if Legion device
+            // Skip during initial sync - ApplyProfileTDPToHelper will set the correct value
+            if (visible && LegionPerformanceModeComboBox != null && TDPModeComboBox != null && !isInitialSync)
             {
-                TDPModeCard.Visibility = Visibility.Visible;
-                Logger.Info($"TDP Mode card visibility set to: Visible (Legion={visible})");
-
-                // Update XY focus bindings - TDP Mode card is always present now
-                UpdatePerformanceTabXYFocus(true);
-
-                // Sync TDP Mode with Legion Performance Mode if Legion device
-                // Skip during initial sync - ApplyProfileTDPToHelper will set the correct value
-                if (visible && LegionPerformanceModeComboBox != null && TDPModeComboBox != null && !isInitialSync)
-                {
-                    TDPModeComboBox.SelectedIndex = LegionPerformanceModeComboBox.SelectedIndex;
-                }
-            }
-
-            // Show/hide Manufacturer WMI option in TDP Method dropdown based on Legion detection
-            if (TdpMethodWmiItem != null)
-            {
-                TdpMethodWmiItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-                Logger.Info($"TDP Method WMI option visibility set to: {visible}");
-
-                // Auto-default only BEFORE the helper has supplied a value. After
-                // helper sync, the helper's persisted choice is authoritative — its
-                // queued NotifyPropertyChanged dispatcher entry will set SelectedIndex.
-                // Racing it with SelectedIndex=0 here would push WMI=0 UP and clobber
-                // the helper's PawnIO selection (issue #79 round-3 regression).
-                bool helperOwnsTdpMethod = tdpMethod != null && tdpMethod.HasReceivedHelperSync;
-
-                // If Legion detected and WMI option now visible, select it if not already selected.
-                // Skip when helper owns the value — its sync will land the right index momentarily.
-                if (visible && TdpMethodComboBox != null && TdpMethodComboBox.SelectedIndex < 0 && !helperOwnsTdpMethod)
-                {
-                    TdpMethodComboBox.SelectedIndex = 0; // ManufacturerWMI
-                }
-                // If Legion not detected and WMI was selected, switch to PawnIO.
-                // Same rationale: helper-driven values must not be overridden here.
-                else if (!visible && TdpMethodComboBox != null && !helperOwnsTdpMethod)
-                {
-                    var selectedItem = TdpMethodComboBox.SelectedItem as ComboBoxItem;
-                    if (selectedItem?.Tag is string tag && tag == "ManufacturerWMI")
-                    {
-                        // Find and select PawnIO
-                        for (int i = 0; i < TdpMethodComboBox.Items.Count; i++)
-                        {
-                            if (TdpMethodComboBox.Items[i] is ComboBoxItem item && item.Tag is string t && t == "PawnIO")
-                            {
-                                TdpMethodComboBox.SelectedIndex = i;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Update the TDP Method description based on Legion detection
-            if (TdpMethodDescription != null)
-            {
-                if (visible)
-                {
-                    TdpMethodDescription.Text = "Select TDP control method. Manufacturer WMI (Legion) and PawnIO are anti-cheat safe.";
-                }
-                else
-                {
-                    TdpMethodDescription.Text = "Select TDP control method. PawnIO is anti-cheat safe. WinRing0 may trigger anti-cheat.";
-                }
+                TDPModeComboBox.SelectedIndex = LegionPerformanceModeComboBox.SelectedIndex;
             }
 
             // Refresh Quick Settings tiles to show/hide Legion-specific tiles
@@ -1499,219 +1442,6 @@ namespace XboxGamingBar
         }
 
         /// <summary>
-        /// Updates WinRing0 option visibility in TDP Method dropdown based on file availability.
-        /// </summary>
-        private void UpdateWinRing0Visibility(bool available)
-        {
-            if (TdpMethodWinRing0Item != null)
-            {
-                TdpMethodWinRing0Item.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-                Logger.Info($"WinRing0 TDP option visibility set to: {available}");
-
-                // If WinRing0 was selected but is no longer available, switch to WMI or PawnIO
-                if (!available && TdpMethodComboBox != null)
-                {
-                    var selectedItem = TdpMethodComboBox.SelectedItem as ComboBoxItem;
-                    if (selectedItem?.Tag is string tag && tag == "WinRing0")
-                    {
-                        // Try to select ManufacturerWMI first, then PawnIO
-                        if (TdpMethodWmiItem?.Visibility == Visibility.Visible)
-                        {
-                            TdpMethodComboBox.SelectedItem = TdpMethodWmiItem;
-                        }
-                        else if (TdpMethodPawnIOItem?.Visibility == Visibility.Visible)
-                        {
-                            TdpMethodComboBox.SelectedItem = TdpMethodPawnIOItem;
-                        }
-                    }
-                }
-            }
-
-            // Ensure a valid option is selected after visibility changes
-            EnsureValidTdpMethodSelected();
-        }
-
-        /// <summary>
-        /// Ensures a valid (visible and enabled) TDP method is selected in the dropdown.
-        /// IMPORTANT: Never auto-select WinRing0 - user must explicitly choose it.
-        /// </summary>
-        private void EnsureValidTdpMethodSelected()
-        {
-            if (TdpMethodComboBox == null) return;
-
-            // Same race as SetLegionTabVisibility (issue #79 round-3 PawnIO regression).
-            // This path runs from UpdateWinRing0Visibility / UpdatePawnIOInstalledUI,
-            // which fire during BatchSync DOWN. If the TdpMethodProperty's own
-            // NotifyPropertyChanged dispatcher entry hasn't run yet, SelectedIndex
-            // is still -1 and we'd auto-pick WMI here — fires SelectionChanged
-            // and pushes 0 UP, clobbering helper's PawnIO=1. Skip auto-pick when
-            // helper owns the value; its NPC dispatcher will land the right index.
-            if (tdpMethod != null && tdpMethod.HasReceivedHelperSync)
-            {
-                Logger.Debug("EnsureValidTdpMethodSelected: helper has synced — skipping auto-pick, helper's value will land via NotifyPropertyChanged");
-                return;
-            }
-
-            var selectedItem = TdpMethodComboBox.SelectedItem as ComboBoxItem;
-            var selectedIndex = TdpMethodComboBox.SelectedIndex;
-
-            // If current selection is valid (visible and enabled), do nothing
-            if (selectedItem != null && selectedItem.Visibility == Visibility.Visible && selectedItem.IsEnabled)
-            {
-                return;
-            }
-
-            // If ManufacturerWMI is selected but collapsed, wait for Legion detection
-            // Don't auto-select PawnIO - Legion detection will make WMI visible if it's a Legion device
-            if (selectedItem != null && selectedItem == TdpMethodWmiItem && selectedItem.Visibility == Visibility.Collapsed)
-            {
-                Logger.Debug("EnsureValidTdpMethodSelected: ManufacturerWMI selected but collapsed, waiting for Legion detection");
-                return;
-            }
-
-            // If selectedIndex is 0 (ManufacturerWMI position) but selectedItem isn't matching,
-            // it means WMI was intended but may be collapsed - wait for Legion detection
-            if (selectedIndex == 0 && TdpMethodWmiItem?.Visibility == Visibility.Collapsed)
-            {
-                Logger.Debug("EnsureValidTdpMethodSelected: SelectedIndex=0 (WMI) but WMI collapsed, waiting for Legion detection");
-                return;
-            }
-
-            // If nothing is selected yet and WMI is collapsed, wait for Legion detection
-            // This handles the case where the ComboBox rejected the initial Collapsed selection
-            if (selectedItem == null && TdpMethodWmiItem?.Visibility == Visibility.Collapsed)
-            {
-                Logger.Debug("EnsureValidTdpMethodSelected: No selection and WMI collapsed, waiting for Legion detection");
-                return;
-            }
-
-            // Find the first visible and enabled option and select it
-            // Priority: ManufacturerWMI > PawnIO (if installed)
-            // NEVER auto-select WinRing0 - it's a legacy option that may trigger anti-cheat
-            if (TdpMethodWmiItem?.Visibility == Visibility.Visible && TdpMethodWmiItem.IsEnabled)
-            {
-                TdpMethodComboBox.SelectedItem = TdpMethodWmiItem;
-                Logger.Info("TDP Method auto-selected: ManufacturerWMI");
-            }
-            else if (TdpMethodPawnIOItem?.Visibility == Visibility.Visible && TdpMethodPawnIOItem.IsEnabled)
-            {
-                TdpMethodComboBox.SelectedItem = TdpMethodPawnIOItem;
-                Logger.Info("TDP Method auto-selected: PawnIO");
-            }
-            else
-            {
-                // Don't auto-select WinRing0 - user must explicitly choose it
-                Logger.Warn("No safe TDP method available - user must select WinRing0 manually if desired");
-            }
-        }
-
-        /// <summary>
-        /// Updates the PawnIO install button state and dropdown option based on driver installation status.
-        /// PawnIO option is always visible but disabled if not installed.
-        /// </summary>
-        private void UpdatePawnIOInstalledUI(bool installed)
-        {
-            // PawnIO option is always visible, but enable/disable based on installation status
-            // This prevents WinRing0 from being auto-selected when PawnIO detection is delayed
-            if (TdpMethodPawnIOItem != null)
-            {
-                // Keep PawnIO visible always - just update text to show status
-                TdpMethodPawnIOItem.Visibility = Visibility.Visible;
-                TdpMethodPawnIOItem.IsEnabled = installed;
-                TdpMethodPawnIOItem.Content = installed ? "PawnIO" : "PawnIO (Not Installed)";
-                Logger.Info($"PawnIO TDP option enabled: {installed}");
-
-                // If PawnIO was selected but is no longer installed, switch to WMI only
-                // NEVER auto-switch to WinRing0 - user must explicitly choose it
-                if (!installed && TdpMethodComboBox != null)
-                {
-                    var selectedItem = TdpMethodComboBox.SelectedItem as ComboBoxItem;
-                    if (selectedItem?.Tag is string tag && tag == "PawnIO")
-                    {
-                        // Try to select ManufacturerWMI, don't fall back to WinRing0
-                        if (TdpMethodWmiItem?.Visibility == Visibility.Visible)
-                        {
-                            TdpMethodComboBox.SelectedItem = TdpMethodWmiItem;
-                        }
-                        // If WMI not available, leave selection as-is or clear it
-                        // User will need to reinstall PawnIO or manually select WinRing0
-                    }
-                }
-            }
-
-            if (InstallPawnIOButton != null)
-            {
-                InstallPawnIOButton.Content = installed ? "Installed" : "Install";
-                InstallPawnIOButton.IsEnabled = !installed;
-                Logger.Info($"PawnIO install button updated: installed={installed}");
-
-                // Update XY navigation to skip disabled button
-                // TDPSettingsExpandButton.XYFocusUp must always point to SystemNavItem (for navigating out of card)
-            }
-
-            if (PawnIOStatusText != null)
-            {
-                if (installed)
-                {
-                    PawnIOStatusText.Text = "PawnIO driver is installed. Signed kernel driver for anti-cheat safe hardware access.";
-                }
-                else
-                {
-                    PawnIOStatusText.Text = "Signed kernel driver for hardware access. Replaces WinRing0.";
-                }
-            }
-
-            // Ensure a valid option is selected after visibility changes
-            EnsureValidTdpMethodSelected();
-        }
-
-        /// <summary>
-        /// Handles the PawnIO install button click.
-        /// After installation, the helper restarts to reinitialize with PawnIO support.
-        /// </summary>
-        private async void InstallPawnIOButton_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                Logger.Info("InstallPawnIOButton clicked - triggering PawnIO installation");
-
-                // Update button to show installing state
-                if (InstallPawnIOButton != null)
-                {
-                    InstallPawnIOButton.Content = "Installing...";
-                    InstallPawnIOButton.IsEnabled = false;
-                }
-
-                // Trigger the installation via the property
-                installPawnIO?.TriggerInstall();
-
-                // Wait for helper to complete installation and exit
-                // The helper exits after successful PawnIO installation
-                Logger.Info("Waiting for PawnIO installation to complete...");
-                await Task.Delay(5000);
-
-                // Check if helper is still connected, if not, relaunch it
-                // The helper will have exited after successful installation
-                Logger.Info("Relaunching helper after PawnIO installation...");
-                await FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync();
-
-                // Wait for helper to start and reinitialize
-                await Task.Delay(2000);
-                Logger.Info("Helper relaunched after PawnIO installation");
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Error during PawnIO installation: {ex.Message}");
-                // Reset button state on error
-                if (InstallPawnIOButton != null)
-                {
-                    InstallPawnIOButton.Content = "Install";
-                    InstallPawnIOButton.IsEnabled = true;
-                }
-            }
-        }
-
-        /// <summary>
         /// Labs Guide-remap prerequisite: usbip-win2 status + one-click install.
         /// Drives the repurposed ViGEmBusStatusText / ViGEmBusInstallButton pair
         /// in the Labs section (control names kept from the ViGEm era).
@@ -1775,32 +1505,6 @@ namespace XboxGamingBar
             catch (Exception ex)
             {
                 Logger.Error($"Error during usbip installation: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Kept for callers that still toggle Custom-mode UI visibility — the three Legion-tab
-        /// SPL/SPPL/FPPT cards have been removed (replaced by the Performance-tab master TDP slider
-        /// + per-profile TDP Boost deltas), so this is now just a focus-chain bookkeeping shim:
-        /// PerformanceMode dropdown navigates straight to the Fan controls in every mode.
-        /// </summary>
-        private void SetCustomTDPVisibility(bool visible)
-        {
-
-            // Fan curve card stays fully interactive in every power mode now. Per-mode
-            // storage means each mode has its own saved curve + EC-override unlock state,
-            // and the user can edit any mode's slot from the dropdown without changing
-            // the running power mode. The old Custom-only gate predated per-mode storage
-            // and would mislead users into thinking fan control is only available in
-            // Custom — keep it always enabled.
-            if (LegionFanCurveCard != null)
-            {
-                LegionFanCurveCard.IsHitTestVisible = true;
-                LegionFanCurveCard.Opacity = 1.0;
-            }
-            if (FanCurvePresetComboBox != null)
-            {
-                FanCurvePresetComboBox.IsEnabled = true;
             }
         }
 
@@ -1988,11 +1692,7 @@ namespace XboxGamingBar
             // Update TDP slider enabled state based on mode
             UpdateTDPSliderEnabledState();
 
-            // Keep the fan-curve power-mode dropdown in sync with whatever power mode
-            // is now active. Fires for both user-driven and helper-pushed mode changes,
-            // so the fan curve dropdown follows the Lenovo button, TDP card, etc.
-            try { SyncFanCurvePresetComboToActiveMode(); }
-            catch (Exception ex) { Logger.Debug($"SyncFanCurvePresetComboToActiveMode failed: {ex.Message}"); }
+            ShowIfFanCurveIsInUse();
         }
 
         /// <summary>

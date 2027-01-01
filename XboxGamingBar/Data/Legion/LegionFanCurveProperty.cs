@@ -166,53 +166,6 @@ namespace XboxGamingBar.Data
     }
 
     /// <summary>
-    /// Read-only property for current CPU temperature from the helper.
-    /// Used to display temperature indicator on the fan curve graph.
-    /// </summary>
-    internal class LegionCPUTempProperty : WidgetProperty<int>
-    {
-        private readonly Page _owner;
-        private Action<int> _tempUpdateCallback;
-
-        public LegionCPUTempProperty(Page owner)
-            : base(0, null, Function.LegionCPUCurrentTemp)
-        {
-            _owner = owner;
-        }
-
-        /// <summary>
-        /// Sets a callback to update the temperature indicator on the graph
-        /// </summary>
-        public void SetTempUpdateCallback(Action<int> callback)
-        {
-            _tempUpdateCallback = callback;
-        }
-
-        public override bool SetValue(object newValue, long updatedTime = 0)
-        {
-            Logger.Info($"LegionCPUTempProperty.SetValue called with value: {newValue}");
-            return base.SetValue(newValue, updatedTime);
-        }
-
-        protected override async void NotifyPropertyChanged(string propertyName = "")
-        {
-            base.NotifyPropertyChanged(propertyName);
-
-            Logger.Info($"LegionCPUTempProperty.NotifyPropertyChanged: Value={Value}, callback={_tempUpdateCallback != null}");
-
-            if (_tempUpdateCallback != null && _owner != null)
-            {
-                var temp = Value;
-                await _owner.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-                {
-                    Logger.Info($"Invoking temp callback with {temp}°C");
-                    _tempUpdateCallback(temp);
-                });
-            }
-        }
-    }
-
-    /// <summary>
     /// Read-only property for fan control sensor temperature (0x01 sensor) from the helper.
     /// This is the temperature the EC uses for fan curve lookup (typically 10-17°C lower than CPU temp).
     /// </summary>
@@ -335,52 +288,6 @@ namespace XboxGamingBar.Data
             catch (Exception ex)
             {
                 Logger.Debug($"LegionFanCurvePerModeProperty parse failed: {ex.Message}");
-            }
-        }
-    }
-
-    /// <summary>
-    /// Per-mode unlock channel. Payload format: "<mode>:0|1".
-    /// </summary>
-    internal class LegionUnlockFanCurvePerModeProperty : WidgetProperty<string>
-    {
-        private readonly Page _owner;
-        private Action<int, bool> _perModeCallback;
-
-        public LegionUnlockFanCurvePerModeProperty(Page owner)
-            : base("", null, Function.LegionUnlockFanCurvePerMode)
-        {
-            _owner = owner;
-        }
-
-        public void SetCallback(Action<int, bool> callback) => _perModeCallback = callback;
-
-        public void SendForMode(int mode, bool unlocked)
-        {
-            SetValue($"{mode}:{(unlocked ? 1 : 0)}");
-        }
-
-        protected override async void NotifyPropertyChanged(string propertyName = "")
-        {
-            base.NotifyPropertyChanged(propertyName);
-            if (_perModeCallback == null || _owner == null) return;
-            string payload = Value;
-            if (string.IsNullOrEmpty(payload)) return;
-            try
-            {
-                int colon = payload.IndexOf(':');
-                if (colon <= 0) return;
-                if (!int.TryParse(payload.Substring(0, colon), out int mode)) return;
-                string val = payload.Substring(colon + 1).Trim();
-                bool unlocked = val == "1" || string.Equals(val, "true", StringComparison.OrdinalIgnoreCase);
-                await _owner.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-                {
-                    _perModeCallback(mode, unlocked);
-                });
-            }
-            catch (Exception ex)
-            {
-                Logger.Debug($"LegionUnlockFanCurvePerModeProperty parse failed: {ex.Message}");
             }
         }
     }

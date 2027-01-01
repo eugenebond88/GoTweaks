@@ -174,7 +174,7 @@ namespace XboxGamingBar
         {
             return new SetupGuideDevice
             {
-                ProgramsMissing = usbipInstalled?.Value != true || rtssInstalled?.Value != true || pawnIOInstalled?.Value != true,
+                ProgramsMissing = usbipInstalled?.Value != true || rtssInstalled?.Value != true,
                 HasLegionSpace = legionSpaceStatus != LegionSpaceNotInstalled,
                 IsLegion = legionGoDetected?.Value == true,
                 OffersFsrUpgrade = amdFsrOverrideSupported?.Value == true,
@@ -306,7 +306,7 @@ namespace XboxGamingBar
         /// </summary>
         private void UpdateSetupGuideMoves()
         {
-            var installButtons = new Control[] { SetupInstallUsbipButton, SetupInstallHidHideButton, SetupInstallRtssButton, SetupInstallPawnIOButton };
+            var installButtons = new Control[] { SetupInstallUsbipButton, SetupInstallHidHideButton, SetupInstallRtssButton };
             foreach (var button in installButtons)
             {
                 // They are also used without the guide

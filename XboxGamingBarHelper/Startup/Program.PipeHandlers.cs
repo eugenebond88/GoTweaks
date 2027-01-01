@@ -1174,7 +1174,7 @@ namespace XboxGamingBarHelper
 
                     try
                     {
-                        string result = Services.SystemRestoreService.PrepareForUninstall(legionManager, systemManager, viiperEmulationManager);
+                        string result = Services.SystemRestoreService.PrepareForUninstall(systemManager, viiperEmulationManager);
                         response.Add(nameof(Function), functionValue);
                         response.Add("Content", result);
                         response.Add("UpdatedTime", DateTimeOffset.Now.ToUnixTimeMilliseconds());
@@ -1247,47 +1247,6 @@ namespace XboxGamingBarHelper
                     catch (Exception ex)
                     {
                         Logger.Error($"Pipe: ImportAllData failed: {ex.Message}");
-                        response.Add("Content", $"Error: {ex.Message}");
-                    }
-                }
-                // PawnIO Debug: Get CPU Info
-                else if (functionValue == (int)Function.PawnIOGetCpuInfo)
-                {
-                    Logger.Info("Pipe: PawnIOGetCpuInfo request received");
-                    response = new global::Windows.Foundation.Collections.ValueSet();
-                    try
-                    {
-                        string cpuInfo = performanceManager?.GetPawnIOCpuInfo() ?? "PerformanceManager not initialized";
-                        response.Add("Content", cpuInfo);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Error($"Pipe: PawnIOGetCpuInfo failed: {ex.Message}");
-                        response.Add("Content", $"Error: {ex.Message}");
-                    }
-                }
-                // PawnIO Debug: Apply Settings
-                else if (functionValue == (int)Function.PawnIOApplySettings)
-                {
-                    Logger.Info("Pipe: PawnIOApplySettings request received");
-                    response = new global::Windows.Foundation.Collections.ValueSet();
-                    try
-                    {
-                        int coAll = 0, coGfx = 0, gfxClk = 0, tctlTemp = 0;
-                        var valueSet = request.ToValueSet();
-                        if (valueSet.TryGetValue("CoAll", out object coAllObj)) coAll = Convert.ToInt32(coAllObj);
-                        if (valueSet.TryGetValue("CoGfx", out object coGfxObj)) coGfx = Convert.ToInt32(coGfxObj);
-                        if (valueSet.TryGetValue("GfxClk", out object gfxClkObj)) gfxClk = Convert.ToInt32(gfxClkObj);
-                        if (valueSet.TryGetValue("TctlTemp", out object tctlObj)) tctlTemp = Convert.ToInt32(tctlObj);
-
-                        Logger.Info($"PawnIO Apply: CoAll={coAll}, CoGfx={coGfx}, GfxClk={gfxClk}, Tctl={tctlTemp}");
-                        string result = performanceManager?.ApplyPawnIODebugSettings(coAll, coGfx, gfxClk, tctlTemp)
-                            ?? "PerformanceManager not initialized";
-                        response.Add("Content", result);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Error($"Pipe: PawnIOApplySettings failed: {ex.Message}");
                         response.Add("Content", $"Error: {ex.Message}");
                     }
                 }
@@ -1698,7 +1657,7 @@ namespace XboxGamingBarHelper
 
         /// <summary>
         /// Evaluates setup/environment health (conflicting OEM software, missing
-        /// PawnIO) and pushes the result to the widget when it changed — or
+        /// drivers) and pushes the result to the widget when it changed — or
         /// unconditionally when <paramref name="force"/> (widget just connected
         /// and has no prior state).
         /// </summary>
@@ -1711,7 +1670,6 @@ namespace XboxGamingBarHelper
                 bool isLegion = legionManager?.LegionGoDetected?.Value ?? false;
                 bool controllerFeatures = (legionManager?.DetectedDevice?.SupportsControllerRemap ?? false)
                                        || (legionManager?.DetectedDevice?.SupportsGyro ?? false);
-                bool pawnIO = performanceManager?.IsPawnIOInstalled ?? true; // assume fine when unknown
                 // usbip is needed when Controller Emulation is actually turned on
                 // OR a Legion button maps to Xbox Guide (VIIPER's guide-only pad
                 // serves that route on every backend since the ViGEm retirement).
@@ -1729,7 +1687,7 @@ namespace XboxGamingBarHelper
                     allowlistedLauncher = controllerEmulationManager?.SuppressionManager?.GetAllowlistedGameLauncher();
                 }
 
-                string json = Services.SetupHealthService.EvaluateJson(isLegion, controllerFeatures, pawnIO, usbipNeeded, usbip, allowlistedLauncher);
+                string json = Services.SetupHealthService.EvaluateJson(isLegion, controllerFeatures, OldFanUnlock.NeedsRestart, usbipNeeded, usbip, allowlistedLauncher);
                 if (!force && string.Equals(json, lastSetupWarningsJson, StringComparison.Ordinal)) return;
                 lastSetupWarningsJson = json;
 

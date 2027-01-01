@@ -170,6 +170,7 @@ namespace XboxGamingBar
                 case SetupGuidePage.Programs: return Device.ProgramsMissing;
                 case SetupGuidePage.LegionSpace: return Device.HasLegionSpace;
                 case SetupGuidePage.LegionButtons: return Device.IsLegion;
+                case SetupGuidePage.PowerLimit: return Device.IsLegion;
                 case SetupGuidePage.FsrUpgrade: return Device.OffersFsrUpgrade;
                 case SetupGuidePage.Overlay: return Device.HasOverlay;
                 case SetupGuidePage.ChargeLimit: return Device.IsLegion;

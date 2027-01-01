@@ -112,7 +112,6 @@
     <Compile Include="Data\Profile\DeleteGameProfileProperty.cs" />
     <Compile Include="Data\Profile\ProfileMatchByExeProperty.cs" />
     <Compile Include="Data\Profile\ProfileGamesOnlyProperty.cs" />
-    <Compile Include="Data\TdpMethodProperty.cs" />
     <Compile Include="Data\EmulationBackendProperty.cs" />
     <Compile Include="Data\UsbipInstalledProperty.cs" />
     <Compile Include="Data\ViiperStringComboProperty.cs" />
@@ -130,10 +129,6 @@
     <Compile Include="Data\ViiperTuningProperty.cs" />
     <Compile Include="Data\ViiperStickTriggerPreviewEnabledProperty.cs" />
     <Compile Include="Data\ViiperStickTriggerLiveSampleProperty.cs" />
-    <Compile Include="Data\WinRing0AvailableProperty.cs" />
-    <Compile Include="Data\PawnIOAvailableProperty.cs" />
-    <Compile Include="Data\PawnIOInstalledProperty.cs" />
-    <Compile Include="Data\InstallPawnIOProperty.cs" />
     <Compile Include="Data\CPUBoostProperty.cs" />
     <Compile Include="Data\IsForegroundProperty.cs" />
     <!-- GPU Clock - DISABLED: Not supported by RyzenAdj on this hardware (returns error -1) -->
@@ -198,7 +193,6 @@
     <Compile Include="Data\Legion\LegionPerformanceModeProperty.cs" />
     <Compile Include="Data\Legion\LegionCustomTDPProperty.cs" />
     <Compile Include="Data\Legion\LegionFanFullSpeedProperty.cs" />
-    <Compile Include="Data\Legion\LegionUnlockFanCurveProperty.cs" />
     <Compile Include="Data\Legion\LegionFanCurveProperty.cs" />
     <Compile Include="Data\Legion\LegionGyroEnabledProperty.cs" />
     <Compile Include="Data\Legion\LegionVibrationProperty.cs" />
@@ -407,9 +401,6 @@
       <DependentUpon>GamingWidget.xaml</DependentUpon>
     </Compile>
     <Compile Include="Features\Lifecycle\GamingWidget.WidgetActivity.cs">
-      <DependentUpon>GamingWidget.xaml</DependentUpon>
-    </Compile>
-    <Compile Include="Features\Debug\GamingWidget.PawnIODebug.cs">
       <DependentUpon>GamingWidget.xaml</DependentUpon>
     </Compile>
     <Compile Include="Features\Debug\GamingWidget.ViiperToggle.cs">

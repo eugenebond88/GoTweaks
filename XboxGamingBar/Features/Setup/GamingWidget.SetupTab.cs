@@ -9,7 +9,7 @@ namespace XboxGamingBar
         // --- Setup tab: first-run tool status + install actions ---
         //
         // Aggregates the tool checks the helper already performs (usbip-win2 for
-        // VIIPER emulation, HidHide, RTSS, PawnIO) into one guided page. The tab
+        // VIIPER emulation, HidHide, RTSS) into one guided page. The tab
         // itself only appears while something is missing: UpdateSetupTabStatus
         // drives the tab-settings device-availability layer, so a fully-installed
         // system never sees it and it auto-hides right after the last install
@@ -44,7 +44,7 @@ namespace XboxGamingBar
 
         /// <summary>
         /// Refreshes all Setup rows from current property values and shows/hides the
-        /// Setup tab. Wired to PropertyChanged of the four *Installed properties, so
+        /// Setup tab. Wired to PropertyChanged of the three *Installed properties, so
         /// it re-runs on initial sync and whenever the helper reports an install
         /// finished. Safe to call from any thread.
         /// </summary>
@@ -57,18 +57,15 @@ namespace XboxGamingBar
                     bool usbipOk = usbipInstalled?.Value == true;
                     bool hidHideOk = hidHideInstalled?.Value == true;
                     bool rtssOk = rtssInstalled?.Value == true;
-                    bool pawnIOOk = pawnIOInstalled?.Value == true;
 
                     KeepFocusInSetupGuide(usbipOk, SetupInstallUsbipButton);
                     KeepFocusInSetupGuide(hidHideOk, SetupInstallHidHideButton);
                     KeepFocusInSetupGuide(rtssOk, SetupInstallRtssButton);
-                    KeepFocusInSetupGuide(pawnIOOk, SetupInstallPawnIOButton);
                     UpdateSetupRow(SetupStatusUsbip, SetupInstallUsbipButton, usbipOk);
                     UpdateSetupRow(SetupStatusHidHide, SetupInstallHidHideButton, hidHideOk);
                     UpdateSetupRow(SetupStatusRtss, SetupInstallRtssButton, rtssOk);
-                    UpdateSetupRow(SetupStatusPawnIO, SetupInstallPawnIOButton, pawnIOOk);
 
-                    bool complete = usbipOk && hidHideOk && rtssOk && pawnIOOk;
+                    bool complete = usbipOk && hidHideOk && rtssOk;
                     // A guide that is due opens the tab itself after the first sync.
                     bool toolsDue = !complete && !setupGuideDone && setupGuide == null;
                     SetNavTabDeviceAvailability(SetupTabTag, setupGuideOpen || setupTabForced || toolsDue);
@@ -114,12 +111,6 @@ namespace XboxGamingBar
         {
             ShowSetupInstalling(SetupStatusHidHide);
             installHidHide?.TriggerInstall();
-        }
-
-        private void SetupInstallPawnIO_Click(object sender, RoutedEventArgs e)
-        {
-            ShowSetupInstalling(SetupStatusPawnIO);
-            installPawnIO?.TriggerInstall();
         }
 
         private async void SetupDownloadRtss_Click(object sender, RoutedEventArgs e)

@@ -4,7 +4,7 @@ namespace XboxGamingBarHelper.Performance
     using System.Collections.Generic;
     using System.Linq;
 
-    internal abstract class HardwareSensor
+    internal class HardwareSensor
     {
         protected string[] sensorNames;
         public string SensorName
@@ -25,6 +25,11 @@ namespace XboxGamingBarHelper.Performance
         }
 
         public float Value { get; set; }
+
+        /// <summary>A reading that doesn't come from LibreHardwareMonitor.</summary>
+        public HardwareSensor()
+        {
+        }
 
         protected HardwareSensor(string inSensorName, HardwareType inHardwareType, SensorType inSensorType)
             : this(new[] { inSensorName }, new[] { inHardwareType }, inSensorType)

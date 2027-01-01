@@ -928,7 +928,8 @@ namespace XboxGamingBarHelper.Devices.Libraries.GPD
                         try
                         {
                             float cpuTemp = performanceManager.CPUTemperature.Value;
-                            int targetSpeed = InterpolateFanSpeed(cpuTemp);
+                            // Without a temperature the fan must not stay at the curve's lowest speed.
+                            int targetSpeed = cpuTemp > 0 ? InterpolateFanSpeed(cpuTemp) : 0;
 
                             if (targetSpeed != lastAppliedFanSpeed)
                             {

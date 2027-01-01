@@ -234,7 +234,7 @@ namespace XboxGamingBarHelper
 
         /// <summary>
         /// Setup/environment health re-check (conflicting OEM software can be
-        /// launched at any time, PawnIO can be installed mid-session). Push is
+        /// launched at any time). Push is
         /// change-gated inside SendSetupWarningsToWidget so a 2-min cadence
         /// costs one process-list walk and usually no pipe traffic.
         /// </summary>
@@ -356,18 +356,13 @@ namespace XboxGamingBarHelper
                 }
             }
 
-            // Process-exit + unhandled-exception cleanup. Two shared concerns:
-            //
-            //   1. EC fan override: 0xC6C8 keeps the last RPM we wrote until
-            //      reboot. Release it so the fan returns to firmware control.
-            //
-            //   2. HidHide suppression: BlockedInstanceIds live in HidHide's
-            //      driver registry and persist across helper death. If we
-            //      leave the Legion hidden, games can't see it until the
-            //      next helper boot reapplies state — and if the helper
-            //      stays dead, the user has no controller. Clear it here so
-            //      the user's pad is always visible when the helper isn't.
-            //      The next graceful start re-applies the right state.
+            // Process-exit + unhandled-exception cleanup. HidHide suppression:
+            // BlockedInstanceIds live in HidHide's driver registry and persist
+            // across helper death. If we leave the Legion hidden, games can't see
+            // it until the next helper boot reapplies state — and if the helper
+            // stays dead, the user has no controller. Clear it here so the user's
+            // pad is always visible when the helper isn't. The next graceful start
+            // re-applies the right state.
             //
             // ProcessExit covers normal shutdowns and most crashes that
             // unwind through the runtime; UnhandledException covers the rest.
@@ -378,7 +373,7 @@ namespace XboxGamingBarHelper
             {
                 try
                 {
-                    Logger.Warn("ProcessExit fired — releasing EC fan + HidHide suppression + VIIPER bus before shutdown");
+                    Logger.Warn("ProcessExit fired — releasing HidHide suppression + VIIPER bus before shutdown");
                     // Flush any pending debounced GameProfile writes (global.xml etc, 250ms debounce
                     // in Shared/Data/GameProfile.cs) - without this a TDP change made just before an
                     // update/exit-triggered Environment.Exit(0) is silently lost and the profile
@@ -387,7 +382,6 @@ namespace XboxGamingBarHelper
                     catch (Exception ex) { Logger.Warn($"ProcessExit FlushAllPendingWrites threw: {ex.Message}"); }
                     try { StopAutoPowerMode(); }
                     catch (Exception ex) { Logger.Warn($"ProcessExit StopAutoPowerMode threw: {ex.Message}"); }
-                    legionManager?.EmergencyReleaseFanOverride();
                     try { controllerEmulationManager?.SuppressionManager?.Disable(); }
                     catch (Exception ex) { Logger.Warn($"ProcessExit HidHide.Disable threw: {ex.Message}"); }
                     try { viiperEmulationManager?.Dispose(); }
@@ -400,10 +394,9 @@ namespace XboxGamingBarHelper
             {
                 try
                 {
-                    Logger.Error($"UnhandledException — releasing EC fan + HidHide suppression + VIIPER bus. Exception: {e.ExceptionObject}");
+                    Logger.Error($"UnhandledException — releasing HidHide suppression + VIIPER bus. Exception: {e.ExceptionObject}");
                     try { Shared.Data.GameProfile.FlushAllPendingWrites(); }
                     catch (Exception ex) { Logger.Warn($"UnhandledException FlushAllPendingWrites threw: {ex.Message}"); }
-                    legionManager?.EmergencyReleaseFanOverride();
                     try { controllerEmulationManager?.SuppressionManager?.Disable(); }
                     catch (Exception ex) { Logger.Warn($"UnhandledException HidHide.Disable threw: {ex.Message}"); }
                     try { viiperEmulationManager?.Dispose(); }
@@ -971,7 +964,7 @@ namespace XboxGamingBarHelper
                     // status text in the widget reflects the saved state immediately on connect.
                     try { SendGyroBiasOffsetToWidget(); }
                     catch (Exception ex) { Logger.Warn($"Failed to push gyro bias offset on connect: {ex.Message}"); }
-                    // Setup/environment health (conflicting OEM software, missing PawnIO) —
+                    // Setup/environment health (conflicting OEM software, missing drivers) —
                     // force so a freshly-connected widget always gets current state.
                     try { SendSetupWarningsToWidget(force: true); }
                     catch (Exception ex) { Logger.Warn($"Failed to push setup warnings on connect: {ex.Message}"); }
@@ -1000,7 +993,7 @@ namespace XboxGamingBarHelper
                 Logger.Info($"Named Pipe server started: {IPC.NamedPipeServer.FullPipePath}");
 
                 // Periodic setup-health re-check; push is change-gated so this is quiet
-                // unless something actually changes (Legion Space launched, PawnIO installed).
+                // unless something actually changes (Legion Space launched).
                 setupHealthTimer = new System.Threading.Timer(
                     _ => SendSetupWarningsToWidget(),
                     null, SetupHealthCheckIntervalMs, SetupHealthCheckIntervalMs);
@@ -1316,6 +1309,7 @@ namespace XboxGamingBarHelper
             losslessScalingManager = tempLosslessMgr;
             settingsManager = tempSettingsMgr;
             legionManager = tempLegionMgr;
+            OldFanUnlock.Check();
             gpdManager = tempGpdMgr;
 
             wave1Timer.Stop();
@@ -1333,7 +1327,7 @@ namespace XboxGamingBarHelper
             {
                 Task.Run(() => { tempRtssMgr = new RTSSManager(performanceManager); }),
                 Task.Run(() => { tempSystemMgr = new SystemManager(profileManager.GameProfiles); }),
-                Task.Run(() => { tempPowerMgr = new PowerManager(performanceManager.RyzenAdjHandle); })
+                Task.Run(() => { tempPowerMgr = new PowerManager(); })
             };
             Task.WaitAll(wave2Tasks);
             LogManager.Flush();
@@ -1394,12 +1388,6 @@ namespace XboxGamingBarHelper
             viiperEmulationManager = new XboxGamingBarHelper.ControllerEmulation.Viiper.ViiperEmulationManager(settingsManager, controllerEmulationManager, legionManager);
 
             egpuManager = new Devices.Egpu.EgpuManager(performanceManager, settingsManager);
-
-            // PawnIO/RyzenSMU initialization for anti-cheat compatible TDP control
-            // Priority: Legion WMI > PawnIO/RyzenSMU > RyzenAdj (deprecated, WinRing0 not bundled)
-            // Uses official signed module from release 0.2.1
-            // Supported CPUs: StrixHalo (Ryzen AI Max 385/395), etc.
-            performanceManager.InitializePawnIO();
 
             // Set LegionManager reference in RTSSManager for fan speed OSD support
             rtssManager.SetLegionManager(legionManager);
@@ -1530,13 +1518,7 @@ namespace XboxGamingBarHelper
                 {
                     if (autoTDPManager?.Enabled?.Value == true) return true;
                     if (legionManager?.IsFanCurveVisible == true) return true;
-                    // EC fan override loop reads CPUTemperature every tick to drive 0xC6C8. If
-                    // the sensor walk is gated off when no one else needs sensors, the cached
-                    // temperature stays at the last reading (e.g. 68°C from gameplay) while the
-                    // device idles or sleeps, and the loop keeps writing the matching high-RPM
-                    // target until something else wakes the sensor walk up. Treating the EC
-                    // override as a metrics consumer keeps the temperature fresh. (#88 kayti.)
-                    if (legionManager?.IsEcFanOverrideActive == true) return true;
+                    if (legionLightingManager?.UsesCpuTemperature == true) return true;
                     var runningGameProp = systemManager?.RunningGame;
                     if (runningGameProp != null && runningGameProp.Value.GameId.IsValid()) return true;
                 }
@@ -1653,8 +1635,6 @@ namespace XboxGamingBarHelper
                 losslessScalingManager.LosslessScalingLaunch,
                 settingsManager.AutoStartRTSS,
                 settingsManager.OnScreenDisplayProvider,
-                settingsManager.UseManufacturerWMI,
-                settingsManager.TdpMethod,
                 settingsManager.EmulationBackend,
                 settingsManager.UsbipInstalled,
                 settingsManager.InstallUsbip,
@@ -1753,10 +1733,7 @@ namespace XboxGamingBarHelper
                 legionManager.LegionCustomTDPPeak,
                 legionManager.LegionFanFullSpeed,
                 legionManager.LegionFanCurveData,
-                legionManager.LegionUnlockFanCurve,
                 legionManager.LegionFanCurvePerMode,
-                legionManager.LegionUnlockFanCurvePerMode,
-                legionManager.LegionCPUCurrentTemp,
                 legionManager.LegionFanSensorTemp,
                 legionManager.LegionCPUFanRPM,
                 legionManager.LegionFanCurveVisible,
@@ -1848,11 +1825,7 @@ namespace XboxGamingBarHelper
                 autoTDPManager.PauseWhenUnfocused,
                 performanceManager.TDPBoostEnabled,
                 performanceManager.TDPBoostSPPT,
-                performanceManager.TDPBoostFPPT,
-                // performanceManager.WinRing0AvailableProperty, // WinRing0 removed - deprecated
-                performanceManager.PawnIOAvailableProperty,
-                performanceManager.PawnIOInstalledProperty,
-                performanceManager.InstallPawnIOProperty
+                performanceManager.TDPBoostFPPT
             };
 
             // Note: DefaultGameProfileManager properties are added dynamically in background task

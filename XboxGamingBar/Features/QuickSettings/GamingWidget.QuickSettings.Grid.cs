@@ -415,13 +415,11 @@ namespace XboxGamingBar
             if ((tile.Id == "LegionTouchpad" || tile.Id == "LegionLightMode" ||
                  tile.Id == "LegionDesktopControls" || tile.Id == "LegionRemapControls" ||
                  tile.Id == "LegionChargeLimit" || tile.Id == "LegionPowerLight" ||
-                 tile.Id == "Touchscreen") &&
+                 tile.Id == "Touchscreen" || tile.Id == "TDPMode" || tile.Id == "AutoTDP") &&
                 (legionGoDetected?.Value != true))
             {
                 return true;
             }
-
-            // TDP Mode tile is now available for all devices (Legion uses hardware presets, generic uses TDP values)
 
             // The eGPU tile is only there while the card is plugged in
             if (tile.Id == EgpuTileId && !IsEgpuPluggedIn)

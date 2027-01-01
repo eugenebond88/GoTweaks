@@ -46,12 +46,11 @@ ReadyLabel1=GoTweaks is ready to install.
 FinishedHeadingLabel=GoTweaks is installed
 FinishedLabelNoIcons=Press Win+G to open Game Bar and choose GoTweaks in the widget menu.%n%nFor per-game profiles, also open the Game Bar settings, go to More settings > GoTweaks and turn on "Know which game or app is in focus".
 FinishedLabel=Press Win+G to open Game Bar and choose GoTweaks in the widget menu.%n%nFor per-game profiles, also open the Game Bar settings, go to More settings > GoTweaks and turn on "Know which game or app is in focus".
-ConfirmUninstall=Do you want to remove %1 completely?%n%nThis also deletes your GoTweaks profiles and settings, and closes Game Bar. Shared programs such as RTSS, PawnIO and HidHide stay installed.
+ConfirmUninstall=Do you want to remove %1 completely?%n%nThis also deletes your GoTweaks profiles and settings, and closes Game Bar. Shared programs such as RTSS and HidHide stay installed.
 
 [Tasks]
 Name: vcredist; Description: "Microsoft Visual C++ Runtime (required, missing on this PC)"; GroupDescription: "Extra programs, downloaded with winget. By selecting one you accept its licence."; Check: NeedsVCRuntime
 Name: rtss; Description: "RivaTuner Statistics Server (for the on-screen overlay and FPS limit)"; GroupDescription: "Extra programs, downloaded with winget. By selecting one you accept its licence."; Flags: unchecked; Check: not IsRtssInstalled
-Name: pawnio; Description: "PawnIO driver (for fan speed, extra sensors and, on some devices, power limits)"; GroupDescription: "Extra programs, downloaded with winget. By selecting one you accept its licence."; Flags: unchecked; Check: not IsPawnIOInstalled
 
 [Files]
 ; Only needed while installing.
@@ -123,11 +122,6 @@ end;
 function IsRtssInstalled: Boolean;
 begin
   Result := HasUninstallEntry('RTSS');
-end;
-
-function IsPawnIOInstalled: Boolean;
-begin
-  Result := HasUninstallEntry('PawnIO');
 end;
 
 { Runs one action of Setup-GoTweaks.ps1. Message is the text for the user, if there is one. }
@@ -229,8 +223,7 @@ begin
     ExtractTemporaryFile('Setup-GoTweaks.ps1');
 
     InstallExtra('vcredist', 'Microsoft Visual C++ Runtime', 'Microsoft.VCRedist.2015+.x64', 1, Failed);
-    InstallExtra('pawnio', 'PawnIO', 'namazso.PawnIO', 2, Failed);
-    InstallExtra('rtss', 'RivaTuner Statistics Server', 'Guru3D.RTSS', 3, Failed);
+    InstallExtra('rtss', 'RivaTuner Statistics Server', 'Guru3D.RTSS', 2, Failed);
 
     ProgressPage.SetText('Installing the GoTweaks widget...', '');
     ProgressPage.SetProgress(4, 6);

@@ -849,11 +849,8 @@ namespace XboxGamingBar
         // Performance-tab master TDP slider + per-profile TDP Boost deltas. Helper still tracks
         // the hardware values internally for SetCustomTDP / WMI roundtrips.
         private readonly LegionFanFullSpeedProperty legionFanFullSpeed;
-        private readonly LegionUnlockFanCurveProperty legionUnlockFanCurve;
         private readonly LegionFanCurveGraphProperty legionFanCurveGraph;
         private readonly LegionFanCurvePerModeProperty legionFanCurvePerMode;
-        private readonly LegionUnlockFanCurvePerModeProperty legionUnlockFanCurvePerMode;
-        private readonly LegionCPUTempProperty legionCPUTemp;
         private readonly LegionFanSensorTempProperty legionFanSensorTemp;
         private readonly LegionCPUFanRPMProperty legionCPUFanRPM;
         private readonly LegionFanCurveVisibleProperty legionFanCurveVisible;
@@ -991,7 +988,6 @@ namespace XboxGamingBar
         private readonly DefaultGameProfileEnabledProperty defaultGameProfileEnabled;
 
         // Settings properties
-        private readonly TdpMethodProperty tdpMethod;
         private readonly EmulationBackendProperty emulationBackend;
         private readonly UsbipInstalledProperty usbipInstalled;
         private readonly InstallUsbipProperty installUsbip;
@@ -1018,10 +1014,6 @@ namespace XboxGamingBar
         private readonly ViiperStickTriggerConfigProperty viiperStickTriggerConfig;
         private readonly ViiperStickTriggerPreviewEnabledProperty viiperStickTriggerPreviewEnabled;
         private readonly ViiperStickTriggerLiveSampleProperty viiperStickTriggerLiveSample;
-        private readonly WinRing0AvailableProperty winRing0Available;
-        private readonly PawnIOAvailableProperty pawnIOAvailable;
-        private readonly PawnIOInstalledProperty pawnIOInstalled;
-        private readonly InstallPawnIOProperty installPawnIO;
         private readonly HidHideInstalledProperty hidHideInstalled;
         private readonly InstallHidHideProperty installHidHide;
         private readonly SetupWarningsProperty setupWarnings;
@@ -1560,21 +1552,14 @@ namespace XboxGamingBar
             legionLightSpeed = new LegionLightSpeedProperty(LegionSpeedSlider, this);
             legionPerformanceMode = new LegionPerformanceModeProperty(LegionPerformanceModeComboBox, this);
             legionFanFullSpeed = new LegionFanFullSpeedProperty(LegionFanFullSpeedToggle, this);
-            legionUnlockFanCurve = new LegionUnlockFanCurveProperty(LegionUnlockFanCurveToggle, this);
 
             // Fan curve graph properties
             legionFanCurveGraph = new LegionFanCurveGraphProperty(this);
             legionFanCurveGraph.SetGraphUpdateCallback(OnFanCurveUpdated);
             // Per-mode channel: helper pushes one message per TdpMode (1=Quiet, 2=Balanced,
-            // 3=Performance, 255=Custom) on connect so the widget can let the user edit any
-            // mode's curve without changing power mode. Outbound edits also go through this
-            // channel keyed by the dropdown-selected mode (not the active mode).
+            // 3=Performance, 255=Custom) on connect. Outbound edits also go through this channel.
             legionFanCurvePerMode = new LegionFanCurvePerModeProperty(this);
             legionFanCurvePerMode.SetCallback(OnFanCurvePerModeReceived);
-            legionUnlockFanCurvePerMode = new LegionUnlockFanCurvePerModeProperty(this);
-            legionUnlockFanCurvePerMode.SetCallback(OnUnlockFanCurvePerModeReceived);
-            legionCPUTemp = new LegionCPUTempProperty(this);
-            legionCPUTemp.SetTempUpdateCallback(OnCPUTempUpdated);
             legionFanSensorTemp = new LegionFanSensorTempProperty(this);
             legionFanSensorTemp.SetTempUpdateCallback(OnFanSensorTempUpdated);
             legionCPUFanRPM = new LegionCPUFanRPMProperty(this);
@@ -1725,7 +1710,6 @@ namespace XboxGamingBar
             defaultGameProfileEnabled.SetEnabledCallback(OnDefaultProfileEnabledChanged);
 
             // Settings properties
-            tdpMethod = new TdpMethodProperty(TdpMethodComboBox, this);
             emulationBackend = new EmulationBackendProperty(ViiperEmulationToggle, this);
             usbipInstalled = new UsbipInstalledProperty();
             installUsbip = new InstallUsbipProperty(this);
@@ -1775,10 +1759,6 @@ namespace XboxGamingBar
             viiperDeviceType.PropertyChanged += (s, e) => { UpdateViiperConfigVisibility(); UpdateQuickSettingsTileStates(); UpdateViiperStickGyroSectionVisibility(); };
             // Re-evaluate sub-device-dependent panels (e.g. Joy-Con Pair per-half gyro) when the Nintendo sub-device changes.
             viiperNintendoSubDevice.PropertyChanged += (s, e) => UpdateViiperConfigVisibility();
-            winRing0Available = new WinRing0AvailableProperty(this);
-            pawnIOAvailable = new PawnIOAvailableProperty();
-            pawnIOInstalled = new PawnIOInstalledProperty(this);
-            installPawnIO = new InstallPawnIOProperty(this);
             setupWarnings = new SetupWarningsProperty(this) { OnWarningsChanged = OnSetupWarningsChanged };
             powerButtonActionAC = new PowerButtonActionProperty(Shared.Enums.Function.SystemPowerButtonActionAC, PowerButtonActionACComboBox, this);
             powerButtonActionDC = new PowerButtonActionProperty(Shared.Enums.Function.SystemPowerButtonActionDC, PowerButtonActionDCComboBox, this);
@@ -1787,10 +1767,6 @@ namespace XboxGamingBar
             hibernateTimeoutAC = new IntTagComboProperty(0, Shared.Enums.Function.SystemHibernateTimeoutAC, HibernateTimeoutACComboBox, this);
             hibernateTimeoutDC = new IntTagComboProperty(0, Shared.Enums.Function.SystemHibernateTimeoutDC, HibernateTimeoutDCComboBox, this);
 
-            // Set up callbacks for TDP method availability
-            winRing0Available.SetAvailabilityCallback(UpdateWinRing0Visibility);
-            pawnIOInstalled.SetInstalledCallback(UpdatePawnIOInstalledUI);
-
             // Setup tab: HidHide status/install properties + status refresh on any
             // tool-state change (initial sync and post-install pushes alike).
             hidHideInstalled = new HidHideInstalledProperty();
@@ -1798,7 +1774,6 @@ namespace XboxGamingBar
             usbipInstalled.PropertyChanged += (s, e) => UpdateSetupTabStatus();
             hidHideInstalled.PropertyChanged += (s, e) => UpdateSetupTabStatus();
             rtssInstalled.PropertyChanged += (s, e) => UpdateSetupTabStatus();
-            pawnIOInstalled.PropertyChanged += (s, e) => UpdateSetupTabStatus();
 
             // AutoTDP properties
             autoTDPEnabled = new AutoTDPEnabledProperty(false);
@@ -1842,9 +1817,6 @@ namespace XboxGamingBar
 
             // Set up Scale tab visibility callback (hide when Lossless Scaling not installed)
             losslessScalingInstalled.SetVisibilityCallback(SetScaleTabVisibility);
-
-            // Set up custom TDP visibility callback
-            legionPerformanceMode.SetCustomTDPVisibilityCallback(SetCustomTDPVisibility);
 
             // Set up device capability callbacks for Legion tab section visibility
             deviceDisplayName.SetDisplayNameCallback(SetLegionDeviceName);
@@ -1975,11 +1947,8 @@ namespace XboxGamingBar
                 legionLightSpeed,
                 legionPerformanceMode,
                 legionFanFullSpeed,
-                legionUnlockFanCurve,
                 legionFanCurveGraph,
                 legionFanCurvePerMode,
-                legionUnlockFanCurvePerMode,
-                legionCPUTemp,
                 legionFanSensorTemp,
                 legionCPUFanRPM,
                 legionFanCurveVisible,
@@ -2016,7 +1985,6 @@ namespace XboxGamingBar
                 legionRightTriggerStart,
                 legionRightTriggerEnd,
                 legionHairTriggers,
-                tdpMethod,
                 emulationBackend,
                 usbipInstalled,
                 installUsbip,
@@ -2043,10 +2011,6 @@ namespace XboxGamingBar
                 viiperStickTriggerConfig,
                 viiperStickTriggerPreviewEnabled,
                 viiperStickTriggerLiveSample,
-                winRing0Available,
-                pawnIOAvailable,
-                pawnIOInstalled,
-                installPawnIO,
                 hidHideInstalled,
                 installHidHide,
                 setupWarnings,
@@ -4958,14 +4922,6 @@ namespace XboxGamingBar
             StopReconnectionTimeoutTimer();
             // Stop the post-give-up heartbeat watcher too; we're connected now.
             StopHeartbeatWatcher();
-
-            // Clear the "helper disconnected with EC override active" warning now that
-            // the pipe is back. Helper restart releases 0xC6C8 via ProcessExit hook + the
-            // fresh EC tick on reconnect, so the fan will resume curve-following shortly.
-            if (FanCurveHelperDisconnectedWarning != null)
-            {
-                FanCurveHelperDisconnectedWarning.Visibility = Windows.UI.Xaml.Visibility.Collapsed;
-            }
 
             // Verify we connected to the correct helper version by reading heartbeat
             // This prevents issues during upgrades where we connect to the old dying helper

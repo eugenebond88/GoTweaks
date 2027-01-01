@@ -245,6 +245,9 @@ namespace XboxGamingBarHelper.Labs
             _triggerEngaged = false;
         }
 
+        /// <summary>Whether the lights show the CPU temperature, which then has to be read.</summary>
+        public bool UsesCpuTemperature => _running && _mode == LegionReactiveMode.CpuTempIndicator;
+
         // Press-driven: flash level set on button edges and decays. Continuous: color computed
         // every tick from live state (trigger pull / battery), no edge needed.
         private static bool IsPressDriven(LegionReactiveMode m) =>
@@ -342,7 +345,7 @@ namespace XboxGamingBarHelper.Labs
                 // 45C and below is fully blue, 90C and above fully red — the range where
                 // the APU actually lives under load, so mid-session color movement is
                 // visible. Hue 240 (blue) sweeps down to 0 (red).
-                int temp = _legion.LegionCPUCurrentTemp?.Value ?? 0;
+                int temp = _legion.CpuTemperature;
                 float norm = Math.Max(0f, Math.Min(1f, (temp - 45f) / 45f));
                 return HsvToRgb(240f * (1f - norm), 1f, 1f);
             }

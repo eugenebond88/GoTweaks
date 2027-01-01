@@ -97,12 +97,14 @@
 
         Settings_AutoStartRTSS,
         Settings_OnScreenDisplayProvider,
-        Settings_UseManufacturerWMI,    // DEPRECATED: bool - use manufacturer WMI for TDP instead of RyzenAdj
-        Settings_TdpMethod,             // int (TdpMethod enum) - TDP control method (ManufacturerWMI=0, PawnIO=1, WinRing0=2)
-        TdpMethod_WinRing0Available,    // bool - whether WinRing0 files exist in C:\GoTweaks
-        TdpMethod_PawnIOAvailable,      // bool - whether PawnIO/RyzenSMU is available for TDP control
-        TdpMethod_PawnIOInstalled,      // bool - whether PawnIO driver is installed (driver present, may not work for TDP yet)
-        TdpMethod_InstallPawnIO,        // string - trigger to install PawnIO (write "install" to trigger)
+        // Not used anymore, GoTweaks only sets the power limit through Lenovo's firmware. The
+        // entries stay, because the numbers of the others must not change.
+        Settings_UseManufacturerWMI,
+        Settings_TdpMethod,
+        TdpMethod_WinRing0Available,
+        TdpMethod_PawnIOAvailable,
+        TdpMethod_PawnIOInstalled,
+        TdpMethod_InstallPawnIO,
 
         // Device detection (agnostic, works for any device)
         DeviceType,                 // int (DeviceType enum) - detected device type (Generic=0, LegionGo=1, LegionGo2=2, LegionGoS=3)
@@ -131,11 +133,11 @@
         LegionCustomTDPFast,        // int - Fast TDP (SPPL) in watts
         LegionCustomTDPPeak,        // int - Peak TDP (FPPT) in watts
         LegionFanFullSpeed,         // bool - fan full speed mode
-        LegionFanCurveData,         // string - fan curve data "v0,v1,v2,...,v9" (10 values 0-100) — represents the *active* power mode's curve (drives EC/WMI)
-        LegionUnlockFanCurve,       // bool - active power mode's EC-override unlock state (drives EC override loop)
+        LegionFanCurveData,         // string - fan curve data "v0,v1,v2,...,v9" (10 values 0-100) — represents the *active* power mode's curve
+        LegionUnlockFanCurve,       // not used anymore
         LegionFanCurvePerMode,      // string - "<mode>:v0,v1,...,v9" — read/write a specific mode's saved curve without changing power mode. Helper pushes 4 messages (one per mode) on connect; widget sends one per edit.
-        LegionUnlockFanCurvePerMode,// string - "<mode>:0|1" — read/write a specific mode's unlock state. Same fan-out pattern as LegionFanCurvePerMode.
-        LegionCPUCurrentTemp,       // int - current CPU temperature in Celsius (read-only from helper)
+        LegionUnlockFanCurvePerMode,// not used anymore
+        LegionCPUCurrentTemp,       // not used anymore
         LegionFanSensorTemp,        // int - fan control sensor temp (0x01 sensor, what EC uses for curve) (read-only from helper)
         LegionCPUFanRPM,            // int - current CPU fan speed in RPM (read-only from helper)
         LegionFanCurveVisible,      // bool - widget sets this when fan curve is expanded and visible
@@ -341,9 +343,9 @@
         QuickMetrics,                   // string - JSON bundle pushed from helper (batteryDrain, cpuUsage, gpuUsage, timeRemaining, etc.)
         QuickMetricsEnabled,            // bool - toggle for metrics row visibility (widget setting synced to helper)
 
-        // PawnIO Debug Tools (for testing RyzenSMU functions)
-        PawnIOGetCpuInfo,               // Query: returns CPU codename and capabilities
-        PawnIOApplySettings,            // Set: apply CO, GfxClk, Tctl settings (params: CoAll, CoGfx, GfxClk, TctlTemp)
+        // Not used anymore
+        PawnIOGetCpuInfo,
+        PawnIOApplySettings,
 
         // Screen Saver (idle display off for gaming)
         ScreenSaverEnabled,             // bool - when true, helper monitors idle time and triggers Windows screen saver
@@ -514,7 +516,7 @@
 
         // Helper -> widget push of setup/environment health warnings (conflicting OEM
         // software running, missing drivers on hardware that needs them). Content is a
-        // JSON array: [ { "id":"legionspace", "msg":"<user-facing text>", "action":"<optional: pawnio>" } ]
+        // JSON array: [ { "id":"legionspace", "msg":"<user-facing text>", "action":"<optional: usbip>" } ]
         // Empty array = all clear. Widget shows a dismissible warning banner; dismissal
         // is keyed on the array content so NEW warnings resurface it.
         SetupWarnings,                                      // string JSON - see format above

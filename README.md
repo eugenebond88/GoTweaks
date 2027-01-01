@@ -1,6 +1,6 @@
 # GoTweaks
 
-Tune your gaming handheld without leaving the game. GoTweaks is an Xbox Game Bar widget for power, display, controller and per-game settings, and it has its own performance overlay. It's made for the Lenovo Legion Go family, and many features work on other Windows handhelds too.
+Tune your gaming handheld without leaving the game. GoTweaks is an Xbox Game Bar widget for power, display, controller and per-game settings, and it has its own performance overlay. It's made for the Lenovo Legion Go family. Many features work on other Windows handhelds too, but not the power limit.
 
 Developed by [eugenebond88](https://github.com/eugenebond88), based on the awesome work of [corando98](https://github.com/corando98/GoTweaks).
 
@@ -41,7 +41,7 @@ On a new install, the setup guide opens by itself and takes you through the most
 - **There is no "Run anyway" button:** Smart App Control is probably on, and it blocks apps without a paid certificate.
 - **Games aren't detected:** in Game Bar, open **Settings → More settings → GoTweaks** and turn on **"Know which game or app is in focus"**.
 - **The Legion buttons don't do what you chose:** turn on **Disable Legion Space** on the **Legion** tab. You can undo this at any time.
-- **The overlay or fan speed is missing:** run the installer again and tick RivaTuner Statistics Server (overlay, FPS limit) or PawnIO (fan speed, extra sensors).
+- **The overlay or FPS limit is missing:** run the installer again and tick RivaTuner Statistics Server.
 - **The installer fails:** the details are in `%TEMP%\GoTweaks-Setup.log`.
 
 Still stuck? [Report the problem](https://github.com/eugenebond88/GoTweaks/issues/new?template=bug_report.yml), or use the button under **System → About**.
@@ -50,8 +50,9 @@ Still stuck? [Report the problem](https://github.com/eugenebond88/GoTweaks/issue
 
 ### Power
 
-- Power limit (TDP), TDP Boost, Sticky TDP, CPU boost and energy preference (EPP)
-- **AutoTDP** adjusts the power limit to hold a target FPS. Only real frames count, not generated ones.
+- CPU boost and energy preference (EPP)
+- Power limit (TDP), TDP Boost and Sticky TDP (Legion Go family)
+- **AutoTDP** adjusts the power limit to hold a target FPS (Legion Go family). Only real frames count, not generated ones.
 - **Auto power mode** switches the Windows power mode while you play on the built-in GPU. If you keep CPU boost off, it turns boost on while a game needs it.
 
 ### Games and display
@@ -116,7 +117,7 @@ Thanks also to:
 - everyone who has [contributed code](https://github.com/eugenebond88/GoTweaks/graphs/contributors)
 - Mute from the Legion Go Discord for testing and feedback
 - [GameTechPlanet](https://www.youtube.com/@GameTechPlanet) for the [video overview](https://www.youtube.com/watch?v=6zoOBG9X_WU) of an earlier version
-- the projects GoTweaks builds on: LibreHardwareMonitor, RyzenAdj, RTSSSharedMemoryNET, AMD ADLX, VIIPER and HidHide
+- the projects GoTweaks builds on: LibreHardwareMonitor, RTSSSharedMemoryNET, AMD ADLX, VIIPER and HidHide
 
 ## License
 

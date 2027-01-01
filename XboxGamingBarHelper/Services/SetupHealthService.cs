@@ -37,7 +37,7 @@ namespace XboxGamingBarHelper.Services
         /// <summary>
         /// One evaluated warning. Id is stable across evaluations so the
         /// widget can key dismissals; Action is an optional machine hint the
-        /// widget maps to a button ("pawnio" → Install PawnIO).
+        /// widget maps to a button ("usbip" → Install usbip-win2).
         /// </summary>
         internal sealed class Warning
         {
@@ -51,7 +51,7 @@ namespace XboxGamingBarHelper.Services
         /// JSON array the SetupWarnings pipe function carries. Returns "[]"
         /// when everything is healthy. Never throws.
         /// </summary>
-        public static string EvaluateJson(bool isLegionDevice, bool supportsControllerFeatures, bool pawnIOInstalled,
+        public static string EvaluateJson(bool isLegionDevice, bool supportsControllerFeatures, bool fanNeedsRestart,
                                           bool usbipNeeded, bool usbipInstalled, string allowlistedLauncher = null)
         {
             try
@@ -86,13 +86,12 @@ namespace XboxGamingBarHelper.Services
                     }
                 }
 
-                if (isLegionDevice && !pawnIOInstalled)
+                if (isLegionDevice && fanNeedsRestart)
                 {
                     warnings.Add(new Warning
                     {
-                        Id = "pawnio",
-                        Message = "PawnIO driver is not installed. Custom TDP and fan control need it.",
-                        Action = "pawnio",
+                        Id = "fanrestart",
+                        Message = "Unlock Fan Curve Override, which you had turned on, is no longer part of GoTweaks. Please restart the device once, so that Lenovo's firmware controls the fan again.",
                     });
                 }
 

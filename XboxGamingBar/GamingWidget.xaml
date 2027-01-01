@@ -608,21 +608,6 @@
                                             VerticalAlignment="Center" Padding="14,6" Background="#3E434B" Foreground="#FFFFFF" BorderBrush="#6B7584" BorderThickness="1" CornerRadius="4"/>
                                 </Grid>
 
-                                <!-- PawnIO -->
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Text="PawnIO" FontSize="14" Foreground="#FFFFFF"/>
-                                        <TextBlock Text="Signed driver for TDP control and fan-curve access"
-                                                   FontSize="11" Foreground="#888888" TextWrapping="Wrap"/>
-                                        <TextBlock x:Name="SetupStatusPawnIO" Text="Checking..." FontSize="11" Foreground="#C8A040" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                    <Button x:Name="SetupInstallPawnIOButton" Grid.Column="1" Content="Install" Click="SetupInstallPawnIO_Click"
-                                            VerticalAlignment="Center" Padding="14,6" Background="#3E434B" Foreground="#FFFFFF" BorderBrush="#6B7584" BorderThickness="1" CornerRadius="4"/>
-                                </Grid>
                                 </StackPanel>
 
                                 <!-- One panel for each page of the guide -->
@@ -1453,7 +1438,7 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- TDP Mode Card (all devices). The power-limit slider lives in
+                        <!-- TDP Mode Card (Legion only). The power-limit slider lives in
                              this same card and is only shown in Custom mode - preset modes
                              manage TDP themselves (see UpdateTDPSliderEnabledState). -->
                         <Border x:Name="TDPModeCard" Style="{StaticResource CardStyle}">
@@ -1530,8 +1515,8 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- TDP Extras Card (Collapsible) -->
-                        <Border Style="{StaticResource CardStyle}">
+                        <!-- TDP Extras Card (Collapsible, Legion only) -->
+                        <Border x:Name="TDPExtrasCard" Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -3323,8 +3308,8 @@
                               BringIntoViewOnFocusChange="True">
                     <StackPanel Padding="16,8,16,16">
 
-                        <!-- TDP Settings Card (Collapsible - consolidates Control Method, Device Limits, and Boost Settings) -->
-                        <Border x:Name="TdpMethodCard" Style="{StaticResource CardStyle}">
+                        <!-- TDP Settings Card (Collapsible - device limits and power presets) -->
+                        <Border Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <!-- Header with Expand/Collapse -->
                                 <Grid>
@@ -3334,7 +3319,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock Text="TDP Settings" Style="{StaticResource CardTitleStyle}"/>
-                                        <TextBlock Text="Control method, device limits, and boost configuration"
+                                        <TextBlock Text="Device limits and power presets"
                                                    Style="{StaticResource CardCaptionStyle}"
                                                    TextWrapping="Wrap"/>
                                     </StackPanel>
@@ -3375,51 +3360,9 @@
                                                       Toggled="HideAdvancedOptionsToggle_Toggled"/>
                                     </Grid>
 
-                                    <!-- TDP Control Method Section -->
-                                    <TextBlock Text="Control Method" FontSize="13" FontWeight="SemiBold" Foreground="#AAAAAA" Margin="0,0,0,8"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock x:Name="TdpMethodDescription"
-                                                       Text="PawnIO is anti-cheat safe and enables full OSD sensor support."
-                                                       Style="{StaticResource CardCaptionStyle}"
-                                                       TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="TdpMethodComboBox"
-                                                  Width="160"
-                                                  Grid.Column="1"
-                                                  Style="{StaticResource ModernComboBoxStyle}">
-                                            <ComboBoxItem x:Name="TdpMethodWmiItem" Content="Manufacturer WMI" Tag="ManufacturerWMI" Visibility="Collapsed"/>
-                                            <ComboBoxItem x:Name="TdpMethodPawnIOItem" Content="PawnIO" Tag="PawnIO"/>
-                                            <ComboBoxItem x:Name="TdpMethodWinRing0Item" Content="WinRing0 (Legacy)" Tag="WinRing0"/>
-                                        </ComboBox>
-                                    </Grid>
-
-                                    <!-- PawnIO Install Section -->
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock Text="PawnIO Driver" FontSize="14" Foreground="White"/>
-                                            <TextBlock x:Name="PawnIOStatusText"
-                                                       Text="Signed kernel driver for hardware access"
-                                                       Style="{StaticResource CardCaptionStyle}"
-                                                       TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                        <Button x:Name="InstallPawnIOButton"
-                                                Grid.Column="1"
-                                                Content="Install"
-                                                Style="{StaticResource ModernButtonStyle}"
-                                                Click="InstallPawnIOButton_Click"/>
-                                    </Grid>
-
-                                    <!-- Separator -->
-                                    <Border Height="1" Background="#3A3A3A" Margin="0,16,0,16"/>
+                                    <!-- Only a Legion takes a power limit from GoTweaks -->
+                                    <StackPanel x:Name="TDPLimitsSection">
+                                    <Border Height="1" Background="#3A3A3A" Margin="0,0,0,16"/>
 
                                     <!-- Device TDP Limits Section -->
                                     <TextBlock Text="Device TDP Limits" FontSize="13" FontWeight="SemiBold" Foreground="#AAAAAA" Margin="0,0,0,8"/>
@@ -3703,6 +3646,7 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -6468,23 +6412,6 @@
 
                                     <!-- (Beta sidebar overlay removed - Game Bar is the only overlay UI.) -->
 
-                                    <!-- Enable Debug Tools Toggle -->
-                                    <Grid Margin="0,16,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock Text="Enable Debug Tools" FontSize="14" Foreground="#FF6B6B"/>
-                                            <TextBlock Text="Advanced PawnIO testing (use with caution)" FontSize="11" Foreground="#888888"/>
-                                        </StackPanel>
-                                        <ToggleSwitch x:Name="EnableDebugToolsToggle"
-                                                      Grid.Column="1"
-                                                      OnContent="" OffContent=""
-                                                      IsOn="False"
-                                                      Toggled="EnableDebugToolsToggle_Toggled"/>
-                                    </Grid>
-
                                     <!-- VIIPER backend info. The Legacy/VIIPER toggle is retired — VIIPER
                                          is the only emulation backend (ViGEm retirement final). The hidden
                                          ToggleSwitch stays for the property binding; the helper clamps any
@@ -6544,118 +6471,6 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- PawnIO Debug Tools (visible when Debug Tools enabled) -->
-                                    <StackPanel x:Name="PawnIODebugTools" Visibility="Collapsed" Margin="0,12,0,0">
-                                        <Border Background="#402020" CornerRadius="6" Padding="12" Margin="0,0,0,8">
-                                            <StackPanel>
-                                                <TextBlock Text="PawnIO SMU Tools" FontSize="14" FontWeight="SemiBold" Foreground="#FF6B6B"/>
-                                                <TextBlock Text="Direct SMU commands - changes apply immediately" FontSize="11" Foreground="#888888" Margin="0,2,0,8"/>
-
-                                                <!-- CPU Info -->
-                                                <TextBlock x:Name="PawnIOCpuInfoText" Text="CPU: Not detected" FontSize="12" Foreground="#A0A0A0" Margin="0,0,0,8"/>
-
-                                                <!-- Curve Optimizer All -->
-                                                <Grid Margin="0,0,0,8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="60"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                        <TextBlock Text="Curve Optimizer (All Cores)" FontSize="13" Foreground="#FFFFFF"/>
-                                                        <TextBlock Text="Undervolt: negative, Overvolt: positive" FontSize="10" Foreground="#888888"/>
-                                                    </StackPanel>
-                                                    <TextBlock x:Name="PawnIOCoAllValue" Grid.Column="1" Text="0" FontSize="13" Foreground="#4CAF50" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                                        <Button Content="-" Width="32" Height="32" Click="PawnIOCoAllMinus_Click" Margin="0,0,4,0"/>
-                                                        <Button Content="+" Width="32" Height="32" Click="PawnIOCoAllPlus_Click"/>
-                                                    </StackPanel>
-                                                </Grid>
-
-                                                <!-- Curve Optimizer iGPU -->
-                                                <Grid Margin="0,0,0,8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="60"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                        <TextBlock Text="Curve Optimizer (iGPU)" FontSize="13" Foreground="#FFFFFF"/>
-                                                        <TextBlock Text="Undervolt: negative, Overvolt: positive" FontSize="10" Foreground="#888888"/>
-                                                    </StackPanel>
-                                                    <TextBlock x:Name="PawnIOCoGfxValue" Grid.Column="1" Text="0" FontSize="13" Foreground="#4CAF50" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                                        <Button Content="-" Width="32" Height="32" Click="PawnIOCoGfxMinus_Click" Margin="0,0,4,0"/>
-                                                        <Button Content="+" Width="32" Height="32" Click="PawnIOCoGfxPlus_Click"/>
-                                                    </StackPanel>
-                                                </Grid>
-
-                                                <!-- iGPU Clock -->
-                                                <Grid Margin="0,0,0,8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="80"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                        <TextBlock Text="iGPU Clock (MHz)" FontSize="13" Foreground="#FFFFFF"/>
-                                                        <TextBlock Text="Set iGPU frequency" FontSize="10" Foreground="#888888"/>
-                                                    </StackPanel>
-                                                    <TextBlock x:Name="PawnIOGfxClkValue" Grid.Column="1" Text="800" FontSize="13" Foreground="#4CAF50" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                                        <Button Content="-" Width="32" Height="32" Click="PawnIOGfxClkMinus_Click" Margin="0,0,4,0"/>
-                                                        <Button Content="+" Width="32" Height="32" Click="PawnIOGfxClkPlus_Click"/>
-                                                    </StackPanel>
-                                                </Grid>
-
-                                                <!-- Tctl Temperature -->
-                                                <Grid Margin="0,0,0,8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="80"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                        <TextBlock Text="Tctl Temp Limit (°C)" FontSize="13" Foreground="#FFFFFF"/>
-                                                        <TextBlock Text="CPU temperature limit" FontSize="10" Foreground="#888888"/>
-                                                    </StackPanel>
-                                                    <TextBlock x:Name="PawnIOTctlValue" Grid.Column="1" Text="95" FontSize="13" Foreground="#4CAF50" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                                        <Button Content="-" Width="32" Height="32" Click="PawnIOTctlMinus_Click" Margin="0,0,4,0"/>
-                                                        <Button Content="+" Width="32" Height="32" Click="PawnIOTctlPlus_Click"/>
-                                                    </StackPanel>
-                                                </Grid>
-
-                                                <!-- Apply Buttons -->
-                                                <Grid Margin="0,8,0,0">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="8"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Button x:Name="PawnIOApplyButton"
-                                                            Grid.Column="0"
-                                                            Content="Apply All"
-                                                            HorizontalAlignment="Stretch"
-                                                            Background="#4CAF50"
-                                                            Click="PawnIOApplyButton_Click"/>
-                                                    <Button x:Name="PawnIOResetButton"
-                                                            Grid.Column="2"
-                                                            Content="Reset to 0"
-                                                            HorizontalAlignment="Stretch"
-                                                            Click="PawnIOResetButton_Click"/>
-                                                </Grid>
-
-                                                <!-- Status Text -->
-                                                <TextBlock x:Name="PawnIODebugStatusText"
-                                                           Text=""
-                                                           FontSize="11"
-                                                           Foreground="#A0A0A0"
-                                                           TextWrapping="Wrap"
-                                                           Margin="0,8,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -9711,7 +9526,6 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock Text="Fan Curve" Style="{StaticResource CardTitleStyle}"/>
@@ -9719,32 +9533,13 @@
                                             <TextBlock Text="Fan: " Style="{StaticResource CardCaptionStyle}"/>
                                             <TextBlock x:Name="FanRPMLabel" Text="-- RPM" Style="{StaticResource CardCaptionStyle}"/>
                                         </StackPanel>
-                                        <!-- "Active: <mode>" hint, shown only when the dropdown view differs
-                                             from the running power mode. Lets the user know edits to the
-                                             current view aren't being applied to hardware right now. -->
+                                        <!-- Shown while the curve isn't in use, in all modes but Custom -->
                                         <TextBlock x:Name="FanCurveActiveModeLabel"
                                                    FontSize="10" Foreground="#88B0E0" Margin="0,2,0,0"
                                                    TextWrapping="Wrap" Visibility="Collapsed"/>
                                     </StackPanel>
-                                    <!-- Per-mode VIEW selector — the dropdown picks which mode's saved
-                                         curve and unlock state are being edited. It does NOT change the
-                                         running power mode. When the active power mode changes externally
-                                         (Lenovo button / TDP card), JumpFanCurveDropdownToActiveMode jumps
-                                         the dropdown to follow. Items mirror TdpMode: Quiet=1, Balanced=2,
-                                         Performance=3, Custom=255. -->
-                                    <ComboBox Style="{StaticResource ModernComboBoxStyle}" x:Name="FanCurvePresetComboBox"
-                                              Grid.Column="1"
-                                              Width="160"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,8,0"
-                                              SelectionChanged="FanCurvePresetComboBox_SelectionChanged">
-                                        <ComboBoxItem Content="Quiet"       Tag="1"/>
-                                        <ComboBoxItem Content="Balanced"    Tag="2" IsSelected="True"/>
-                                        <ComboBoxItem Content="Performance" Tag="3"/>
-                                        <ComboBoxItem Content="Custom"      Tag="255"/>
-                                    </ComboBox>
                                     <ToggleButton x:Name="FanCurveExpandToggle"
-                                                  Grid.Column="2"
+                                                  Grid.Column="1"
                                                   IsChecked="False"
                                                   VerticalAlignment="Center"
                                                   Background="Transparent"
@@ -9755,74 +9550,11 @@
                                     </ToggleButton>
                                 </Grid>
 
-                                <!-- Helper-disconnected warning. Shown only when the pipe drops while
-                                     the active mode had EC override on, since that's the case where
-                                     0xC6C8 may still hold our last-written RPM with no one driving
-                                     the loop. Cleared automatically when the pipe reconnects. -->
-                                <Border x:Name="FanCurveHelperDisconnectedWarning"
-                                        Background="#3D2A1A" CornerRadius="4" Padding="10" Margin="0,8,0,0"
-                                        Visibility="Collapsed">
-                                    <TextBlock Foreground="#FFB060" FontSize="11" TextWrapping="Wrap"
-                                               Text="⚠ Helper disconnected with EC override active. Fan may be stuck at the last RPM until the helper reconnects, or reboot to clear."/>
-                                </Border>
-
-                                <!-- Unlock toggle row stays visible at all times. -->
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock Text="Unlock Fan Curve Override" FontSize="13" Foreground="#FFFFFF"/>
-                                        <TextBlock Text="Bypass firmware minimums via direct EC write (per-mode)"
-                                                   FontSize="11" Foreground="#A0A0A0" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="LegionUnlockFanCurveToggle"
-                                                  Grid.Column="1"
-                                                  Style="{StaticResource ModernToggleStyle}"
-                                                  IsOn="False"
-                                                  Toggled="LegionUnlockFanCurveToggle_Toggled"/>
-                                </Grid>
-
-                                <!-- Info / warning collapsed by default to keep the card tidy. Contains
-                                     the safety warning, behavioral explainer, and credit for the EC
-                                     override approach (Rodpad's LeGo2-Fan-Control). -->
-                                <muxc:Expander x:Name="FanCurveInfoExpander"
-                                               Margin="0,8,0,0"
-                                               HorizontalAlignment="Stretch"
-                                               HorizontalContentAlignment="Stretch"
-                                               IsExpanded="False">
-                                    <muxc:Expander.Header>
-                                        <TextBlock Text="Info &amp; safety notes" FontSize="12" Foreground="#C0C8D0"/>
-                                    </muxc:Expander.Header>
-                                    <StackPanel>
-                                        <Border Background="#3D2A1A" CornerRadius="4" Padding="10"
-                                                x:Name="UnlockFanCurveWarningBorder">
-                                            <StackPanel>
-                                                <TextBlock Foreground="#FFB060" FontWeight="SemiBold" FontSize="12">
-                                                    ⚠ Aggressive curves can damage hardware
-                                                </TextBlock>
-                                                <TextBlock Foreground="#DDB890" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
-                                                           Text="• Never 0% above ~50°C&#x0a;• 101°C software failsafe forces max RPM"/>
-                                            </StackPanel>
-                                        </Border>
-
-                                        <TextBlock FontSize="11" Foreground="#9098A0" TextWrapping="Wrap" Margin="0,8,0,0"
-                                                   Text="• Curves &amp; unlock state save per power mode&#x0a;• Dropdown selects which mode to edit, not the active one&#x0a;• Unlock OFF: firmware drives the fan (Custom only via WMI, with firmware-enforced floors)&#x0a;• Unlock ON: helper writes the curve directly to EC every 3s, in any mode&#x0a;• Axis labels (10°C–100°C) are how the curve is stored; firmware modes may map temps differently"/>
-
-                                        <TextBlock FontSize="10" Foreground="#707880" TextWrapping="Wrap" Margin="0,8,0,0">
-                                            Credits:
-                                            <Hyperlink NavigateUri="https://github.com/Rodpad/LeGo2-Fan-Control">Rodpad/LeGo2-Fan-Control</Hyperlink>
-                                            ·
-                                            <Hyperlink NavigateUri="https://github.com/Undervoltologist/legiongo2_ec_reverse_engineer">Undervoltologist EC RE</Hyperlink>
-                                            ·
-                                            <Hyperlink NavigateUri="https://github.com/namazso/PawnIO.Modules">namazso/PawnIO.Modules</Hyperlink>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </muxc:Expander>
-
                                 <!-- Expandable graph content -->
                                 <StackPanel x:Name="FanCurveContent" Margin="0,12,0,0" Visibility="Collapsed">
+                                    <TextBlock Text="This curve is used in Custom mode. In Quiet, Balanced and Performance, Lenovo's firmware controls the fan, and it never lets the fan go below the orange line."
+                                               Style="{StaticResource CardCaptionStyle}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
                                     <!-- Y-axis label -->
                                     <TextBlock Text="Fan %" FontSize="11" Foreground="#999999" Margin="0,0,0,4"/>
 
@@ -9891,15 +9623,8 @@
                                         </Canvas>
                                     </Grid>
 
-                                    <!-- X-axis labels — one per curve breakpoint. Visible in both
-                                         locked and unlocked states; the breakpoints are how the
-                                         curve is stored regardless of which path applies it.
-                                         Under the firmware (locked) path Lenovo's mapping from
-                                         sensor temp to curve point may not be 1:1 with these
-                                         labels — the Info expander notes that — but hiding the
-                                         labels entirely was worse: users had no temp reference
-                                         at all when editing a non-EC-override curve. -->
-                                    <Grid x:Name="FanCurveTempAxisGrid" Margin="30,4,0,0">
+                                    <!-- X-axis labels, one per curve breakpoint -->
+                                    <Grid Margin="30,4,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="*"/>
@@ -9923,29 +9648,14 @@
                                         <TextBlock Grid.Column="8" Text="100°C" FontSize="9" Foreground="#666666" HorizontalAlignment="Right"/>
                                     </Grid>
 
-                                    <!-- Legacy locked-state hint, retained as collapsed shim so
-                                         the code-behind reference (FanCurveLockedAxisHint) still
-                                         resolves. The temp axis grid is now always visible. -->
-                                    <TextBlock x:Name="FanCurveLockedAxisHint"
-                                               Visibility="Collapsed"
-                                               FontSize="9" Foreground="#666666"
-                                               HorizontalAlignment="Center"/>
-
-                                    <!-- Current temperature display. The prefix label swaps between
-                                         "Fan Sensor Temp:" (firmware path) and "CPU Temp:" (EC override
-                                         path) based on the Unlock Fan Curve Override toggle so the
-                                         displayed value always matches the sensor that's actually
-                                         driving the curve evaluation. -->
                                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Center">
-                                        <TextBlock x:Name="CurrentTempPrefixLabel" Text="Fan Sensor Temp: " FontSize="12" Foreground="#999999"/>
+                                        <TextBlock Text="Fan Sensor Temp: " FontSize="12" Foreground="#999999"/>
                                         <TextBlock x:Name="CurrentTempLabel" Text="--°C" FontSize="12" Foreground="#FF8800" FontWeight="SemiBold"/>
                                     </StackPanel>
 
-                                    <!-- EC Floor legend — only meaningful when firmware drives the
-                                         fan, so collapse it when the EC override loop is active. -->
-                                    <StackPanel x:Name="ECFloorLegendPanel" Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center">
                                         <Line X1="0" Y1="0" X2="20" Y2="0" Stroke="#FF8800" StrokeThickness="2" StrokeDashArray="4,2" VerticalAlignment="Center"/>
-                                        <TextBlock Text=" EC Protection Floor" FontSize="10" Foreground="#888888" VerticalAlignment="Center"/>
+                                        <TextBlock Text=" Lenovo's minimum" FontSize="10" Foreground="#888888" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
@@ -10705,7 +10415,7 @@
                 </Border>
 
                 <!-- Setup Warnings Banner - environment problems that make GoTweaks look
-                     broken (Legion Space conflict, missing PawnIO). Sits below the
+                     broken (Legion Space conflict, missing driver). Sits below the
                      connection banner. -->
                 <Border x:Name="SetupWarningsBanner"
                         Background="#8A6D00"

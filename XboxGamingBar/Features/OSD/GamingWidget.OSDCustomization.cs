@@ -162,16 +162,6 @@ namespace XboxGamingBar
             (45, 27), (50, 40), (55, 55), (60, 65), (70, 85),
             (80, 100), (90, 100), (100, 100)
         };
-        // Fan curve preset definitions (values are fan % for temps 10,20,30,40,50,60,70,80,90,100°C)
-        private static readonly Dictionary<string, int[]> FanCurvePresets = new Dictionary<string, int[]>
-        {
-            { "Silent", new int[] { 0, 0, 0, 27, 30, 40, 55, 65, 80, 100 } },       // Silent (Safe)
-            { "Balanced", new int[] { 0, 0, 25, 30, 35, 45, 55, 70, 85, 100 } },    // Balanced
-            { "Performance", new int[] { 30, 35, 40, 45, 50, 60, 70, 80, 90, 100 } }, // Performance
-            { "MaxCooling", new int[] { 40, 45, 50, 55, 60, 70, 80, 90, 100, 100 } }  // Max Cooling
-        };
-        private string currentFanCurvePreset = "Custom";
-        private bool isFanCurvePresetLoading = false;
         private bool isTDPExtrasExpanded = false;
         private bool isCPUExtrasExpanded = false;
         private bool isDebugExpanded = false;

@@ -46,12 +46,7 @@ namespace XboxGamingBar
                 // One action button; when several warnings carry actions, the
                 // first actionable one wins (the banner cycles as they resolve).
                 var actionable = currentSetupWarnings.FirstOrDefault(w => !string.IsNullOrEmpty(w.Action));
-                if (actionable?.Action == "pawnio")
-                {
-                    SetupWarningsActionButton.Content = "Install PawnIO";
-                    SetupWarningsActionButton.Visibility = Visibility.Visible;
-                }
-                else if (actionable?.Action == "usbip")
+                if (actionable?.Action == "usbip")
                 {
                     SetupWarningsActionButton.Content = "Install usbip-win2";
                     SetupWarningsActionButton.Visibility = Visibility.Visible;
@@ -76,17 +71,7 @@ namespace XboxGamingBar
             try
             {
                 var actionable = currentSetupWarnings.FirstOrDefault(w => !string.IsNullOrEmpty(w.Action));
-                if (actionable?.Action == "pawnio")
-                {
-                    Logger.Info("[SETUP] Install PawnIO requested from warning banner");
-                    installPawnIO?.TriggerInstall();
-                    SetupWarningsActionButton.Content = "Installing...";
-                    SetupWarningsActionButton.IsEnabled = false;
-                    // Helper restarts itself after a successful install; the next
-                    // SetupWarnings push re-evaluates and clears the banner.
-                    ScheduleInstallButtonTimeout(SetupWarningsActionButton, null, "Install PawnIO", null);
-                }
-                else if (actionable?.Action == "usbip")
+                if (actionable?.Action == "usbip")
                 {
                     Logger.Info("[SETUP] Install usbip-win2 requested from warning banner");
                     installUsbip?.TriggerInstall();

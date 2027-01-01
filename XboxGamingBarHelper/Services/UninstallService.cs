@@ -24,7 +24,8 @@ namespace XboxGamingBarHelper.Services
     /// usbip-win2 via their registered uninstallers. Opt-in because those
     /// drivers are shared infrastructure — RTSS/FanControl use PawnIO,
     /// DS4Windows uses ViGEmBus — and ripping them out under another tool is
-    /// worse than leaving them.
+    /// worse than leaving them. GoTweaks itself no longer installs PawnIO
+    /// and ViGEmBus, older versions did.
     /// </summary>
     internal static class UninstallService
     {

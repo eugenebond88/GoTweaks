@@ -13,7 +13,6 @@ namespace XboxGamingBar.Data
     {
         // Mode values: Quiet=1, Balanced=2, Performance=3, Custom=255
         private static readonly int[] PERFORMANCE_MODE_VALUES = { 1, 2, 3, 255 };
-        private Action<bool> _customTDPVisibilityCallback;
 
         /// <summary>
         /// Flag indicating the UI is being updated from a pipe/property sync (not user interaction).
@@ -39,14 +38,6 @@ namespace XboxGamingBar.Data
             }
         }
 
-        /// <summary>
-        /// Sets a callback to show/hide custom TDP controls
-        /// </summary>
-        public void SetCustomTDPVisibilityCallback(Action<bool> callback)
-        {
-            _customTDPVisibilityCallback = callback;
-        }
-
         private void ComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             int selectedIndex = UI.SelectedIndex;
@@ -58,8 +49,6 @@ namespace XboxGamingBar.Data
                     Logger.Info($"{Function} ComboBox updated to mode {newMode} (index {selectedIndex}).");
                     SetValue(newMode);
                 }
-                // Show/hide custom TDP controls
-                _customTDPVisibilityCallback?.Invoke(newMode == 255);
             }
         }
 
@@ -70,8 +59,6 @@ namespace XboxGamingBar.Data
             {
                 UI.SelectedIndex = index;
             }
-            // Update custom TDP visibility
-            _customTDPVisibilityCallback?.Invoke(Value == 255);
         }
 
         /// <summary>

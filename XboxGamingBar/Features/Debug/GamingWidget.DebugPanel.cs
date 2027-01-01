@@ -771,7 +771,7 @@ namespace XboxGamingBar
                     // Display settings
                     "RefreshRateProfile",
                     // Other settings
-                    "TdpMethod", "ForceDefaultGameProfile"
+                    "ForceDefaultGameProfile"
                 };
 
                 foreach (var key in keysToExport)
@@ -871,10 +871,9 @@ namespace XboxGamingBar
                     "• Restore original CPU Boost, EPP, Max/Min CPU State and Power Mode settings\n" +
                     "• Re-enable Legion Space service (if disabled)\n" +
                     "• Re-enable the touchscreen (if disabled)\n" +
-                    "• Release any active custom fan curve\n" +
                     "• Stop controller emulation and clear HidHide rules\n\n" +
                     "Uninstalling GoTweaks in the Windows settings does this too, except for the touchscreen. " +
-                    "Drivers (PawnIO, usbip-win2, HidHide) stay installed.",
+                    "Drivers (usbip-win2, HidHide) stay installed.",
                     "Prepare for Uninstall");
 
                 dialog.Commands.Add(new Windows.UI.Popups.UICommand("Continue"));

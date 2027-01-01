@@ -191,10 +191,6 @@ namespace XboxGamingBar
             StickyTDPIntervalSlider.GotFocus += Control_GotFocus;
             StickyTDPIntervalSlider.LostFocus += Control_LostFocus;
 
-            // System tab - TDP Method card
-            TdpMethodComboBox.GotFocus += Control_GotFocus;
-            TdpMethodComboBox.LostFocus += Control_LostFocus;
-
             // System tab - TDP Settings card
             TDPSettingsExpandButton.GotFocus += Control_GotFocus;
             TDPSettingsExpandButton.LostFocus += Control_LostFocus;

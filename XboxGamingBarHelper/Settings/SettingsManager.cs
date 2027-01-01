@@ -37,21 +37,6 @@ namespace XboxGamingBarHelper.Settings
             get { return isForeground; }
         }
 
-        private readonly UseManufacturerWMIProperty useManufacturerWMI;
-        /// <summary>
-        /// DEPRECATED: Use TdpMethod instead
-        /// </summary>
-        public UseManufacturerWMIProperty UseManufacturerWMI
-        {
-            get { return useManufacturerWMI; }
-        }
-
-        private readonly TdpMethodProperty tdpMethod;
-        public TdpMethodProperty TdpMethod
-        {
-            get { return tdpMethod; }
-        }
-
         // Controller emulation backend selection (Legacy ViGEm vs VIIPER)
         private readonly EmulationBackendProperty emulationBackend;
         public EmulationBackendProperty EmulationBackend
@@ -265,8 +250,6 @@ namespace XboxGamingBarHelper.Settings
             autoStartRTSS = new AutoStartRTSSProperty(this);
             onScreenDisplayProvider = new OnScreenDisplayProviderProperty(this);
             isForeground = new IsForegroundProperty(this);
-            useManufacturerWMI = new UseManufacturerWMIProperty(this);
-            tdpMethod = new TdpMethodProperty(this);
             emulationBackend = new EmulationBackendProperty(this);
             usbipInstalled = new UsbipInstalledProperty(this);
             installUsbip = new InstallUsbipProperty(this);
